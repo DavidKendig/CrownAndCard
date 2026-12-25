@@ -16,6 +16,7 @@ class TestMain {
 			new world.MapDataTest(),
 			new world.StoreyTest(),
 			new world.ManorTest(),
+			new world.StormTest(),
 			new core.GuestRegisterTest(),
 			new games.BlackjackTest(),
 			new games.SpadesTest(),

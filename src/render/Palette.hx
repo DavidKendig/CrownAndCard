@@ -13,6 +13,9 @@ class Palette {
 	/** Shade levels in the lookup table: 0 is full brightness, 31 is black. **/
 	public static inline var SHADES = 32;
 
+	/** Levels of lightning in the lookup table: 0 is none, 15 is a strike overhead. **/
+	public static inline var FLASHES = 16;
+
 	public static inline var STONE = 0;
 	public static inline var WOOD = 1;
 	public static inline var DARK_WOOD = 2;
@@ -74,21 +77,42 @@ class Palette {
 		level, the nearest palette color to that color darkened (and cooled
 		slightly toward blue-violet). Keeping the result inside the palette is
 		what gives the banded falloff.
+
+		Below it are the lightning tables, one per flash level: the same colors
+		with a hard cold light added on top, still inside the palette.
 	**/
 	public function buildShadeLut():hxd.Pixels {
-		var px = hxd.Pixels.alloc(SIZE, SHADES, hxd.PixelFormat.RGBA);
-		for (s in 0...SHADES) {
-			var f = 1 - s / (SHADES - 1);
-			var cool = (1 - f) * 0.35;
-			for (i in 0...SIZE) {
-				var c = colors[i];
-				var r = ((c >> 16) & 255) * f * (1 - cool) + 10 * cool;
-				var g = ((c >> 8) & 255) * f * (1 - cool) + 8 * cool;
-				var b = (c & 255) * f * (1 - cool) + 26 * cool;
-				px.setPixel(i, s, 0xFF000000 | colors[nearest(r, g, b)]);
+		var px = hxd.Pixels.alloc(SIZE, SHADES * FLASHES, hxd.PixelFormat.RGBA);
+		var known = new Map<Int, Int>();
+		inline function near(r:Float, g:Float, b:Float):Int {
+			// Many entries land on the same color; look each one up once.
+			var ri = Std.int(Math.min(255, r)), gi = Std.int(Math.min(255, g)), bi = Std.int(Math.min(255, b));
+			var key = ri << 16 | gi << 8 | bi, found = known.get(key);
+			if (found == null) known.set(key, found = 0xFF000000 | colors[nearest(ri, gi, bi)]);
+			return found;
+		}
+		for (flash in 0...FLASHES) {
+			var bolt = flash / (FLASHES - 1), bleach = bolt * bolt * 34;
+			for (s in 0...SHADES) {
+				var f = 1 - s / (SHADES - 1);
+				var cool = (1 - f) * 0.35;
+				for (i in 0...SIZE) {
+					var c = colors[i], cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
+					var r = cr * f * (1 - cool) + 10 * cool;
+					var g = cg * f * (1 - cool) + 8 * cool;
+					var b = cb * f * (1 - cool) + 26 * cool;
+					if (flash == 0) px.setPixel(i, s, 0xFF000000 | colors[nearest(r, g, b)]);
+					else px.setPixel(i, flash * SHADES + s, near(r + cr * bolt + bleach * .75, g + cg * bolt * 1.06 + bleach * .85, b + cb * bolt * 1.22 + bleach * 1.15));
+				}
 			}
 		}
 		return px;
+	}
+
+	/** The night sky's own ramp, from storm cloud through blue to the white of a bolt. **/
+	public function skyRamp():Array<Int> {
+		return [for (s in 2...16) colors[index(NIGHT, s)]].concat([for (s in 13...16) colors[index(NAVY, s)]])
+			.concat([for (s in 12...16) colors[index(STONE, s)]]).concat([colors[index(IVORY, 15)]]);
 	}
 
 	/** The palette index closest to an RGB color (weighted for perceived brightness). **/

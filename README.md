@@ -156,6 +156,6 @@ This project uses two licenses: one for code, one for everything else.
 
 - **Code (AGPL-3.0):** you may use, modify and share the code, but if you distribute it or let people use a modified version over a network, you must release your source code under the same license.
 - **Assets (CC BY-NC-SA 4.0):** you may share and adapt the assets for **non-commercial** purposes only, with credit ("Crown & Card by David Kendig"), and you must share your adaptations under the same license.
-- **Third-party files** (fonts, libraries and anything else not made for this project) keep their own licenses, noted alongside them. Currently that's `launcher/native/stb_vorbis.c` (MIT or public domain).
+- **Third-party files** (fonts, libraries and anything else not made for this project) keep their own licenses, noted alongside them. Currently that's `launcher/native/stb_vorbis.c` (MIT or public domain) and the field recordings behind the storm's rain and thunder in `res/audio/weather/` (CC0, [credits](res/audio/weather/README.md)).
 
 If a file doesn't fit either category, ask before assuming. For commercial licensing, contact the author.

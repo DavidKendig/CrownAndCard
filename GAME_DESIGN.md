@@ -375,7 +375,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 | **Sprite scaling** | Per-sprite scale for variety (tall and short guests), used sparingly. |
 | **Animated tiles** | Fireplaces, candle flames, the slot-machine marquee, a flickering chandelier. |
 | **Translucency (two levels, 33% / 66%)** | Cigar smoke, glass, ghostly portrait effects, the Observatory dome. |
-| **Parallax sky** | The Observatory dome and the manor's windows. |
+| **Parallax sky** | The Observatory dome and the manor's windows. The storm sky is drawn by direction from the eye, so clouds and bolts keep their place behind the trees (`render.SkyShader`). |
 | **Mirrors** | The Hall of Mirrors and powder rooms. The player's own masked sprite is visible. |
 | **Sector movers** | Sliding doors, the rotating bookcase, the crest-mosaic lift, the dumbwaiter, the Sanctum's rising table. |
 
@@ -387,6 +387,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 - **Shade tables ("palookups"):** a LUT texture of **256 palette indices × 32 shade levels**. The shader resolves `color = shadeLUT[index, shade]`, which gives Build's characteristic banded falloff, including the "shade to black through hue shifts" look.
 - **Per-area shade and visibility:** each room or area has a base shade and a *visibility* value (how fast things darken with distance). Candlelit library: dark and short. Chandeliered salon: bright and long.
 - **Light sprites:** light sources lower the shade value in their radius. Flicker is animated by shade offsets.
+- **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction. It falls through windows, glass walls and roofs in the shape of their panes, throws the pavilion's columns across its floor, and leaves things standing against it in silhouette (`world.StormLight`).
 - **Palette variants per room:** warm-candle, cool-moonlight and green-felt tints, applied as alternate LUT sets (like Build's per-sector palettes).
 - **Optional ordered dithering** between shade steps (a setting). Off by default.
 - **Modern touches, applied at internal resolution to protect the pixel grid:** soft bloom on flames and chandeliers, depth-of-field blur on the room behind you when seated (the HD-2D nod).
@@ -1072,6 +1073,7 @@ Deal speed (Relaxed / Brisk / Instant), skip animations, auto-rebet, auto-muck l
 - Chips carry printed values and unique edge patterns, not just color.
 - **Subtitles for every bark** with speaker names, adjustable text size, and a dyslexia-friendly font option.
 - **Motion comfort:** head bob and hand sway to 0, y-shear or true pitch, FOV slider, no screen shake, reduced flicker.
+- **Flashing lights:** lightning never flashes more than three times in any second. A setting to soften it further is planned.
 - **Seated-only mode:** travel between rooms via menu for players who dislike first-person movement.
 - Full input remapping, controller support, hold/toggle options.
 - **Text table summary** for every game (screen-reader-friendly in a later phase).
@@ -1105,6 +1107,12 @@ No real money and no purchases. Honest stats, including realized losses. An opti
 ### 12.2 Sound Effects
 
 Card foley (riffle, bridge, deal snap, pitch, squeeze bend), chips (stack clack, splash, color-up), dice (tumble, back-wall hit), the roulette ball (tick rate slows with the choreographed deceleration), slot mechanics (lever, reel clunks, payout rattle), doors, footsteps per floor material, and room tone.
+
+**The storm** (`world.Lightning`, `world.StormAudio`):
+
+- **Rain** is three recordings mixed for where the player stands: falling in the open (the pavilion), drumming on glass (the conservatory), and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar.
+- **Strikes** come 10–28 seconds apart in four kinds: *near*, just past the grounds; *middle*; *crawlers*, which run along under the clouds; and distant *sheet* lightning with no bolt to see. A bolt feels its way down, lands, and most flicker once or twice more. Three in four fall where the player can see them.
+- **Thunder** follows at the speed of sound: under 1.3 seconds for a near strike, up to 10 for the farthest. Each distance has its own recordings, muffled by the room the player is in.
 
 ### 12.3 Voices (Q9)
 
@@ -1555,6 +1563,7 @@ flowchart LR
 | 2026-12-25 | **The manor is redesigned** from the owner's floor plan: a château entrance hall with curved twin stairs, a ballroom casino that holds every casino game, a conservatory with garden games, and an upper floor and wine cellar (§4.1–4.3). It replaces the first manor as the game's map; the first is **kept unchanged** as `manor-original`. | David |
 | 2026-12-25 | **Walkthrough mode** (F4) for checking the size of the house: measurements, a floor plan to jump around from, speed and ghost settings (§4.8). | David |
 | 2026-12-25 | Each game has **its own table in the world** instead of the Card Room's one menu table (§4.3). The map format moves to version 2, with storeys, pictures and turned tables (§13.6). | Proposed |
+| 2026-12-25 | **Better rain and lightning:** the storm gets branching bolts, clouds lit from inside, and light through the windows (§5.4). Its synthesized sounds are replaced by **field recordings**, limited to public-domain and CC0 ones so the repo can redistribute them and builds can be sold (§12.2, §13.11). | David (request), details proposed |
 
 ---
 

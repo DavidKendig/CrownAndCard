@@ -34,17 +34,10 @@ class WorldMesh {
 		this.light = light;
 	}
 
-	/** Whether lightning reaches a room: through its glass, its open sides or the front windows. **/
-	public static function stormy(map:GridMap, room:Null<Sector>):Bool {
-		if (room == null || room.wallTex == "glass" || room.wallTex == "open") return true;
-		for (w in map.windows) if (map.sectorAt(Std.int(w.x0), Std.int(w.y)) == room) return true;
-		return false;
-	}
-
 	/** Sets the room that the next surfaces belong to. **/
 	public function enter(map:GridMap, room:Null<Sector>):Void {
 		visibility = room == null || room.visibility == null ? 1 : room.visibility / defaultVisibility;
-		sheltered = baked && !stormy(map, room) ? 1 : 0;
+		sheltered = baked && !StormLight.reachesRoom(map, room) ? 1 : 0;
 	}
 
 	public function get(key:String):MeshBuilder {

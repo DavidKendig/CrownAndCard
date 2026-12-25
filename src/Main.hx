@@ -120,7 +120,7 @@ class Main extends hxd.App {
 		if (data.lights.length > BuildShader.MAX_LIGHTS) lightField = new world.LightField(map, data.lights);
 		var textures = new WorldTextures(palette, lightField != null);
 		var glow = lightField == null ? null : lightField.reduce;
-		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(palette, shadeLut, glow);
+		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(map, palette, shadeLut, glow);
 		WorldBuilder.build(map, mesh);
 		for (ch in data.chandeliers) if (glow != null) {
 			// Tall rooms hang theirs on a rod.
@@ -183,8 +183,9 @@ class Main extends hxd.App {
 		for (s in sprites)
 			shaders.push(s.shader);
 		if(map.windows.length>0) {
-			storm=new world.FoyerStorm(map,textures,shadeLut,s3d,shaders,settings,palette);
+			storm=new world.FoyerStorm(map,textures,shadeLut,s3d,settings,palette);
 			for(sh in storm.frames) shaders.push(sh);
+			storm.lightWorld(shaders,lightField!=null);
 		}
 		for (sh in shaders) {
 			sh.visibility = VISIBILITY;
@@ -212,6 +213,7 @@ class Main extends hxd.App {
 		cam.fovY = settings.verticalFov(); // horizontal FOV measured at 16:9 (§5.5)
 		cam.zNear = 0.05;
 		cam.zFar = Math.max(120, map.width * 1.6 + map.height);
+		if (storm != null) cam.zFar = Math.max(cam.zFar, storm.skyDistance);
 
 		player = new PlayerController(map, data.start.x, data.start.y, level.startYaw);
 		player.bobAmount = settings.headBob / 100;
@@ -307,6 +309,8 @@ class Main extends hxd.App {
 			state: () -> {x: player.x, y: player.y, z: player.feetZ, walk: walkthrough.status(), seat: table.status, yawDeg: player.yaw * 180 / Math.PI, pitchDeg: player.pitch * 180 / Math.PI,
 				pad: {connected: player.pad.connected, x: player.pad.xAxis, y: player.pad.yAxis, bridge: bridge.pad.connected}},
 			padPrompts: (on:Bool) -> InputMode.forcePad = on,
+			// A strike on demand: kind 0-3 (near, middle, crawler, sheet), direction in degrees, and an age in seconds to freeze it at.
+			strike: (kind:world.Lightning.StrikeKind, azimuthDeg:Float, ?age:Float) -> if (storm != null) storm.summon(kind, azimuthDeg * Math.PI / 180, age),
 		});
 		#end
 	}
@@ -495,7 +499,7 @@ class Main extends hxd.App {
 	/** Gives an object of its own the distance falloff and storm shelter of the room it's in. **/
 	function setRoom(sh:BuildShader, room:Null<world.GridMap.Sector>):Void {
 		sh.visibility = room == null || room.visibility == null ? VISIBILITY : room.visibility;
-		sh.stormExposure = WorldMesh.stormy(map, room) ? 1 : 0;
+		sh.stormExposure = world.StormLight.reachesRoom(map, room) ? 1 : 0;
 	}
 
 	override function onResize() {
@@ -535,7 +539,7 @@ class Main extends hxd.App {
 				interact();
 		}
 		player.applyTo(s3d.camera);
-		if(storm!=null) storm.update(dt,player.x,player.y);
+		if(storm!=null) storm.update(dt,player.x,player.y,player.feetZ,player.yaw);
 		if(!entrance.open) {
 			waterTime+=dt;
 			for(sh in fountainWater) {

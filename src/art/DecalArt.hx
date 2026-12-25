@@ -12,6 +12,7 @@ import render.Palette;
 	markings. Pictures that share art share one mesh.
 **/
 class DecalArt {
+	final map:world.GridMap;
 	final palette:Palette;
 	final lut:h3d.mat.Texture;
 	final batches = new Map<String, MeshBuilder>();
@@ -22,7 +23,8 @@ class DecalArt {
 	/** Pictures that glow: lit windows. **/
 	static final BRIGHT = ["manor/skylight.png"];
 
-	public function new(palette:Palette, lut:h3d.mat.Texture, light:Null<(x:Float, y:Float, z:Float) -> Float>) {
+	public function new(map:world.GridMap, palette:Palette, lut:h3d.mat.Texture, light:Null<(x:Float, y:Float, z:Float) -> Float>) {
+		this.map = map;
 		this.palette = palette;
 		this.lut = lut;
 		this.light = light;
@@ -42,6 +44,7 @@ class DecalArt {
 			batches.set(path, b);
 		}
 		b.visibility = room == null || room.visibility == null ? 1 : room.visibility / defaultVisibility;
+		b.sheltered = light != null && !world.StormLight.reachesRoom(map, room) ? 1 : 0;
 		return b;
 	}
 
