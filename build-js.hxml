@@ -4,6 +4,8 @@
 -cp src
 -lib heaps
 -main Main
+# Embed the Ogg sounds too (core.OggSound plays them through the browser).
+--macro core.EmbedOgg.setup()
 -D analyzer-optimize
 # Dev tools (console teleport hooks). Remove for release builds.
 -D devtools

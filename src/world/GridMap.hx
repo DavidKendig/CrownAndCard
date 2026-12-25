@@ -184,6 +184,33 @@ class GridMap {
 		return l.cells[cy * width + cx];
 	}
 
+	/** Every room over a cell, lowest first. **/
+	public function stackAt(cx:Int, cy:Int):Array<Sector> {
+		if (cx < 0 || cy < 0 || cx >= width || cy >= height)
+			return [];
+		return [for (l in layers) {
+			var s = l.cells[cy * width + cx];
+			if (s != null) s;
+		}];
+	}
+
+	/**
+		How high up a cell looks out over the grounds in one direction, for light that climbs `rise` for each meter it
+		has come: `bottom` with nothing but wall in between, more behind other rooms, up to `top` or past it.
+	**/
+	public function clearFrom(cx:Int, cy:Int, dx:Int, dy:Int, bottom:Float, top:Float, rise:Float):Float {
+		var x = cx + dx, y = cy + dy, away = 0;
+		while (x >= 0 && y >= 0 && x < width && y < height) {
+			for (s in stackAt(x, y))
+				if (s.floorZ < top)
+					bottom = Math.max(bottom, s.ceilZ - away * rise);
+			x += dx;
+			y += dy;
+			away++;
+		}
+		return bottom;
+	}
+
 	/** The storey someone standing at (x, y) with their feet at `z` is on (0 when outside every room). **/
 	public function levelAt(x:Float, y:Float, z:Float):Int {
 		var s = sectorAtWorld(x, y, z);

@@ -1,10 +1,11 @@
 # Audio
 
-All audio ships as **Ogg Vorbis** (`.ogg`): an open, royalty-free format that Heaps plays natively on the web and HashLink builds.
+All audio ships as **Ogg Vorbis** (`.ogg`): an open, royalty-free format. Heaps decodes it itself on HashLink builds, and on the web `core.OggSound` hands it to the browser.
 
 | File | What it is | Source | License |
 |---|---|---|---|
 | `music/menu-loop-dark.ogg` | Crown & Card menu loop. Plays in the launcher (§13.12). | Encoded from `C&C Menu Loop Dark.wav` (48 kHz stereo) with libvorbis at quality 6 (~192 kbps) | CC BY-NC-SA 4.0 (project asset license) |
+| `weather/*.ogg` | The storm: rain in the open, on glass and indoors, and near, middle and far thunder (§12.2) | Field recordings, cut by `tools/build_weather.py`. Credits: [weather/README.md](weather/README.md) | Recordings are CC0 1.0 |
 
 ## Loops
 

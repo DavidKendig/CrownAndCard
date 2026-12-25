@@ -15,6 +15,7 @@ class TestMain {
 			new world.CardRoomTest(),
 			new world.MapDataTest(),
 			new world.FloorsTest(),
+			new world.StormTest(),
 			new core.GuestRegisterTest(),
 			new games.BlackjackTest(),
 			new games.SpadesTest(),

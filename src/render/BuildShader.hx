@@ -7,8 +7,11 @@ package render;
 	1. Reads a palette index from `indexMap` (nearest sampling, red channel).
 	2. Works out a shade level: per-vertex area shade + object offset
 	   + distance × visibility − nearby lights.
-	3. Looks up the final color in the 256 × 32 shade table. The table maps
-	   back into the palette, which gives Build's banded falloff.
+	3. Works out how hard lightning strikes the surface: straight in from
+	   outdoors, or through the windows and glass of its room.
+	4. Looks up the final color in the 256 × 32 shade table for that much
+	   lightning. The tables map back into the palette, which gives Build's
+	   banded falloff.
 **/
 class BuildShader extends hxsl.Shader {
 	public static inline var MAX_LIGHTS = 8;
@@ -40,9 +43,26 @@ class BuildShader extends hxsl.Shader {
 		/** Added to every pixel of this object (negative = brighter, e.g. candle flames). **/
 		@param var shadeOffset:Float;
 		@param var opacity:Float;
-		/** xyz: courtyard flash origin; w: strength, zero when there is no storm. */
-		@param var stormLight:Vec4;
-		@param var conservatoryStormLight:Vec4;
+
+		/** xyz: unit vector toward the lightning; w: its strength in flash levels, zero between strikes. **/
+		@param var storm:Vec4;
+
+		/** For the grounds, trees and rain, which are never inside a room, and how strongly the light falls on them. **/
+		@const var stormOpenAir:Bool;
+		@param var stormOutside:Float;
+
+		/** Openings (`world.StormLight`): extent, (axis, place, bar spacing), (a bar's place, half width, reach). **/
+		@param var stormPane:Array<Vec4, 12>;
+		@param var stormGrid:Array<Vec4, 12>;
+		@param var stormBars:Array<Vec4, 12>;
+
+		/** Columns: center, radius, height. **/
+		@param var stormPosts:Array<Vec4, 20>;
+
+		/** Where lightning shines in each cell of the map (`StormUniforms.mapCells`): the map's size in cells, then the texture's. **/
+		@const var stormMapped:Bool;
+		@param var stormCells:Sampler2D;
+		@param var stormSize:Vec4;
 
 		/** Sprite-sheet frame selection. **/
 		@param var uvScale:Vec2;
@@ -73,6 +93,81 @@ class BuildShader extends hxsl.Shader {
 			vertexShade = input.color.x;
 		}
 
+		/** What the storm's map holds for the cell at a point, as bytes. **/
+		function stormCell(at:Vec2, copy:Float):Vec4 {
+			var cell = clamp(floor(at), vec2(0., 0.), stormSize.xy - 1.) + vec2(.5, .5 + stormSize.y * copy);
+			return floor(stormCells.getLod(cell / stormSize.zw, 0.) * 255. + .5);
+		}
+
+		/** Lightning on this surface, in flash levels. **/
+		function lightning():Float {
+			var p = transformedPosition, l = storm.xyz;
+			// Flat faces need no stored normals: the slope across the pixel gives one, turned toward the eye.
+			var n = normalize(cross(dFdx(p), dFdy(p)));
+			if (dot(n, camera.position - p) < 0.) n = -n;
+			var facing = clamp(dot(n, l) * 1.35, 0., 1.);
+			if (stormOpenAir) return storm.w * stormOutside * (.26 + .74 * facing);
+			// The openings that light this spot, as bits. Read a little off the surface, so a wall belongs to the room it faces.
+			var q = p + n * .05, bits = 0., top = 0., lid = 0.;
+			if (stormMapped) {
+				for (i in 0...2) {
+					var span = stormCell(q.xy, 2. * i);
+					if (q.z > span.r + span.g / 256. - 128. && q.z < span.b + span.a / 256. - 128.) {
+						var set = stormCell(q.xy, 2. * i + 1.);
+						bits = set.r + set.g * 256.;
+						top = span.b + span.a / 256. - 128.;
+					}
+				}
+				// Nothing shines through the ceiling: where the light crosses it, a taller part of the room has to begin.
+				lid = top + .02;
+				var over = p.xy + l.xy * ((top - p.z) / max(l.z, .01));
+				for (i in 0...2) {
+					var span = stormCell(over, 2. * i);
+					if (span.r + span.g / 256. - 128. < top - .05 && span.b + span.a / 256. - 128. > top + .05) lid = 1000.;
+				}
+			}
+			var direct = 0., scattered = 0.;
+			for (i in 0...12) {
+				var pane = stormPane[i], grid = stormGrid[i], bars = stormBars[i];
+				var here = mod(bits, 2.);
+				bits = floor(bits * .5);
+				if (here > .5) {
+					// Follow the light back to the plane of the opening, and see whether it came through.
+					var along = l.z, from = p.z, near = vec3(clamp(p.x, pane.x, pane.y), clamp(p.y, pane.z, pane.w), grid.y);
+					if (grid.x < .5) {
+						along = l.x;
+						from = p.x;
+						near = vec3(grid.y, clamp(p.y, pane.x, pane.y), clamp(p.z, pane.z, pane.w));
+					} else if (grid.x < 1.5) {
+						along = l.y;
+						from = p.y;
+						near = vec3(clamp(p.x, pane.x, pane.y), grid.y, clamp(p.z, pane.z, pane.w));
+					}
+					scattered = max(scattered, 1. - length(p - near) / bars.w);
+					if (abs(along) > .001) {
+						var t = (grid.y - from) / along;
+						var hit = p + l * t;
+						var a = hit.x, b = hit.z;
+						if (grid.x < .5) a = hit.y;
+						if (grid.x > 1.5) b = hit.y;
+						if (t > -.05 && hit.z < lid && a > pane.x && a < pane.y && b > pane.z && b < pane.w) {
+							var da = abs(fract((a - bars.x) / grid.z + .5) - .5) * grid.z;
+							var db = abs(fract((b - bars.y) / grid.w + .5) - .5) * grid.w;
+							if (min(da, db) > bars.z) direct = 1.;
+						}
+					}
+				}
+			}
+			if (direct > 0.) for (i in 0...20) {
+				var post = stormPosts[i];
+				var d = post.xy - p.xy;
+				var ahead = dot(d, l.xy), flat = max(.001, length(l.xy));
+				if (ahead > .1 && ahead < 14. * flat && abs(d.x * l.y - d.y * l.x) < post.z * flat && p.z + l.z * ahead / (flat * flat) < post.w)
+					direct = 0.;
+			}
+			return storm.w * (direct * (.2 + .8 * facing) + max(0., scattered) * .3);
+		}
+
 		function fragment() {
 			var waterUV=calculatedUV;
 			var ripple=0.;
@@ -97,8 +192,6 @@ class BuildShader extends hxsl.Shader {
 			// Broken silver highlights travel with the flow, instead of reading as solid teal cords.
 			if(waterStream && sin(waterUV.y*23.+waterUV.x*12.)>.4) index=140.;
 			var shade = vertexShade + shadeOffset + length(transformedPosition - camera.position) * visibility;
-			shade -= max(stormLight.w * max(0., 1. - length(transformedPosition - stormLight.xyz) / 18.),
-				conservatoryStormLight.w * max(0., 1. - length(transformedPosition - conservatoryStormLight.xyz) / 18.));
 			if(waterSurface) shade-=ripple*3.;
 			if(waterStream) shade-=3.+3.*sin(waterUV.y*19.);
 			for (i in 0...8) {
@@ -107,7 +200,9 @@ class BuildShader extends hxsl.Shader {
 				shade -= lightPower[i].x * max(0., 1. - d / max(l.w, 0.001));
 			}
 			shade = clamp(floor(shade), 0., 31.);
-			var lut = shadeLut.get(vec2((index + 0.5) / 256., (shade + 0.5) / 32.));
+			var flash = 0.;
+			if (storm.w > 0.) flash = clamp(floor(lightning() + .5), 0., 15.);
+			var lut = shadeLut.get(vec2((index + 0.5) / 256., (flash * 32. + shade + 0.5) / 512.));
 			var alpha=opacity;
 			if(waterSurface) {
 				var view=normalize(camera.position-transformedPosition);
@@ -128,12 +223,27 @@ class BuildShader extends hxsl.Shader {
 		visibility = 0.6;
 		shadeOffset = 0;
 		opacity = 1;
-		stormLight.set(0,0,0,0);
-		conservatoryStormLight.set(0,0,0,0);
+		shareStorm(CALM);
 		uvScale.set(1, 1);
 		uvOffset.set(0, 0);
 		lights = [for (_ in 0...MAX_LIGHTS) new h3d.Vector4(0, 0, -1000, 1)];
 		lightPower = [for (_ in 0...MAX_LIGHTS) new h3d.Vector4(0, 0, 0, 0)];
+	}
+
+	static final CALM = new StormUniforms();
+
+	/** Lights this surface by a storm, through the windows or (with a strength) in the open air. Every shader reads the same values, so one change moves them all. **/
+	public function shareStorm(from:StormUniforms, openAir = 0.):Void {
+		storm = from.light;
+		stormPane = from.panes;
+		stormGrid = from.grids;
+		stormBars = from.bars;
+		stormPosts = from.posts;
+		stormOutside = openAir;
+		stormOpenAir = openAir > 0;
+		stormMapped = !stormOpenAir && from.cells != null;
+		stormCells = from.cells;
+		stormSize = from.size;
 	}
 
 	/** Copies up to MAX_LIGHTS lights into this shader. **/
@@ -148,6 +258,39 @@ class BuildShader extends hxsl.Shader {
 				lightPower[i].set(0, 0, 0, 0);
 			}
 		}
+	}
+}
+
+/** The storm as the shaders see it, shared between all of them. **/
+class StormUniforms {
+	public final light = new h3d.Vector4(0, 0, 1, 0);
+	public final panes = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 0, 0)];
+	public final grids = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 1, 1)];
+	public final bars = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 0, 1)];
+	public final posts = [for (_ in 0...world.StormLight.MAX_POSTS) new h3d.Vector4(0, 0, 0, 0)];
+	public final size = new h3d.Vector4(1, 1, 1, 4);
+	public var cells(default, null):Null<h3d.mat.Texture>;
+
+	public function new() {}
+
+	/**
+		Tells the shaders where lightning shines (`world.StormLight.cells`). Each lit span takes two copies of the map,
+		one above the other: its lowest and highest point in 1/256 m up from -128 m (red and green, blue and alpha),
+		then the openings that light it (eight in red, the rest in green).
+	**/
+	public function mapCells(width:Int, height:Int, lit:Array<Array<world.StormLight.LitSpan>>):Void {
+		inline function level(z:Float):Int return Std.int(Math.max(0, Math.min(65535, Math.round((z + 128) * 256))));
+		var px = hxd.Pixels.alloc(width, height * 2 * world.StormLight.MAX_SPANS, hxd.PixelFormat.RGBA);
+		px.clear(0);
+		for (y in 0...height) for (x in 0...width) for (i => span in lit[y * width + x]) {
+			var low = level(span.low), high = level(span.high);
+			px.setPixel(x, y + height * 2 * i, (high & 255) << 24 | low >> 8 << 16 | (low & 255) << 8 | high >> 8);
+			px.setPixel(x, y + height * (2 * i + 1), (span.openings & 255) << 16 | span.openings >> 8 << 8);
+		}
+		cells = h3d.mat.Texture.fromPixels(px);
+		cells.filter = Nearest;
+		cells.wrap = Clamp;
+		size.set(width, height, px.width, px.height);
 	}
 }
 

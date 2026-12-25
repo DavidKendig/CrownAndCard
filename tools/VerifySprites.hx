@@ -112,6 +112,18 @@ class VerifySprites {
 			var c = lut.getPixel(Palette.index(Palette.NAVY, step), shade);
 			if ((c & 255) < ((c >> 16) & 255)) throw 'Navy turned brown at shade $shade';
 		}
+		// Heaps builds a shader the first time it draws with it, so a mistake compiles and then stops the game at the first frame.
+		var shader = new render.BuildShader(null, null, false);
+		var globals = new hxsl.Globals();
+		for (variant in 0...32) {
+			shader.alphaTest = variant & 1 != 0;
+			shader.waterSurface = variant & 2 != 0;
+			shader.waterStream = variant & 4 != 0;
+			shader.stormOpenAir = variant & 8 != 0;
+			shader.stormMapped = variant & 16 != 0;
+			shader.updateConstants(globals);
+		}
+		new render.SkyShader(null, null, 1, null, 1, 1).updateConstants(globals);
 		var chandelier = SpriteArt.chandelier(palette);
 		if (chandelier.width != 96 || chandelier.height != 72) throw "Wrong prop dimensions";
 		// Opaque darkest pixels must never become transparent palette index zero.

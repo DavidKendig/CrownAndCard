@@ -6,34 +6,63 @@ import render.BuildShader;
 import render.IndexCanvas;
 import render.MeshBuilder;
 import render.Palette;
+import render.SkyShader;
 import h3d.col.Point;
 import h3d.prim.UV;
+import world.Lightning.StormClock;
+import world.Lightning.Strike;
+import world.Lightning.StrikeKind;
+import world.StormLight.StormOpening;
 
 /** Palette-rendered courtyard, leaded clear glass and an independent cosmetic storm. */
 class FoyerStorm {
 	final exterior:Array<BuildShader> = [];
 	final rain:Array<BuildShader> = [];
 	final trees:Array<render.BuildSprite> = [];
-	final interior:Array<BuildShader>;
 	final fx = new rng.Xoshiro128ss(781, 2917, 513, 9001);
 	final settings:core.Settings;
-	var bolt:h3d.scene.Mesh;
-	var rainSound:hxd.snd.Channel;
-	var thunderSound:hxd.snd.Channel;
-	var nextStrike = 9.0;
-	var strikeAge = 100.0;
-	var thunderDelay = -1.0;
+	final map:GridMap;
 	var elapsed = 0.0;
 	var center:Float;
-	var conservatory:Point;
+
+	/** Lightning, as every surface sees it. **/
+	final light = new render.BuildShader.StormUniforms();
+
+	/** The farthest any part of the sky is from anywhere on the map. **/
+	public final skyDistance:Float;
+	final openings:Array<StormOpening>;
+	final clock:StormClock;
+	final sky:SkyShader;
+	final bolts:Array<h3d.mat.Texture>;
+	final crawlers:Array<h3d.mat.Texture>;
+	var strike:Null<Strike>;
+	var strikeAge = 0.0;
+
+	/** Drops catch light from every side, so rain shines even with the lightning behind it. **/
+	static inline var WET = 2.6;
+	var frozen:Null<Float>;
+
+	final audio:StormAudio;
+	final mix = new StormMix();
 	public final frames:Array<BuildShader> = [];
 
 	public function new(map:GridMap, textures:Map<String,h3d.mat.Texture>, lut:h3d.mat.Texture,
-		parent:h3d.scene.Object, interior:Array<BuildShader>, settings:core.Settings, palette:Palette) {
-		this.interior = interior;
+		parent:h3d.scene.Object, settings:core.Settings, palette:Palette) {
+		this.map = map;
 		this.settings = settings;
+		openings = StormLight.openings(map);
+		shareOpenings();
+		// Weather has a generator of its own, so drawing it differently never moves the trees.
+		var weather = new rng.Xoshiro128ss(4099, 77, 31337, 1789);
+		clock = new StormClock(weather);
+		audio = new StormAudio(weather);
+		var drawn = new art.LightningArt(weather);
+		bolts = [for (_ in 0...6) drawn.bolt(false)];
+		crawlers = [for (_ in 0...2) drawn.bolt(true)];
 		hxd.Window.getInstance().addEventTarget(onWindowEvent);
 		center = (map.windows[0].x0 + map.windows[map.windows.length-1].x1) / 2;
+		var across=76+Math.max(center,map.width-center),along=map.height+126.;
+		skyDistance=Math.sqrt(across*across+along*along+70*70);
 		function mesh(b:MeshBuilder, tex:h3d.mat.Texture, ?alpha:Float=1, cutout:Bool=false):h3d.scene.Mesh {
 			var mat = h3d.mat.Material.create();
 			mat.mainPass.enableLights = false; mat.shadows = false; mat.mainPass.culling = None;
@@ -44,7 +73,7 @@ class FoyerStorm {
 		}
 		function finish(b:MeshBuilder, tex:h3d.mat.Texture, outside:Bool):BuildShader {
 			var m=mesh(b,tex), sh=m.material.mainPass.getShader(BuildShader);
-			if(outside) { sh.visibility=.12; exterior.push(sh); } else frames.push(sh);
+			if(outside) { sh.visibility=.12; exterior.push(sh); sh.shareStorm(light,1); } else frames.push(sh);
 			return sh;
 		}
 		function box(b:MeshBuilder,x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float,shade:Float=4):Void
@@ -114,7 +143,7 @@ class FoyerStorm {
 			var height=12+fx.nextFloat()*7;
 			var tree=new render.BuildSprite(treeTextures.get(CourtyardTrees.textureName(i)),lut,1,height*.5,height,parent);
 			tree.mesh.scaleX = CourtyardTrees.flipped(i) ? -1 : 1;
-			tree.setPosition(x,y,-.25); tree.shader.visibility=.16;
+			tree.setPosition(x,y,-.25); tree.shader.visibility=.16; tree.shader.shareStorm(light,1);
 			exterior.push(tree.shader); trees.push(tree);
 		}
 		for(i in 0...CourtyardTrees.ROW_COUNT) {
@@ -124,22 +153,24 @@ class FoyerStorm {
 			var height=12+fx.nextFloat()*7;
 			var tree=new render.BuildSprite(treeTextures.get(CourtyardTrees.textureName(i+CourtyardTrees.ROW_COUNT)),lut,1,height*.5,height,parent);
 			tree.mesh.scaleX = CourtyardTrees.flipped(i+CourtyardTrees.ROW_COUNT) ? -1 : 1;
-			tree.setPosition(x,y,-.25); tree.shader.visibility=.12;
+			tree.setPosition(x,y,-.25); tree.shader.visibility=.12; tree.shader.shareStorm(light,1);
 			exterior.push(tree.shader); trees.push(tree);
 		}
-		var sky=new MeshBuilder();
-		var clouds=new IndexCanvas(128,128);
-		for(y in 0...128) for(x in 0...128) {
-			var band=Math.sin(x*.09+Math.sin(y*.08)*2)+Math.sin(y*.2+x*.035);
-			clouds.set(x,y,Palette.index(Palette.NIGHT,band>1?6:band>-.4?5:4));
-		}
+		var dome=new MeshBuilder();
 		// A sky enclosure must not put an opaque front face across the windows.
-		panel(sky,center-75,center+75,-75,-2,65,0);
-		box(sky,center-76,-76,-2,center-75,map.height+50,65,0);
-		box(sky,center+75,-76,-2,center+76,map.height+50,65,0);
-		box(sky,center-75,-76,64,center+75,map.height+50,65,0);
-		panel(sky,center-75,center+75,map.height+50,-2,65,0);
-		var skyShader=finish(sky,clouds.toIndexTexture(false,true),true); skyShader.visibility=0;
+		panel(dome,center-75,center+75,-75,-2,65,0);
+		box(dome,center-76,-76,-2,center-75,map.height+50,65,0);
+		box(dome,center+75,-76,-2,center+76,map.height+50,65,0);
+		box(dome,center-75,-76,64,center+75,map.height+50,65,0);
+		panel(dome,center-75,center+75,map.height+50,-2,65,0);
+		var ramp=palette.skyRamp(), steps=hxd.Pixels.alloc(ramp.length,1,hxd.PixelFormat.RGBA);
+		for(i in 0...ramp.length) steps.setPixel(i,0,0xFF000000|ramp[i]);
+		var rampTexture=h3d.mat.Texture.fromPixels(steps); rampTexture.filter=Nearest; rampTexture.wrap=Clamp;
+		sky=new SkyShader(drawn.clouds(),rampTexture,ramp.length,bolts[0],art.LightningArt.SPAN_X,art.LightningArt.SPAN_Y);
+		var skyMaterial=h3d.mat.Material.create();
+		skyMaterial.mainPass.enableLights=false; skyMaterial.shadows=false; skyMaterial.mainPass.culling=None;
+		skyMaterial.mainPass.addShader(sky);
+		new h3d.scene.Mesh(dome.toPrimitive(),skyMaterial,parent);
 
 		var drops=new IndexCanvas(128,128);
 		for(i in 0...22) {
@@ -161,40 +192,50 @@ class FoyerStorm {
 		for(i in 0...10) {
 			var b=new MeshBuilder(); panel(b,center-55,center+55,-.5-i*3,-2,24,2,22,5);
 			var m=mesh(b,rainTex,1,true),sh=m.material.mainPass.getShader(BuildShader);
-			sh.visibility=.15; rain.push(sh);
+			sh.visibility=.15; sh.shareStorm(light,WET); rain.push(sh);
+		}
+		// Over a glass roof, leaving out whatever part of the house rises above it.
+		function overhead(b:MeshBuilder,x0:Float,x1:Float,y:Float,base:Float):Void {
+			var from=-1.;
+			for(x in Std.int(x0)...Std.int(x1)+1) {
+				var open=x<x1 && RainShelter.base(map,x+.5,y)<=base+.01;
+				if(open && from<0) from=x;
+				if(open || from<0) continue;
+				var u0=(from-x0)/(x1-x0)*4,u1=(x-x0)/(x1-x0)*4;
+				b.quad(new Point(from,y,24),new Point(x,y,24),new Point(x,y,base),new Point(from,y,base),
+					new UV(u0,0),new UV(u1,0),new UV(u1,4),new UV(u0,4),new Point(0,1,0),2);
+				from=-1;
+			}
 		}
 		// Rain sheets sit outside glazed rooms, including above their roofs.
-		var glazedRooms:Array<GridMap.Sector>=[];
-		for(cy in 0...map.height) for(cx in 0...map.width) {
-			var room=map.sectorAt(cx,cy);
-			if(room!=null && room.wallTex=="glass" && glazedRooms.indexOf(room)<0) glazedRooms.push(room);
-		}
-		for(room in glazedRooms) {
-			var x0=1e6,y0=1e6,x1=-1e6,y1=-1e6;
-			for(cy in 0...map.height) for(cx in 0...map.width) if(map.sectorAt(cx,cy)==room) {
-				x0=Math.min(x0,cx);y0=Math.min(y0,cy);x1=Math.max(x1,cx+1);y1=Math.max(y1,cy+1);
-			}
-			conservatory=new Point((x0+x1)/2,(y0+y1)/2,room.ceilZ);
+		for(room in StormLight.glassRooms(map)) {
+			var x0=room.x0,y0=room.y0,x1=room.x1,y1=room.y1;
 			for(i in 0...6) {
 				var b=new MeshBuilder(),gap=1+i*2;
 				shelteredSheet(b,x0-6,y0-gap,x1+6,y0-gap);
 				shelteredSheet(b,x0-6,y1+gap,x1+6,y1+gap);
 				shelteredSheet(b,x1+gap,y0-6,x1+gap,y1+6);
-				panel(b,x0,x1,y0+(y1-y0)*i/6,room.ceilZ+.2,24,2,4,4);
+				overhead(b,x0,x1,y0+(y1-y0)*i/6,room.top+.2);
 				var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-				sh.visibility=.1;rain.push(sh);
+				sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
 			}
 		}
-		var boltBuilder=new MeshBuilder();
-		var bx=center+9.0, bz=26.0;
-		for(i in 0...9) {
-			var nx=bx+(fx.nextFloat()-.5)*3,nz=bz-2.5;
-			line(boltBuilder,bx,-58,bz,nx,-58,nz,.07);
-			if(i==3) line(boltBuilder,bx,-58,bz,bx-3,-58,bz-4,.035);
-			bx=nx;bz=nz;
+	}
+
+	/** Lets lightning into everything built so far, in the rooms it can reach. **/
+	public function lightWorld(shaders:Array<BuildShader>):Void
+		for(sh in shaders) sh.shareStorm(light);
+
+	function shareOpenings():Void {
+		light.mapCells(map.width,map.height,StormLight.cells(map));
+		for(i in 0...openings.length) {
+			var o=openings[i];
+			light.panes[i].set(o.a0,o.a1,o.b0,o.b1);
+			light.grids[i].set(o.axis,o.at,o.barsA,o.barsB);
+			light.bars[i].set(o.fromA,o.fromB,o.barHalf,o.reach);
 		}
-		bolt=mesh(boltBuilder,FoyerArt.material(Palette.IVORY,15).toIndexTexture(false,true));
-		bolt.material.mainPass.getShader(BuildShader).visibility=0; bolt.visible=false;
+		var posts=StormLight.posts(map);
+		for(i in 0...posts.length) light.posts[i].set(posts[i].x,posts[i].y,posts[i].radius,posts[i].top);
 	}
 
 	static function panel(b:MeshBuilder,x0:Float,x1:Float,y:Float,z0:Float,z1:Float,shade:Float,u:Float=1,v:Float=1):Void {
@@ -206,20 +247,53 @@ class FoyerStorm {
 			new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),new Point(0,1,0),0);
 	}
 
-	public function update(dt:Float,x:Float,y:Float):Void {
+	/** Which way the next strike falls: usually somewhere the player can see, when there's a view of the sky. **/
+	function aim(x:Float,y:Float,z:Float,yaw:Float):Float {
+		var first=fx.nextFloat()*Math.PI*2;
+		if(!fx.chance(.75)) return first;
+		for(i in 0...14) {
+			// Straight ahead to begin with, then farther and farther round.
+			var a=i==0?yaw+(fx.nextFloat()-.5)*.5:yaw+(fx.nextFloat()-.5)*(.6+i*.3);
+			for(rise in [.12,.45,.9]) {
+				var level=Math.cos(rise);
+				if(StormLight.reaches(map,x,y,z+1.6,Math.cos(a)*level,Math.sin(a)*level,Math.sin(rise))) return a;
+			}
+		}
+		return first;
+	}
+
+	/**
+		A strike on demand, for checking how it looks. With an `age` in seconds it freezes at that moment.
+		Otherwise it's ignored right after another strike, which keeps the limit on flashes (§11.4).
+	**/
+	public function summon(kind:StrikeKind,azimuth:Float,?age:Float):Void {
+		if(age==null && frozen==null && strike!=null && strikeAge<2) return;
+		clock.postpone();
+		start(new Strike(kind,azimuth,fx));
+		frozen=age;
+	}
+
+	/** Starts a strike, with its thunder to follow. **/
+	function start(s:Strike):Void {
+		strike=s; strikeAge=0;
+		var set=s.kind==Crawler?crawlers:bolts;
+		sky.bolt=set[s.variant%set.length];
+		var level=Math.cos(s.elevation),ax=Math.cos(s.azimuth),ay=Math.sin(s.azimuth);
+		light.light.set(ax*level,ay*level,Math.sin(s.elevation),0);
+		// The clouds are lit from the top of the bolt, a little above where the light on the ground comes from.
+		var top=Math.min(1.15,s.elevation+.15);
+		sky.glow.set(ax*Math.cos(top),ay*Math.cos(top),Math.sin(top),0);
+		sky.glowFocus=s.kind==Near?3.2:s.kind==Middle?6.:s.kind==Crawler?3.6:9.;
+		sky.boltFrame.set(ax,ay,Math.max(.1,s.scale),s.mirrored?-1:1);
+		audio.strike(s);
+	}
+
+	public function update(dt:Float,x:Float,y:Float,z:Float,yaw:Float):Void {
 		for(tree in trees) tree.update(x,y);
-		elapsed+=dt; nextStrike-=dt; strikeAge+=dt;
-		if(nextStrike<=0) {
-			strikeAge=0; nextStrike=17+fx.nextFloat()*24; thunderDelay=1.3+fx.nextFloat()*2.7;
-			bolt.x=(fx.nextFloat()-.5)*28;
-		}
-		var flash=strikeAge<.16 ? 1-strikeAge/.16 : strikeAge>.26 && strikeAge<.39 ? (.39-strikeAge)/.13*.55 : 0;
-		bolt.visible=flash>.1;
-		for(sh in exterior) sh.shadeOffset=-flash*12;
-		for(sh in interior) {
-			sh.stormLight.set(center,1,3,flash*9);
-			if(conservatory!=null) sh.conservatoryStormLight.set(conservatory.x,conservatory.y,conservatory.z,flash*9);
-		}
+		elapsed+=dt; strikeAge=frozen==null?strikeAge+dt:frozen;
+		var due=frozen==null?clock.update(dt):null;
+		if(due!=null) start(new Strike(due,aim(x,y,z,yaw),fx));
+		showLightning();
 		for(i in 0...rain.length) rain[i].uvOffset.set(-elapsed*.12+i*.19,-elapsed*(1.15+i*.025));
 		var gain=settings.masterVolume*settings.effectsVolume/10000;
 		#if js
@@ -227,28 +301,31 @@ class FoyerStorm {
 		#else
 		if(settings.muteInBackground && !hxd.Window.getInstance().isFocused) gain=0;
 		#end
-		var near=Math.max(.08,1-Math.sqrt((x-center)*(x-center)+(y-1)*(y-1))/32);
-		if(conservatory!=null) near=Math.max(near,Math.max(.08,1-Math.sqrt((x-conservatory.x)*(x-conservatory.x)+(y-conservatory.y)*(y-conservatory.y))/32));
-		if(rainSound==null && gain>0) rainSound=hxd.Res.load("audio/weather/rain.wav").toSound().play(true,0);
-		if(rainSound!=null) rainSound.volume=gain*near*.38;
-		if(thunderSound!=null) thunderSound.volume=gain*near*.8;
-		if(thunderDelay>=0) {
-			thunderDelay-=dt;
-			if(thunderDelay<0 && gain>0) thunderSound=hxd.Res.load("audio/weather/thunder.wav").toSound().play(false,gain*near*.8);
+		mix.update(dt,map,openings,x,y,z);
+		audio.update(dt,gain,mix);
+	}
+
+	function showLightning():Void {
+		sky.time=elapsed;
+		var flash=strike==null?0.:strike.light(strikeAge);
+		light.light.w=flash*17;
+		sky.glow.w=flash;
+		if(strike==null || strike.kind==Sheet || strike.over(strikeAge)) sky.boltState.set(0,0,0,0);
+		else {
+			var landed=strikeAge>=Strike.LEADER;
+			// Branches carry the first stroke only; the ones after it run down the main channel.
+			var second=strike.strokes.length>1 && strikeAge>=strike.strokes[1].at;
+			sky.boltState.set(strike.leader(strikeAge),landed?flash:.1,landed?(second?flash*.35:flash*.85):.08,landed?0:1);
 		}
 	}
+
 	public function stop():Void {
 		hxd.Window.getInstance().removeEventTarget(onWindowEvent);
-		stopAudio();
+		audio.stop();
 	}
 	function onWindowEvent(event:hxd.Event):Void {
 		// Stop immediately even if the browser suspends the next animation frame.
-		if(event.kind==EFocusLost && settings.muteInBackground) stopAudio();
-	}
-	function stopAudio():Void {
-		if(rainSound!=null) rainSound.stop();
-		if(thunderSound!=null) thunderSound.stop();
-		rainSound=null; thunderSound=null;
+		if(event.kind==EFocusLost && settings.muteInBackground) audio.stop();
 	}
 
 	/**
