@@ -84,7 +84,7 @@ The Order is a society of nobles, card sharps, scholars and scoundrels. Its foun
 
 ### 2.2 Dodriec Manor (LOCKED)
 
-The whole game takes place inside the sprawling Dodriec Manor. You enter through the **Entrance Hall**, where the front desk clerk checks you in (this is how you save; §4.2). The public rooms fan out from a central rotunda. Servants' corridors, dumbwaiters, hidden stairs and a sealed sanctum beneath the floor link them in secret.
+The whole game takes place inside the sprawling Dodriec Manor. You enter through the **Entrance Hall**, where the front desk clerk checks you in (this is how you save; §4.2). The ballroom casino and the conservatory open off the hall, and a grand corridor behind it leads to the rest of the house (§4.1). Servants' corridors, dumbwaiters, hidden stairs and a sealed sanctum beneath the floor link them in secret.
 
 **The player is perpetually here.** It is always game night at Dodriec Manor. There is no visible clock, no end of night, and no tally screen. The lighting never changes on a timer, and the night sky outside the windows stays put. The NPC schedule (§3.2) and the metagame / ARG schedule (§3.4) run behind the scenes, but neither is ever presented as time passing.
 
@@ -187,42 +187,82 @@ This doc only notes where it touches the systems described here. The separate do
 
 ### 4.1 Layout Overview
 
+The manor follows the owner's hand-drawn floor plan (2026-12 redesign, §17.2). It's 98 × 75 m over three storeys, drawn as one map (`res/maps/manor.json`, §13.6). North is up, and the front doors face south.
+
 ```mermaid
 flowchart TB
-  EH(["THE ENTRANCE HALL (game start)<br/>Front Desk: check in = save · Cloakroom"])
-  R(["THE ROTUNDA (Hub)<br/>The Game Master · Counting House cage · Bar<br/>Notice Board · Band stage · Hall of Mirrors · Crest mosaic"])
-  EH ==> R
+  FD(["FRONT DOORS (game start)"])
+  EH["THE ENTRANCE HALL<br/>Front desk · Fountain · Curved twin stairs"]
+  BC["BALLROOM CASINO<br/>16 casino stations · Cashier · Bandstand"]
+  CV["CONSERVATORY<br/>Garden games under glass"]
+  PP["PRIVATE PARTY<br/>Multiplayer table (§13.13)"]
+  MC["MAIN CORRIDOR"]
+  SA["SALOON<br/>Bar · 6 parlour-game tables"]
+  KI["KITCHEN"]
+  WC["WINE CELLAR (below)"]
+  WB["WOMEN'S & MEN'S BATHROOMS"]
+  SE["SECURITY"]
+  SP["TWO SPARE ROOMS (unassigned)"]
+  LI["LIBRARY<br/>Two storeys · 6 card tables · Lift"]
+  DH["DINING HALL"]
+  TR["TARGET RANGE"]
+  GP["GARDEN PAVILION"]
+  PG["PORTRAIT GALLERY (upstairs)"]
+  LG["LIBRARY GALLERY (upstairs)"]
+  CB["CONSERVATORY BALCONY (upstairs)"]
 
-  CR["THE CARD ROOM<br/>Blackjack · Baccarat · Three Card Poker<br/><i>Open from start</i>"]
-  GS["THE GRAND SALON<br/>Roulette · Craps · Big Six<br/><i>Open from start</i>"]
-  LB["THE LIBRARY ♠<br/>Euchre · Hearts · Spades"]
-  SR["THE SMOKING ROOM ♣<br/>Texas Hold'em · Seven-Card Stud"]
-  CG["THE CLOCKWORK GALLERY ♦<br/>Slots · Video Poker"]
-  TC["THE TAVERN CELLAR ♥<br/>Liar's Dice · Five-Card Draw · Chuck-a-luck"]
-  OB["THE OBSERVATORY<br/>Chemin de Fer<br/><i>Rank: King</i>"]
-  IS["THE INNER SANCTUM<br/>Crown & Card<br/><i>Rank: Ace + all 4 Suit Keys</i>"]
-
-  R --- CR
-  R --- GS
-  R --- LB
-  R --- SR
-  R --- CG
-  R -- "servants' stair" --- TC
-  R -- "grand staircase" --- OB
-  R == "crest mosaic lift" ==> IS
-
-  LB -. "secret bookcase" .-> TC
-  CG -. "dumbwaiter" .-> OB
-  CR -. "servants' corridor" .-> GS
+  FD ==> EH
+  EH --- BC
+  EH --- CV
+  EH == "under the landing" ==> MC
+  EH == "curved stairs" ==> PG
+  BC -- "two guards" --- PP
+  BC --- SA
+  BC --- KI
+  MC --- SA
+  MC --- WB
+  MC --- SE
+  MC --- SP
+  MC --- LI
+  MC --- DH
+  MC --- TR
+  MC --- GP
+  SA --- KI
+  SA --- DH
+  KI -- "stairs down" --- WC
+  PG --- LG
+  LI -- "lift" --- LG
+  LG --- CB
 ```
 
-### 4.2 The Entrance Hall & The Rotunda (Hub)
+| Room | Size | From the front desk, on foot |
+|---|---|---|
+| Entrance Hall | 26 × 23 m, 9 m high | 0 m |
+| Ballroom Casino | 38 × 23 m, 9 m high | 15 m |
+| Conservatory | 30 × 23 m, 9 m high | 14 m |
+| Main Corridor | 4–6 m wide, 37 m long | 24 m |
+| Library | 29 × 26 m, 9 m high | 46 m |
+| Saloon | 14 × 22 m | 40 m |
+| Dining Hall | 35 × 14 m, 6 m high | 55 m |
+| Target Range | 40 × 10 m | 58 m |
+| Garden Pavilion | 20 × 10 m | 62 m |
 
-**The Entrance Hall** is where every visit begins: a double-height grand manor foyer with marble floors, brass-trimmed burgundy walls and a ceremonial welcome desk. The player arrives in front of the desk, facing the hooded, robed Mr. Quill. A large water fountain stands behind him, followed by a grand staircase. Side aisles connect to the Rotunda. The staircase has real stepped floor heights for eventual second-floor access; removable velvet rope barriers keep it closed in the current build.
+- **Room to move:** casino stations stand at least 3 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so the far end of the house is about 30 seconds from the front desk.
+- **The first manor** is kept unchanged as `res/maps/manor-original.json` and still plays (§13.6).
+- **Rooms from the first design** (the Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory and Inner Sanctum) aren't on this plan. Their games moved as §4.3 shows. The suit keys, rank unlocks, music and Game Master's table that refer to them (§2.4, §3.3, §4.4, §12.1) still need new homes: open question Q16.
+
+### 4.2 The Entrance Hall (Hub)
+
+**The Entrance Hall** is where every visit begins, and the hub every wing opens from. It's modelled on a château hall: a round, 9 m high room in cream panelling with a green marble dado and an inlaid compass floor.
+
+- **Curved twin stairs** climb the round wall on both sides to a 4.5 m landing, with a cream balustrade. Both flights are walkable, and the landing leads to the Portrait Gallery and the rest of the upper floor.
+- **Set dressing:** green marble columns and tall bright windows behind the landing, statues on pedestals, lantern posts on the stair ends, and shields and spears on the walls.
+- **Under the landing**, double doors lead to the Main Corridor. Doors west and east lead to the Ballroom Casino and the Conservatory.
+- **On arrival** the player stands just inside the front doors, facing the hooded, robed Mr. Quill at the front desk. The fountain stands behind him.
 
 - **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away.
 - **Current check-in implementation:** interact with Quill using E / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
-- **Entrance art:** generated burgundy damask / mahogany wall panels and brass-inlaid marble floor textures feed the palette renderer. The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
+- **Entrance art:** drawn cream panelling and an inlaid marble floor feed the palette renderer (`res/manor/`). The first manor keeps its burgundy damask and mahogany. The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The Card Room table uses an authored blackjack layout.
 - **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War and Solitaire (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
 
@@ -230,34 +270,33 @@ flowchart TB
 - **Greeting:** Quill greets you by name and rank, sometimes with a dry remark about your latest win or loss. There's no stats screen. Your records live in the Journal (§10.7).
 - **The Cloakroom:** pick your mask and attire on first arrival, and change them later.
 
-**The Rotunda** is a domed, two-story hall with a gallery balcony, one room from the front desk. It contains:
+**The hub's other jobs**, which the first design gave to a separate Rotunda, are spread over the rooms around the hall:
 
-- **The Counting House:** the cashier cage. Buy-in, cash out and markers (loans).
-- **The Bar:** Otto the bartender, drinks, gossip and rumors.
-- **The Game Master:** arranges the games that advance the story (§3.3). Found at their own table in the Rotunda.
-- **The Notice Board:** announcements and rumors. It often points you back to the Game Master.
-- **The Band Stage:** a diegetic band with sprite musicians who play stings for big moments anywhere in the house.
-- **The Hall of Mirrors:** Build-style mirrors that show your mask and attire. Also a cosmetics wardrobe.
-- **Portrait Gallery:** past Crowns. Lore and clues. One portrait is scratched out.
-- **The Crest Mosaic:** the floor emblem. It is secretly a sector-lift down to the Inner Sanctum (Build elevator homage).
-- **Pemberton's Post:** your first tour, fast travel ("Shall I escort you, sir/madam?"), markers and favors.
+- **The Counting House:** the cashier cage, in the Ballroom Casino. Buy-in, cash out and markers (loans).
+- **The Bar:** Otto the bartender, drinks, gossip and rumors. In the Saloon.
+- **The Band Stage:** in the Ballroom Casino. A diegetic band with sprite musicians who play stings for big moments anywhere in the house.
+- **Portrait Gallery:** upstairs, between the landing and the library. Past Crowns, lore and clues. One portrait is scratched out.
+- **Not placed yet** (Q16): the Game Master's table, the Notice Board, the Hall of Mirrors, the Crest Mosaic lift to the Inner Sanctum, and Pemberton's Post.
 
 ### 4.3 Themed Rooms
 
-| Room | Theme & mood | Games (launch) | Access |
-|---|---|---|---|
-| **The Card Room** | Art Deco, brass and green felt, cool jazz | Blackjack, Baccarat, Three Card Poker | Start |
-| **The Grand Salon** | Chandeliers, gilded mirrors, big-band swing, loud crowds | Roulette, Craps, Big Six Wheel | Start |
-| **The Library** ♠ | Gothic, leather and candlelight, hushed piano | Euchre, Hearts, Spades | ♠ Spade Key |
-| **The Smoking Room** ♣ | Noir, cigar haze (translucent sprites), smoky blues | Texas Hold'em, Seven-Card Stud | ♣ Club Key |
-| **The Clockwork Gallery** ♦ | Victorian machines, automatons, calliope music | Mechanical Slots, Video Poker | ♦ Diamond Key |
-| **The Tavern Cellar** ♥ | Below-stairs staff party, folk fiddle, rowdy | Liar's Dice, Five-Card Draw (kitchen-table), Chuck-a-luck | ♥ Heart Key |
-| **The Observatory** | Glass dome with a Build-style parallax night sky, celestial ambient | Chemin de Fer (one grand table under the dome, with VIPs) | Rank: King |
-| **The Inner Sanctum** | Occult chamber, organ and choir | *Crown & Card* (signature game), finale | Rank: Ace + 4 keys |
+| Room | Theme & mood | Games |
+|---|---|---|
+| **Ballroom Casino** | Burgundy damask, marble columns, gilt chandeliers, a bandstand and a cashier's cage | Blackjack, Baccarat\*, Three Card Poker\*, Roulette, Craps, Texas Hold'em, Seven-Card Stud\*, Five-Card Draw, Chemin de Fer\*, Liar's Dice\*, Chuck-a-luck\*, Big Six Wheel\*, Slots, Video Poker\*, Classic Mahjong, Riichi Mahjong |
+| **Library** | Two storeys of books, a gallery and a lift, hushed | Euchre, Hearts, Spades, Bridge, Canasta, Gin Rummy |
+| **Saloon** | Dark panelling, a long bar, a piano | Go Fish, Slapjack, War, Egyptian Rat Screw, Durak, Solitaire |
+| **Conservatory** | A 9 m glasshouse with a balcony, palms and rain on the glass | Garden games\*: croquet, giant chess, boules, shuffleboard, skittles and quoits |
+| **Target Range** | A 40 m brick gallery with sand underfoot | Archery\*, five targets |
+| **Private Party** | Behind two guards, off the ballroom | The multiplayer table (§13.13) |
+| **Dining Hall** | Green silk, two long tables | None: dinner and conversation |
+| **Garden Pavilion** | An open shelter at the back of the house, in the rain | None |
+| **Two spare rooms** | Finished but empty, off the Main Corridor | Unassigned |
 
-**One table per game type in each room** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
+\* The station or set piece stands in the room at its real size, but can't be played yet. Facing a station says so.
 
-**Current build: the Card Room's card table.** Stepping up to the table and facing it shows a prompt. The prompt shows the **E** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it opens the table's **game menu**, which offers every playable game: **Blackjack, Texas Hold'em, Five-card draw, Spades, Go Fish, Slapjack, War and Solitaire**. Choosing one seats the player at that game. The world pauses, dimmed, behind the seated view (§5.7). Leaving a game returns to the menu, and **Stand up** returns to the room. This single table stands in for the per-game tables until each room is built. Each game then moves to its room: Hold'em to the Smoking Room, draw to the Tavern Cellar, Spades to the Library.
+**One table per game type in the whole house** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
+
+**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **E** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. In the first manor, the Card Room's single table still opens a menu of every game.
 
 ### 4.4 Suit Keys (homage to Build's colored keycards) (DRAFT)
 
@@ -296,6 +335,15 @@ Keys are **never gated by random outcomes**. Every key path is deterministic, ba
 ### 4.7 Automap
 
 A Build-style automap overlay drawn like an **architect's floor-plan sketch** on parchment. It shows explored rooms, table types, current NPC locations (once you've met them) and found secrets.
+
+### 4.8 Walkthrough Mode (development)
+
+A way to walk the house and judge whether it's big enough. **F4** switches it on and off during play, `walk=1` starts in it, and the launcher's MAP menu has **Walk through it now**.
+
+- **Room card:** the room's name, size, height and floor area, how many game tables it holds and the smallest gap between them, the distance to the wall ahead and from side to side, and the distance walked and time taken.
+- **Floor plan (Tab):** every room on each storey with its size and walking distance from the front desk. Choose a room to stand in it, or click anywhere on the plan.
+- **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and F go up and down). C hides the guests, and T restarts the distance and time.
+
 
 ---
 
@@ -1199,14 +1247,16 @@ enum GameEvent {
   - **Rooms:** cells painted with room keys, each with floor and ceiling heights, textures and shade.
   - **Walls:** `#` cells.
   - **Props:** boxes with base and top heights, textures, and solid / walk-on-top / invisible flags.
-  - **Fixtures:** built set pieces placed by an anchor. The front doors, front desk, fountain, grand stairs and card table each bring their geometry, art and interaction (leave, check in, sit down). They keep their manor orientation.
+  - **Fixtures:** built set pieces placed by an anchor. The front doors, front desk, fountain, grand stairs, curved twin stairs, lift, game tables, garden chess and archery targets each bring their geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters; the rest keep their manor orientation.
+  - **Storeys:** one plan per storey, sharing the room list. A room's floor height sets how high it sits, and `#` on an upper or lower storey means no room there.
   - **Everything else:** guests (art, facing, a walk route), point lights, chandelier sprites and the player start.
   - **Tools:** undo and redo, snapping, and a problems list that runs the same checks the game uses (`world.MapData.check`), with each problem locatable on the plan.
-- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 1`). The manor itself is `res/maps/manor.json`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
+- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 2`; version 1 files still load). Version 2 added storeys, wall and floor pictures (decals), turned game tables and guest heights. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. The first manor is `res/maps/manor-original.json`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
 - **Playing a map:**
   - **Launcher:** the MAP button picks the manor or any custom map for PLAY. Haxen's Play test starts a real launcher session on the map it's editing (`api/playtest`).
   - **Loading:** the game takes the `map` option and falls back to the manor, with a notice, if a custom map is missing or fails its checks.
-  - **Reserved name:** "manor" is kept for the built-in map.
+  - **Reserved names:** "manor" and "manor-original" are the built-in maps. `map=manor-original` plays the first manor.
+- **Light:** maps with more than 8 lights have their light baked when they load, from every light in reach with line of sight. Smaller maps keep the shader's 8 live lights.
 - **Later:** diagonal cells for 45° walls, floor-height zones, doors and sector movers, secrets, triggers, sound emitters, NPC schedule points and fixture rotation. These are all planned Haxen additions.
 - **Bake step:** generate wall quads from grid edges, floor and ceiling quads with heights, and step and stair geometry. Batch by texture.
 - **Coordinates:** meters, Z up, +X east, +Y north. The camera is set right-handed, so facing north puts east on the right.
@@ -1277,7 +1327,7 @@ A small Windows launcher, `CrownAndCardLauncher.exe` (`launcher/`), sits in fron
 | **Updates** | Checks https://github.com/DavidKendig/CrownAndCard for the latest release (tag `v0.YY.BBB`) at startup (a setting turns this off) and offers anything newer. Installing always needs the player's click: the launcher downloads that release's Setup exe, verifies the SHA-256 digest GitHub publishes, runs it and exits. A development copy inside a git checkout only reports the new version. Releases are published with `tools/release.ps1`. |
 | **Antivirus** | Behavior-based antivirus (Bitdefender's Advanced Threat Control flagged 0.26.001) reacts to malware-like patterns. So the launcher never unpacks and loads code at run time, never rewrites or relaunches its own exe, and never scans or kills other processes; updates go through the installer. Signing the exe and installer (for example Azure Trusted Signing, or SignPath's free open-source program) is the remaining step to stop unsigned-file warnings. |
 | **Versioning** | `version.json` holds **0.YY.BBB**: 0, the two-digit year, then a build number from 001 (`python tools/version.py bump`; a new year resets it to 001). The game, the launcher and the release tag all read it. |
-| **Maps & Haxen** | The **MAP** button picks what PLAY starts: Dodriec Manor or a custom map from `%LOCALAPPDATA%\CrownAndCard\maps`. It can also open that folder. **HAXEN** opens the map editor as its own app window, served by the launcher, which saves maps and runs play tests through the local API (§13.6). Starting the launcher a second time brings the open one forward. |
+| **Maps & Haxen** | The **MAP** button picks what PLAY starts: Dodriec Manor, the original manor or a custom map from `%LOCALAPPDATA%\CrownAndCard\maps`. It can also start the chosen map in walkthrough mode (§4.8) and open that folder. **HAXEN** opens the map editor as its own app window, served by the launcher, which saves maps and runs play tests through the local API (§13.6). Starting the launcher a second time brings the open one forward. |
 | **Controller** | The launcher reads XInput: A or Start plays, LB/RB switch tabs, Y toggles the music. In the game, the left stick (or d-pad) moves, the right stick looks, LB or L3 runs, and R3 or Y re-centers the view. |
 
 The web-build route is a stopgap until the HashLink desktop build exists; the launcher switches to the native build automatically once it's present.
@@ -1473,6 +1523,7 @@ flowchart LR
 | Q13 | Where does the metagame / ARG design doc live? | Outside this repo if the repo will ever be public, so the ARG isn't spoiled |
 | Q14 | The Observatory used to hold high-limit copies of Hold'em and Baccarat. With one table per game type and no stakes tiers, what should it hold? | Chemin de Fer, one grand table (reuses the baccarat engine). Alternative: move Baccarat there from the Card Room. |
 | Q15 | Does the Game Master have a name and a backstory tie-in (for example, to the sponsor mystery)? | Leave it to the story pass |
+| Q16 | The new manor (§4.1) has no Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory or Inner Sanctum. Where do the suit keys, rank unlocks, Game Master, Notice Board, Hall of Mirrors, crest lift and Pemberton's Post go, and what are the two spare rooms for? | Undecided. The Library, the Private Party, the wine cellar and the spare rooms are the natural candidates for locked or hidden places. |
 
 ### 17.2 Decision Log
 
@@ -1501,6 +1552,9 @@ flowchart LR
 | 2026-09-29 | **Multiplayer tables** start (resolves Q8): one player's launcher hosts and friends join with a code; tables only, no shared manor; Texas Hold'em first; the host's game deals, and every hand is shuffled from a **shared seed** (host commitment plus guest seeds) that guests verify by replaying the hand (§13.13). | David |
 | 2026-09-29 | Multiplayer **moves from the launcher to the Private Party table**: its empty chair opens host / host over the internet / join. The launcher keeps the network session but loses its MULTIPLAYER button; the player's name moves to its Settings (§13.13). | David |
 | 2026-09-29 | The launcher opens the web build in **Chrome, falling back to Edge**, because Edge's browsing controls take the controller from the game (§13.12). | David |
+| 2026-12-25 | **The manor is redesigned** from the owner's floor plan: a château entrance hall with curved twin stairs, a ballroom casino that holds every casino game, a conservatory with garden games, and an upper floor and wine cellar (§4.1–4.3). It replaces the first manor as the game's map; the first is **kept unchanged** as `manor-original`. | David |
+| 2026-12-25 | **Walkthrough mode** (F4) for checking the size of the house: measurements, a floor plan to jump around from, speed and ghost settings (§4.8). | David |
+| 2026-12-25 | Each game has **its own table in the world** instead of the Card Room's one menu table (§4.3). The map format moves to version 2, with storeys, pictures and turned tables (§13.6). | Proposed |
 
 ---
 

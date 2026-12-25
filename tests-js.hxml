@@ -5,6 +5,7 @@
 -cp tests
 -lib utest
 -main TestMain
+-resource res/maps/manor.json@manor
 -D analyzer-optimize
 -js bin/tests.js
 --cmd node bin/tests.js

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import art.ProcArt;
-import art.SpriteArt;
+import art.DecalArt;
 import art.FoyerArt;
+import art.SpriteArt;
+import art.WorldTextures;
 import ui.ButtonGlyph.InputMode;
 import core.LaunchOptions;
 import core.Settings;
@@ -16,6 +17,7 @@ import world.Level;
 import world.MapData.MapFile;
 import world.PlayerController;
 import world.WorldBuilder;
+import world.WorldMesh;
 
 /**
 	Phase 0 render spike (§14.2): walk the manor (or a custom Haxen map) in
@@ -30,9 +32,12 @@ class Main extends hxd.App {
 	var player:PlayerController;
 	final sprites:Array<BuildSprite> = [];
 	final spinners:Array<BuildSprite> = [];
+	/** Guests and staff, which the walkthrough can hide (chairs and statues stay). **/
+	final crowd:Array<BuildSprite> = [];
+
 	/** Guests that turn to face the player (a map guest's "turns"). **/
 	final turners:Array<BuildSprite> = [];
-	final walkers:Array<{sprite:BuildSprite, path:world.GuestWalkPath}> = [];
+	final walkers:Array<{sprite:BuildSprite, path:world.GuestWalkPath, z:Float}> = [];
 	final securityGuards:Array<BuildSprite> = [];
 	var hands:h2d.Bitmap;
 	var crosshair:h2d.Bitmap;
@@ -56,6 +61,14 @@ class Main extends hxd.App {
 	var bridge:core.PadBridge;
 	var browserPad:hxd.Pad = hxd.Pad.createDummy();
 	var browserPadActivity = -1.0;
+
+	/** Walking the building to judge its size (§4.8). **/
+	var walkthrough:ui.WalkthroughUI;
+
+	/** The map's lights when they're baked in rather than drawn by the shader. **/
+	var lightField:Null<world.LightField>;
+
+	var lifts:Array<world.LiftArt> = [];
 
 	/** The purse, saved with each check-in (§10.1). **/
 	final wallet = new core.Wallet();
@@ -103,42 +116,28 @@ class Main extends hxd.App {
 		shadeLut.wrap = Clamp;
 
 		map = level.map;
-		var textures = [
-			"partyFloor" => FoyerArt.surface("materials/party-floor.png",palette,256,256).toIndexTexture(false,true),
-			"partyWall" => FoyerArt.surface("materials/party-wall.png",palette,128,192).toIndexTexture(false,true),
-			"partyCeiling" => FoyerArt.surface("materials/party-ceiling.png",palette,256,256).toIndexTexture(false,true),
-			"marble" => FoyerArt.surface("materials/manor-floor.png",palette,128,128).toIndexTexture(false,true),
-			"parquet" => ProcArt.parquet().toIndexTexture(false, true),
-			"carpet" => ProcArt.carpet().toIndexTexture(false, true),
-			"coffer" => FoyerArt.surface("materials/ceiling-coffer.png",palette,256,256).toIndexTexture(false,true),
-			"dome" => ProcArt.ceilingDome().toIndexTexture(false, true),
-			"damask" => FoyerArt.surface("materials/manor-wall.png",palette,128,192).toIndexTexture(false,true),
-			"damaskUpper" => FoyerArt.surface("materials/manor-wall.png",palette,128,128,.06,.59).toIndexTexture(false,true),
-			"deco" => ProcArt.wallDeco().toIndexTexture(false, true),
-			"decoUpper" => ProcArt.upperDeco().toIndexTexture(false, true),
-			"green" => ProcArt.wallGreen().toIndexTexture(false, true),
-			"greenUpper" => ProcArt.upperGreen().toIndexTexture(false, true),
-			"felt" => ProcArt.felt().toIndexTexture(false, true),
-			"tableWood" => ProcArt.tableWood().toIndexTexture(false, true),
-			"stone" => FoyerArt.surface("materials/ivory-marble.png",palette,128,128).toIndexTexture(false,true),
-			"ivory" => FoyerArt.surface("materials/ivory-marble.png",palette,128,128).toIndexTexture(false,true),
-			"pillarMarble" => FoyerArt.surface("materials/pillar-marble.png",palette,256,256).toIndexTexture(false,true),
-			"stairMarble" => FoyerArt.surface("materials/stair-marble.png",palette,256,256).toIndexTexture(false,true),
-			"banisterWood" => FoyerArt.surface("materials/banister-wood.png",palette,256,256).toIndexTexture(false,true),
-			"ropeBraid" => FoyerArt.surface("materials/braided-rope.png",palette,256,256).toIndexTexture(false,true),
-			"grateMetal" => FoyerArt.surface("materials/grate-steel.png",palette,256,256).toIndexTexture(false,true),
-			"planterCeramic" => FoyerArt.surface("materials/planter-ceramic.png",palette,256,256).toIndexTexture(false,true),
-			"glass" => FoyerArt.material(Palette.NAVY,9).toIndexTexture(false,true),
-			"soil" => FoyerArt.material(Palette.NIGHT,3).toIndexTexture(false,true),
-			"brass" => FoyerArt.material(Palette.GOLD,10).toIndexTexture(false,true),
-			"velvet" => FoyerArt.material(Palette.RED,6).toIndexTexture(false,true),
-			"flame" => FoyerArt.material(Palette.IVORY,15).toIndexTexture(false,true),
-		];
-		var shaders = WorldBuilder.build(map, textures, shadeLut, s3d);
-		var fixtureArt = world.FixtureArt.build(level, palette, shadeLut, s3d);
-		shaders = shaders.concat(fixtureArt.shaders);
+		// The shader draws eight lights; maps with more have theirs baked in.
+		if (data.lights.length > BuildShader.MAX_LIGHTS) lightField = new world.LightField(map, data.lights);
+		var textures = new WorldTextures(palette, lightField != null);
+		var glow = lightField == null ? null : lightField.reduce;
+		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(palette, shadeLut, glow);
+		WorldBuilder.build(map, mesh);
+		for (ch in data.chandeliers) if (glow != null) {
+			// Tall rooms hang theirs on a rod.
+			var room = map.roomAt(ch.x, ch.y, ch.z), hook = ch.z + ch.width * .74;
+			if (room == null || room.ceilZ < hook + .1) continue;
+			mesh.enter(map, room);
+			mesh.box("brass", "brass", ch.x - .02, ch.y - .02, hook, ch.x + .02, ch.y + .02, room.ceilZ, 6);
+		}
+		var fixtureArt = world.FixtureArt.build(level, palette, shadeLut, s3d, mesh, decals, VISIBILITY);
+		var shaders = mesh.finish(s3d).concat(decals.finish(s3d)).concat(fixtureArt.shaders);
 		fountainWater = fixtureArt.water;
 		fountainAnimations = fixtureArt.animations;
+		for (l in level.lifts) {
+			var lift = new world.LiftArt(l, textures, shadeLut, s3d);
+			shaders = shaders.concat(lift.shaders);
+			lifts.push(lift);
+		}
 
 		var plantTextures=[for(name in ["palm","fern"])
 			FoyerArt.surface("sprites/conservatory-"+name+".png",palette,192,name=="palm"?288:192,0,1,true).toIndexTexture(true,false)];
@@ -151,31 +150,34 @@ class Main extends hxd.App {
 		var characterSheets = [for (name in SpriteArt.CHARACTERS) name => SpriteArt.characterSheet(name, palette)];
 		var texturesByCharacter = new Map<String, h3d.mat.Texture>();
 		for (g in data.guests) {
-			if (SpriteArt.CHARACTERS.indexOf(g.art) < 0) continue;
-			if (!texturesByCharacter.exists(g.art))
-				texturesByCharacter.set(g.art, characterSheets.get(g.art).toIndexTexture(true, false));
+			if (!SpriteArt.known(g.art)) continue;
+			if (!texturesByCharacter.exists(g.art)) {
+				var sheet = characterSheets.exists(g.art) ? characterSheets.get(g.art) : SpriteArt.sheet(g.art, palette);
+				texturesByCharacter.set(g.art, sheet.toIndexTexture(true, false));
+			}
 			var s = new BuildSprite(texturesByCharacter.get(g.art), shadeLut, BuildSprite.DRAWN_ANGLES,
 				SpriteArt.frameWidth(g.art) / SpriteArt.density(g.art), SpriteArt.frameHeight(g.art) / SpriteArt.density(g.art),
 				s3d, SpriteArt.animationRows(g.art));
-			s.setPosition(g.x, g.y, 0);
+			s.setPosition(g.x, g.y, g.z == null ? 0 : g.z);
 			s.facing = g.facing * Math.PI / 180;
-			s.shader.shadeOffset = sectorShade(map, g.x, g.y);
 			sprites.push(s);
+			if (g.art != "party_chair" && !SpriteArt.STATUES.exists(g.art)) crowd.push(s);
 			if (StringTools.startsWith(g.art, "security_")) securityGuards.push(s);
 			if (g.turns == true && g.walkTo == null)
 				turners.push(s);
 			if (g.spins == true)
 				spinners.push(s);
 			if (g.walkTo != null)
-				walkers.push({sprite: s, path: new world.GuestWalkPath(g.x, g.y, g.walkTo.x, g.walkTo.y)});
+				walkers.push({sprite: s, path: new world.GuestWalkPath(g.x, g.y, g.walkTo.x, g.walkTo.y), z: g.z == null ? 0. : g.z});
 		}
 
+		var chandeliers:Array<BuildSprite> = [];
 		var chandelierTex = SpriteArt.chandelier(palette).toIndexTexture(true, false);
 		for (ch in data.chandeliers) {
 			var chandelier = new BuildSprite(chandelierTex, shadeLut, 1, ch.width, ch.width * .75, s3d);
 			chandelier.setPosition(ch.x, ch.y, ch.z);
-			chandelier.shader.shadeOffset = -8; // candlelit: nearly full bright
 			sprites.push(chandelier);
+			chandeliers.push(chandelier);
 		}
 
 		for (s in sprites)
@@ -186,7 +188,22 @@ class Main extends hxd.App {
 		}
 		for (sh in shaders) {
 			sh.visibility = VISIBILITY;
-			sh.setLights(data.lights);
+			sh.setLights(lightField == null ? data.lights : []);
+		}
+		for (s in sprites) shadeSprite(s, lightField == null && s.isStill);
+		for (c in chandeliers) c.shader.shadeOffset = -8; // candlelit: nearly full bright
+		if (lightField != null) {
+			// Set pieces with meshes of their own take the light of the spot they stand on.
+			for (p in fixtureArt.placed) for (sh in p.shaders) {
+				setRoom(sh, p.room);
+				if (p.room != null) sh.shadeOffset = Math.max(-3, p.room.shade - 6 - lightField.reduce(p.x, p.y, p.z));
+			}
+			for (sh in fountainWater) setRoom(sh, map.sectorAtWorld(data.start.x, data.start.y));
+			for (l in lifts) for (sh in l.shaders) {
+				setRoom(sh, map.sectorAtWorld(l.lift.x, l.lift.y));
+				sh.shadeOffset = 2;
+			}
+			if (storm != null) for (sh in storm.frames) setRoom(sh, map.sectorAtWorld(data.start.x, data.start.y));
 		}
 
 		var cam = s3d.camera;
@@ -194,7 +211,7 @@ class Main extends hxd.App {
 		cam.rightHanded = true;
 		cam.fovY = settings.verticalFov(); // horizontal FOV measured at 16:9 (§5.5)
 		cam.zNear = 0.05;
-		cam.zFar = 120;
+		cam.zFar = Math.max(120, map.width * 1.6 + map.height);
 
 		player = new PlayerController(map, data.start.x, data.start.y, level.startYaw);
 		player.bobAmount = settings.headBob / 100;
@@ -250,6 +267,8 @@ class Main extends hxd.App {
 		table = new ui.CardTableUI(view.hud, palette, wallet, rng.ChaChaRng.fromEntropy());
 		// Multiplayer starts at the Private Party table (§13.13).
 		privateTable = new ui.PrivateTableUI(view.hud, palette, options.get("telemetry"));
+		walkthrough = new ui.WalkthroughUI(view.hud, level, player);
+		if (options.get("walk") == "1") walkthrough.start();
 		register.load(error -> {
 			if(error!=null) entrance.notify(error,8);
 			else {
@@ -257,7 +276,8 @@ class Main extends hxd.App {
 				wallet.sovereigns = saved.sovereigns;
 				wallet.marker = saved.marker;
 				for(room in register.checkpoint.rooms) if(visited.indexOf(room)<0) visited.push(room);
-				if (data.name != "Dodriec Manor") entrance.notify('Welcome to ${data.name}.');
+				if (walkthrough.active) entrance.notify("Walkthrough: look around freely. Tab opens the floor plan.", 6);
+				else if (data.name != "Dodriec Manor") entrance.notify('Welcome to ${data.name}.');
 				else entrance.notify(register.checkpoint.checkIns>0?"Welcome back. Your Guest Register page has been restored.":"Welcome to Dodriec Manor. Check in with the hooded keeper.");
 			}
 		});
@@ -271,20 +291,20 @@ class Main extends hxd.App {
 			p.onDisconnect = () -> if (browserPad == p) browserPad = hxd.Pad.createDummy();
 		});
 
+		FoyerArt.release();
+
 		telemetry.stateProvider = gameState;
 		telemetry.start(settings);
 
 		#if (js && devtools)
 		// Dev-only console hooks: crownDebug.teleport(x, y, yawDegrees, pitchDegrees), crownDebug.state()
 		js.Syntax.code("window.crownDebug = {0}", {
-			teleport: (x:Float, y:Float, yawDeg:Float, pitchDeg:Float) -> {
-				player.x = x;
-				player.y = y;
-				player.feetZ = map.floorAt(x,y);
+			teleport: (x:Float, y:Float, yawDeg:Float, pitchDeg:Float, ?z:Float) -> {
+				player.place(x, y, z);
 				player.yaw = yawDeg * Math.PI / 180;
 				player.pitch = pitchDeg * Math.PI / 180;
 			},
-			state: () -> {x: player.x, y: player.y, yawDeg: player.yaw * 180 / Math.PI, pitchDeg: player.pitch * 180 / Math.PI,
+			state: () -> {x: player.x, y: player.y, z: player.feetZ, walk: walkthrough.status(), seat: table.status, yawDeg: player.yaw * 180 / Math.PI, pitchDeg: player.pitch * 180 / Math.PI,
 				pad: {connected: player.pad.connected, x: player.pad.xAxis, y: player.pad.yAxis, bridge: bridge.pad.connected}},
 			padPrompts: (on:Bool) -> InputMode.forcePad = on,
 		});
@@ -368,15 +388,54 @@ class Main extends hxd.App {
 	/** E / A (or a click on the prompt): whatever the player is standing at. **/
 	function interact():Void {
 		if (entrance.open || table.open || privateTable.open) return;
-		if (level.atDesk(player.x,player.y,player.yaw)) checkIn();
+		var lift = liftAction();
+		if (lift != null) lift.go();
+		else if (level.atDesk(player.x,player.y,player.yaw)) checkIn();
 		else if (level.atTable(player.x,player.y,player.yaw)) {
 			hxd.Window.getInstance().mouseMode=Absolute;
 			table.show();
 		} else if (level.atPrivateTable(player.x,player.y,player.yaw)) {
 			hxd.Window.getInstance().mouseMode=Absolute;
 			privateTable.show();
+		} else {
+			var station = stationHere();
+			if (station == null) return;
+			if (ui.CardTableUI.has(station.play)) {
+				hxd.Window.getInstance().mouseMode=Absolute;
+				table.showGame(station.play);
+			} else entrance.notify('${station.label} is set out, but nobody deals it yet.', 4);
 		}
 	}
+
+	/** The game table in front of the player, if they're on the floor with it. **/
+	function stationHere():Null<world.GameTables.Station>
+		return Math.abs(player.feetZ) < .5 ? level.stationAt(player.x, player.y, player.yaw) : null;
+
+	/** What E does at a lift: ride it from the platform, step onto it from a landing, or call it there. **/
+	function liftAction():Null<{label:String, go:Void->Void}> {
+		for (l in level.lifts) {
+			if (l.moving) continue;
+			if (l.carries(player.x, player.y, player.feetZ))
+				return {label: l.z > l.bottom ? "Ride the lift down" : "Ride the lift up", go: l.ride};
+			var floor = l.callableFrom(player.x, player.y, player.feetZ);
+			if (floor != null) return floor != l.z ? {label: "Call the lift", go: () -> l.send(floor)}
+				: {label: "Step into the lift", go: () -> player.place(l.x, l.y, l.z + world.Lift.THICKNESS)};
+		}
+		return null;
+	}
+
+	/** Moves the lifts, carrying the player along. **/
+	function updateLifts(dt:Float):Void {
+		for (l in level.lifts) {
+			var riding = !player.ghost && l.carries(player.x, player.y, player.feetZ);
+			l.update(dt);
+			if (riding) player.feetZ = l.z + world.Lift.THICKNESS;
+		}
+		for (l in lifts) l.update(dt);
+	}
+
+	/** The room at the player's feet. **/
+	inline function roomHere():Null<world.GridMap.Sector> return map.roomAt(player.x, player.y, player.feetZ);
 
 	function quitGame():Void {
 		if(storm!=null) storm.stop();
@@ -394,7 +453,7 @@ class Main extends hxd.App {
 	/** What the launcher records with every heartbeat and error report. **/
 	function gameState():Dynamic {
 		if (level == null) return {room: "loading the map"};
-		var sector = map.sectorAtWorld(player.x, player.y);
+		var sector = roomHere();
 		return {
 			map: level.data.name,
 			room: sector == null ? "outside the map" : sector.name,
@@ -405,6 +464,7 @@ class Main extends hxd.App {
 			fps: Math.round(hxd.Timer.fps()),
 			view: '${view.width}x${LowResView.HEIGHT} at ${Math.round(view.scale * 100) / 100}x',
 			table: privateTable != null && privateTable.open ? privateTable.status : table == null ? "" : table.status,
+			mode: walkthrough == null ? "" : walkthrough.status(),
 			sovereigns: wallet.sovereigns,
 			controller: controllerState(),
 		};
@@ -422,9 +482,20 @@ class Main extends hxd.App {
 		return source + stick + (others.length > 0 ? '; also ${others.join(", ")}' : "");
 	}
 
-	static function sectorShade(map:world.GridMap, x:Float, y:Float):Float {
-		var s = map.sectorAtWorld(x, y);
-		return s == null ? 8 : s.shade;
+	/** Lights a sprite for where it stands: its room's shade, less any baked lights near its middle. **/
+	function shadeSprite(s:BuildSprite, plain = false):Void {
+		var room = map.roomAt(s.mesh.x, s.mesh.y, s.mesh.z + .1);
+		if (room == null) room = map.sectorAtWorld(s.mesh.x, s.mesh.y);
+		s.shader.shadeOffset = plain ? 0 : room == null ? 8 : room.shade;
+		if (lightField == null) return;
+		s.shader.shadeOffset -= lightField.reduce(s.mesh.x, s.mesh.y, s.mesh.z + 1.1);
+		setRoom(s.shader, room);
+	}
+
+	/** Gives an object of its own the distance falloff and storm shelter of the room it's in. **/
+	function setRoom(sh:BuildShader, room:Null<world.GridMap.Sector>):Void {
+		sh.visibility = room == null || room.visibility == null ? VISIBILITY : room.visibility;
+		sh.stormExposure = WorldMesh.stormy(map, room) ? 1 : 0;
 	}
 
 	override function onResize() {
@@ -442,12 +513,18 @@ class Main extends hxd.App {
 		choosePad();
 		InputMode.update(player.pad);
 		var seated = table.open || privateTable.open;
+		if (!entrance.open && !seated && hxd.Key.isPressed(hxd.Key.F4)) {
+			if (walkthrough.active) walkthrough.stop();
+			else walkthrough.start();
+		}
+		walkthrough.update(view.width, dt, player.pad, !entrance.open && !seated);
 		if (table.open) table.update(view.width,dt,player.pad);
 		if (privateTable.open) privateTable.update(view.width,dt,player.pad);
-		if (!entrance.open && !seated) {
+		if (!entrance.open) updateLifts(dt);
+		if (!entrance.open && !seated && !walkthrough.planOpen) {
 			updateMouseLook();
 			player.update(dt);
-			var room=map.sectorAtWorld(player.x,player.y);
+			var room=roomHere();
 			if(room!=null && visited.indexOf(room.name)<0) visited.push(room.name);
 			if (!level.atDoor(player.x,player.y)) {
 				if(level.awayFromDoors(player.x,player.y)) doorArmed=true;
@@ -478,17 +555,18 @@ class Main extends hxd.App {
 		}
 		if(!entrance.open) for (walker in walkers) {
 			walker.path.update(dt, map);
-			walker.sprite.setPosition(walker.path.x, walker.path.y, 0);
+			walker.sprite.setPosition(walker.path.x, walker.path.y, walker.z);
 			walker.sprite.facing = walker.path.facing;
 			walker.sprite.animationFrame = walker.path.phase;
-			walker.sprite.shader.shadeOffset = sectorShade(map, walker.path.x, walker.path.y);
+			shadeSprite(walker.sprite);
 		}
 		if(!entrance.open) for (i in 0...securityGuards.length) {
 			// Offset the radio checks so the sentries do not move in unison.
 			securityGuards[i].animationFrame = (time + i * 5) % 13 >= 10.5 ? 1 : 0;
 		}
+		for (s in crowd) s.shown = walkthrough.crowd;
 		for (s in sprites)
-			s.update(player.x, player.y);
+			s.update(player.x, player.y, player.yaw);
 
 		// Hands sway and bob with walking, Duke-style (§5.6).
 		var sway = player.isMoving ? Math.sin(time * 6.2) : 0.0;
@@ -512,20 +590,24 @@ class Main extends hxd.App {
 		if(!showDebug)
 		#end
 		{
-			var here=map.sectorAtWorld(player.x,player.y);
+			var here=roomHere();
 			info.text=level.data.name.toUpperCase()+"\n"+(here==null?"":here.name);
 		}
-		spritePreview.hideToggle(seated);
-		if(!entrance.open && !seated) spritePreview.update(view.width, dt);
-		crosshair.visible=hands.visible=info.visible=!entrance.open && !seated;
+		spritePreview.hideToggle(seated || walkthrough.active);
+		if(!entrance.open && !seated && !walkthrough.planOpen) spritePreview.update(view.width, dt);
+		crosshair.visible=hands.visible=!entrance.open && !seated && !walkthrough.planOpen;
+		info.visible=!entrance.open && !seated && !walkthrough.active;
 		var atDesk=level.atDesk(player.x,player.y,player.yaw), atTable=level.atTable(player.x,player.y,player.yaw);
 		var atPrivate=level.atPrivateTable(player.x,player.y,player.yaw);
-		var prompt=seated ? ""
+		var lift=liftAction(), station=stationHere(), busy=seated || walkthrough.planOpen;
+		var prompt=busy ? ""
+			: lift != null ? lift.label
 			: atDesk ? (register.busy?"Signing the Guest Register...":"Check in with Mr. Quill - save your visit")
 			: atTable ? "Sit down at the card table"
 			: atPrivate ? "Take the empty chair - play with friends"
+			: station != null ? (ui.CardTableUI.has(station.play) ? 'Play ${station.label}' : '${station.label} - not open yet')
 			: level.belowStairs(player.x,player.y) ? "The upper floor is closed. Please use the side aisles." : "";
-		entrance.update(view.width,dt,player.pad,prompt,!seated && ((atDesk && !register.busy) || atTable || atPrivate));
+		entrance.update(view.width,dt,player.pad,prompt,!busy && (lift != null || (atDesk && !register.busy) || atTable || atPrivate || station != null));
 	}
 
 	override function render(e:h3d.Engine) {

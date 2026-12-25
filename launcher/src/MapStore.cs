@@ -25,9 +25,15 @@ sealed class MapStore
 
 	public string Folder => dir;
 
-	/** "manor" is the built-in map's reserved name. **/
+	/** The first Dodriec Manor, kept as it was; it ships inside the game like the current one. **/
+	public const string OriginalManor = "manor-original";
+
+	/** Names of the maps built into the game (world.MapData.BUILT_IN), which custom maps can't use. **/
+	static readonly string[] BuiltIn = ["manor", OriginalManor];
+
+	/** A name a custom map can have. **/
 	public static bool ValidName(string? name) =>
-		name != null && NamePattern.IsMatch(name) && name.Trim() == name && !name.Equals("manor", StringComparison.OrdinalIgnoreCase);
+		name != null && NamePattern.IsMatch(name) && name.Trim() == name && !BuiltIn.Contains(name, StringComparer.OrdinalIgnoreCase);
 
 	public List<string> List()
 	{

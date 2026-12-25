@@ -55,8 +55,27 @@ class BuildSprite {
 		mesh.setPosition(x, y, z);
 	}
 
-	/** Turns to face the camera and picks the view angle. Call once per frame. **/
-	public function update(camX:Float, camY:Float):Void {
+	/** False hides it whatever the camera sees. **/
+	public var shown = true;
+
+	/** Beyond this many meters it's too small and dark to draw. **/
+	static inline var FAR = 60;
+
+	/** Has a single view, like a plant or a chandelier. **/
+	public var isStill(get, never):Bool;
+
+	inline function get_isStill():Bool return frames == 1;
+
+	/**
+		Turns to face the camera and picks the view angle. Call once per frame.
+		With the camera's `yaw`, sprites behind it are skipped.
+	**/
+	public function update(camX:Float, camY:Float, ?yaw:Float):Void {
+		if (yaw != null) {
+			var dx = mesh.x - camX, dy = mesh.y - camY, ahead = dx * Math.cos(yaw) + dy * Math.sin(yaw);
+			mesh.visible = shown && ahead > -3 && dx * dx + dy * dy < FAR * FAR;
+			if (!mesh.visible) return;
+		}
 		var toCam = Math.atan2(camY - mesh.y, camX - mesh.x);
 		mesh.setRotation(0, 0, toCam - Math.PI / 2);
 		if (frames == 1) {

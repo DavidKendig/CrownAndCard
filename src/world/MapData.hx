@@ -18,6 +18,41 @@ typedef SectorDef = {
 
 	/** 0 brightest .. 31 black. **/
 	var shade:Float;
+
+	/** Shade levels added per meter of distance (0.55 when unset): lower for big rooms. **/
+	@:optional var visibility:Float;
+
+	/** Glazed (`glass`) and open-air (`open`) rooms: the texture of walls shared with the rest of the house. **/
+	@:optional var innerTex:String;
+
+	/** The front of a gallery or floor slab seen from this room; `upperTex` when unset. **/
+	@:optional var edgeTex:String;
+}
+
+/** Another floor of the house: a plan the same size as `rows`, using the same room keys. **/
+typedef StoreyDef = {
+	var name:String;
+
+	/** `#` means no room on this storey: whatever is above or below shows instead. **/
+	var rows:Array<String>;
+}
+
+/** A flat picture on a wall or the floor (art.DecalArt lists the art). **/
+typedef DecalDef = {
+	var art:String;
+
+	/** The middle of its bottom edge on a wall, or its center on the floor. **/
+	var x:Float;
+
+	var y:Float;
+	var z:Float;
+	var w:Float;
+	var h:Float;
+
+	/** The way a wall picture faces, or the way a floor picture's top points. **/
+	var facing:Float;
+
+	@:optional var flat:Bool;
 }
 
 /** A built set piece placed by its anchor point (see Fixtures for the catalog). **/
@@ -25,6 +60,12 @@ typedef FixtureDef = {
 	var type:String;
 	var x:Float;
 	var y:Float;
+
+	/** `gameTable`: which game (GameTables). **/
+	@:optional var game:String;
+
+	/** `gameTable`: the way the guests' side faces, in quarter turns (270, south, when unset). **/
+	@:optional var facing:Float;
 }
 
 typedef GuestDef = {
@@ -45,6 +86,9 @@ typedef GuestDef = {
 	@:optional var spins:Bool;
 
 	@:optional var walkTo:{x:Float, y:Float};
+
+	/** Floor height, for guests on other storeys or pedestals. **/
+	@:optional var z:Float;
 }
 
 typedef LightDef = {
@@ -78,6 +122,8 @@ typedef MapFile = {
 	var guests:Array<GuestDef>;
 	var lights:Array<LightDef>;
 	var chandeliers:Array<ChandelierDef>;
+	@:optional var storeys:Array<StoreyDef>;
+	@:optional var decals:Array<DecalDef>;
 }
 
 typedef Problem = {
@@ -94,21 +140,31 @@ typedef Problem = {
 **/
 class MapData {
 	public static inline var FORMAT = "crown-and-card-map";
-	public static inline var VERSION = 1;
+	/** 2 added storeys, decals, turned game tables and guest heights. Version 1 files still load. **/
+	public static inline var VERSION = 2;
+
+	/** Built-in maps: `manor` is the game's, `manor-original` the first manor, kept as it was. **/
+	public static final BUILT_IN = ["manor", "manor-original"];
+
+	/** The wall "texture" of open-air rooms: nothing is drawn. **/
+	public static inline var OPEN = "open";
+
 	public static inline var MAX_SIZE = 128;
 
 	/** Wall and surface textures the renderer provides. **/
 	public static final TEXTURES = [
 		"partyFloor", "partyWall", "partyCeiling",
 		"marble", "parquet", "carpet", "coffer", "dome", "damask", "damaskUpper", "deco", "decoUpper", "green", "greenUpper", "felt",
-		"tableWood", "stone", "ivory", "pillarMarble", "stairMarble", "brass", "velvet", "flame", "glass", "banisterWood", "ropeBraid", "grateMetal", "planterCeramic", "soil"
+		"tableWood", "stone", "ivory", "pillarMarble", "stairMarble", "brass", "velvet", "flame", "glass", "banisterWood", "ropeBraid", "grateMetal", "planterCeramic", "soil",
+		"creamWall", "creamUpper", "creamFloor", "creamCoffer", "creamStone", "greenMarble", "books", "tileWall", "tileFloor", "planks", "planksUpper", "brick", "facade", "plaster",
+		"casinoCarpet", "lawn", "gravel", "slate", "hedge", "iron", "sand", "enamel", "copper", "leather", "open"
 	];
 
 	/** Character sheets a guest can use (art.SpriteArt.CHARACTERS). **/
 	public static final ARTS = [
 		"security_black", "security_white", "party_chair",
 		"masked_guest", "female_guest", "male_staff", "female_staff", "male_guest_seated", "female_guest_seated", "male_guest_walk",
-		"female_guest_walk", "hooded_keeper", "player"
+		"female_guest_walk", "hooded_keeper", "player", "statue_lady", "statue_gentleman", "statue_keeper"
 	];
 
 	/** Legal map names: also the file name, so letters, digits, spaces, dashes and underscores. **/
@@ -128,19 +184,9 @@ class MapData {
 			version: VERSION,
 			name: str(raw, "name", "Untitled"),
 			rows: [for (r in list(raw, "rows")) Std.string(r)],
-			sectors: [for (s in list(raw, "sectors")) {
-				key: str(s, "key", "?"),
-				name: str(s, "name", "Room"),
-				floorZ: num(s, "floorZ", 0),
-				ceilZ: num(s, "ceilZ", 3),
-				floorTex: str(s, "floorTex", "parquet"),
-				ceilTex: str(s, "ceilTex", "coffer"),
-				wallTex: str(s, "wallTex", "damask"),
-				upperTex: str(s, "upperTex", "damaskUpper"),
-				shade: num(s, "shade", 8),
-			}],
+			sectors: [for (s in list(raw, "sectors")) sector(s)],
 			props: [for (p in list(raw, "props")) prop(p)],
-			fixtures: [for (f in list(raw, "fixtures")) {type: str(f, "type", ""), x: num(f, "x", 0), y: num(f, "y", 0)}],
+			fixtures: [for (f in list(raw, "fixtures")) fixture(f)],
 			start: {
 				x: num(Reflect.field(raw, "start"), "x", 1.5),
 				y: num(Reflect.field(raw, "start"), "y", 1.5),
@@ -156,6 +202,12 @@ class MapData {
 			}],
 			chandeliers: [for (c in list(raw, "chandeliers")) {x: num(c, "x", 0), y: num(c, "y", 0), z: num(c, "z", 3), width: num(c, "width", 1.5)}],
 		};
+		// Optional lists stay out of maps that don't use them.
+		if (Reflect.hasField(raw, "storeys")) map.storeys = [for (s in list(raw, "storeys")) {
+			name: str(s, "name", "Storey"),
+			rows: [for (r in list(s, "rows")) Std.string(r)]
+		}];
+		if (Reflect.hasField(raw, "decals")) map.decals = [for (d in list(raw, "decals")) decal(d)];
 		return map;
 	}
 
@@ -192,7 +244,7 @@ class MapData {
 		function error(m:String, ?x:Float, ?y:Float) out.push({error: true, message: m, x: x, y: y});
 		function warn(m:String, ?x:Float, ?y:Float) out.push({error: false, message: m, x: x, y: y});
 		if (!validName(map.name)) error('The map name must be 1-40 letters, digits, spaces, dashes or underscores.');
-		else if (map.name.toLowerCase() == "manor") error('"manor" is reserved for the built-in map; choose another name.');
+		else if (BUILT_IN.indexOf(map.name.toLowerCase()) >= 0) error('"${map.name}" is reserved for a built-in map; choose another name.');
 		if (map.rows.length == 0 || map.rows[0].length == 0) {
 			error("The map has no cells.");
 			return out;
@@ -205,8 +257,8 @@ class MapData {
 			else if (keys.exists(s.key)) error('Two rooms use the key "${s.key}".');
 			keys.set(s.key, true);
 			if (s.ceilZ <= s.floorZ + 1.8) error('Room "${s.name}": the ceiling must be at least 1.8 m above the floor.');
-			for (t in [s.floorTex, s.ceilTex, s.wallTex, s.upperTex])
-				if (TEXTURES.indexOf(t) < 0) error('Room "${s.name}" uses an unknown texture "$t".');
+			for (t in [s.floorTex, s.ceilTex, s.wallTex, s.upperTex, s.innerTex, s.edgeTex])
+				if (t != null && TEXTURES.indexOf(t) < 0) error('Room "${s.name}" uses an unknown texture "$t".');
 		}
 		var unknown = new Map<String, Bool>();
 		for (row in 0...h) {
@@ -216,6 +268,22 @@ class MapData {
 				if (c != "#" && !keys.exists(c) && !unknown.exists(c)) {
 					unknown.set(c, true);
 					error('Cells use "$c", which isn\'t any room\'s key.', i + .5, h - row - .5);
+				}
+			}
+		}
+		for (storey in (map.storeys == null ? [] : map.storeys)) {
+			if (storey.rows.length != h) {
+				error('Storey "${storey.name}" has ${storey.rows.length} rows; the first has $h.');
+				continue;
+			}
+			for (row in 0...h) {
+				if (storey.rows[row].length != w) error('Storey "${storey.name}", row ${row + 1} is ${storey.rows[row].length} cells wide; the map is $w.');
+				for (i in 0...storey.rows[row].length) {
+					var c = storey.rows[row].charAt(i);
+					if (c != "#" && !keys.exists(c) && !unknown.exists(c)) {
+						unknown.set(c, true);
+						error('Storey "${storey.name}" uses "$c", which isn\'t any room\'s key.', i + .5, h - row - .5);
+					}
 				}
 			}
 		}
@@ -229,10 +297,11 @@ class MapData {
 			var kind = Fixtures.get(f.type);
 			if (kind == null) error('Unknown fixture "${f.type}".', f.x, f.y);
 			else if (level.map.sectorAtWorld(f.x, f.y) == null) warn('${kind.label} sits in a wall.', f.x, f.y);
+			if (f.type == "gameTable" && GameTables.get(f.game) == null) error('A game table has no known game ("${f.game}").', f.x, f.y);
 		}
 		for (g in map.guests) {
 			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y);
-			if (level.map.sectorAtWorld(g.x, g.y) == null) warn('${g.name} stands in a wall.', g.x, g.y);
+			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y);
 		}
 		for (p in map.props) if (p.x1 <= p.x0 || p.y1 <= p.y0 || p.height <= (p.baseZ == null ? 0 : p.baseZ))
 			error("A prop has no size (its far corner must be beyond its near corner, and its top above its base).", p.x0, p.y0);
@@ -268,6 +337,45 @@ class MapData {
 		return Std.isOfType(v, Float) || Std.isOfType(v, Int) ? v : fallback;
 	}
 
+	static function sector(s:Dynamic):SectorDef {
+		var out:SectorDef = {
+			key: str(s, "key", "?"),
+			name: str(s, "name", "Room"),
+			floorZ: num(s, "floorZ", 0),
+			ceilZ: num(s, "ceilZ", 3),
+			floorTex: str(s, "floorTex", "parquet"),
+			ceilTex: str(s, "ceilTex", "coffer"),
+			wallTex: str(s, "wallTex", "damask"),
+			upperTex: str(s, "upperTex", "damaskUpper"),
+			shade: num(s, "shade", 8),
+		};
+		if (Reflect.hasField(s, "visibility")) out.visibility = num(s, "visibility", .55);
+		if (Reflect.hasField(s, "innerTex")) out.innerTex = str(s, "innerTex", "plaster");
+		if (Reflect.hasField(s, "edgeTex")) out.edgeTex = str(s, "edgeTex", "ivory");
+		return out;
+	}
+
+	static function fixture(f:Dynamic):FixtureDef {
+		var out:FixtureDef = {type: str(f, "type", ""), x: num(f, "x", 0), y: num(f, "y", 0)};
+		if (Reflect.hasField(f, "game")) out.game = str(f, "game", "");
+		if (Reflect.hasField(f, "facing")) out.facing = num(f, "facing", 270);
+		return out;
+	}
+
+	static function decal(d:Dynamic):DecalDef {
+		var out:DecalDef = {
+			art: str(d, "art", ""),
+			x: num(d, "x", 0),
+			y: num(d, "y", 0),
+			z: num(d, "z", 0),
+			w: num(d, "w", 1),
+			h: num(d, "h", 1),
+			facing: num(d, "facing", 270),
+		};
+		if (Reflect.field(d, "flat") == true) out.flat = true;
+		return out;
+	}
+
 	static function prop(p:Dynamic):Prop {
 		var out:Prop = {
 			x0: num(p, "x0", 0),
@@ -296,6 +404,7 @@ class MapData {
 		else if (Reflect.field(g, "spins") == true) out.spins = true;
 		var w:Dynamic = Reflect.field(g, "walkTo");
 		if (w != null) out.walkTo = {x: num(w, "x", out.x), y: num(w, "y", out.y)};
+		if (Reflect.hasField(g, "z")) out.z = num(g, "z", 0);
 		return out;
 	}
 }

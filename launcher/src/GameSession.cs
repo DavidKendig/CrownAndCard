@@ -35,6 +35,7 @@ sealed class GameSession
 
 	/** A map to play instead of the one chosen in the launcher (Haxen's play test). **/
 	readonly string? mapOverride;
+	readonly bool walkthrough;
 
 	/** The process being watched. For the web build this can change once, when the browser hands off. **/
 	volatile Process? process;
@@ -44,10 +45,11 @@ sealed class GameSession
 	/** False when there's no process to watch, so the session is tracked by heartbeat alone. **/
 	volatile bool processTracked;
 
-	GameSession(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride)
+	GameSession(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride, bool walkthrough)
 	{
 		this.server = server;
 		this.mapOverride = mapOverride;
+		this.walkthrough = walkthrough;
 		kind = plan.Kind;
 		// Start recording before the game starts, so its first reports aren't missed.
 		Recorder = SessionRecorder.Begin(plan, settings);
@@ -100,15 +102,15 @@ sealed class GameSession
 		Finish(code, "game process exited");
 	}
 
-	public static GameSession Start(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride = null) =>
-		new(plan, settings, server, mapOverride);
+	public static GameSession Start(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride = null, bool walkthrough = false) =>
+		new(plan, settings, server, mapOverride, walkthrough);
 
 	const int AnyProcess = -1; // ASFW_ANY
 
 	[DllImport("user32.dll")]
 	static extern bool AllowSetForegroundWindow(int processId);
 
-	/** The settings' options, with the map swapped for a play test. **/
+	/** The settings' options, with the map swapped for a play test and the walkthrough switched on when asked. **/
 	System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> Options(LauncherSettings s)
 	{
 		var options = s.GameOptions();
@@ -117,6 +119,8 @@ sealed class GameSession
 			options.RemoveAll(kv => kv.Key == "map");
 			options.Add(new("map", mapOverride));
 		}
+		if (walkthrough)
+			options.Add(new("walk", "1"));
 		return options;
 	}
 

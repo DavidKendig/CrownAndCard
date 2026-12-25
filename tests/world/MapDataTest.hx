@@ -6,7 +6,8 @@ import world.MapData.MapFile;
 
 class MapDataTest extends utest.Test {
 	#if sys
-	function manor():MapFile return MapData.parse(sys.io.File.getContent("res/maps/manor.json"));
+	/** The first manor, kept as it was when the new one replaced it (tests of the new one are in ManorTest). **/
+	function manor():MapFile return MapData.parse(sys.io.File.getContent("res/maps/manor-original.json"));
 
 	function testTheManorLoadsCleanly() {
 		var m = manor();

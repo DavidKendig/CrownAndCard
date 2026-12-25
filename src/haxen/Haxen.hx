@@ -10,6 +10,7 @@ import js.html.KeyboardEvent;
 import js.html.MouseEvent;
 import js.html.SelectElement;
 import world.Fixtures;
+import world.GameTables;
 import world.GridMap.Prop;
 import world.MapData;
 
@@ -82,6 +83,13 @@ class Haxen {
 	var tool = Select;
 	var paintKey = WALL;
 	var fixtureType = "frontDesk";
+
+	/** The game a new `gameTable` fixture is for. **/
+	var fixtureGame = "blackjack";
+
+	/** The storey shown on the plan: 0 is `map.rows`, then `map.storeys` in order. **/
+	var storey = 0;
+
 	var sel:Null<Sel> = null;
 	var zoom = 20.0;
 	var viewX = 8.0;
@@ -138,6 +146,7 @@ class Haxen {
 		redoStack.resize(0);
 		sel = null;
 		paintKey = map.sectors.length > 0 ? map.sectors[0].key : WALL;
+		storey = 0;
 		fitPending = true;
 		refreshAll();
 	}
@@ -179,6 +188,7 @@ class Haxen {
 
 	function afterHistory():Void {
 		if (!selectionValid()) sel = null;
+		if (storey >= storeys()) storey = 0;
 		dirty = true;
 		refreshAll();
 	}
@@ -253,8 +263,8 @@ class Haxen {
 
 	function save(asName:Null<String>, ?then:Void->Void):Void {
 		var name = asName != null ? asName : map.name;
-		if (!MapData.validName(name) || name.toLowerCase() == "manor") {
-			message("Map names are 1-40 letters, digits, spaces, dashes or underscores (and not \"manor\").", true);
+		if (!MapData.validName(name) || MapData.BUILT_IN.indexOf(name.toLowerCase()) >= 0) {
+			message('Map names are 1-40 letters, digits, spaces, dashes or underscores (and not the game\'s own "${MapData.BUILT_IN.join('" or "')}").', true);
 			return;
 		}
 		store.list((names, _) -> {
@@ -303,15 +313,18 @@ class Haxen {
 		var h = doc.createElement("h3");
 		h.textContent = "OPEN A MAP";
 		dialog.appendChild(h);
-		item(dialog, "Dodriec Manor", "The game's own map. Opens a copy to change.", "Open a copy", () -> {
+		for (b in [
+			{resource: "manor", title: "Dodriec Manor", about: "The game's own map. Opens a copy to change."},
+			{resource: "manor-original", title: "Original manor", about: "The first manor, kept as it was. Opens a copy to change."}
+		]) item(dialog, b.title, b.about, "Open a copy", () -> {
 			if (!discardOk()) return;
-			var m = MapData.parse(haxe.Resource.getString("manor"));
-			m.name = "Dodriec Manor copy";
+			var m = MapData.parse(haxe.Resource.getString(b.resource));
+			m.name = b.title + " copy";
 			loaded(m, null);
 			dirty = true;
 			refreshDoc();
 			closeModal();
-			message("Opened a copy of Dodriec Manor. Save it under a new name to keep your changes.");
+			message('Opened a copy of ${b.title}. Save it under a new name to keep your changes.');
 		});
 		item(dialog, "Blank map", "A single room inside four walls.", "New", () -> {
 			if (!discardOk()) return;
@@ -460,22 +473,26 @@ class Haxen {
 				drag = NewProp(sx, sy, sx, sy);
 			case GuestTool:
 				place(() -> {
-					map.guests.push({name: 'Guest ${map.guests.length + 1}', x: snapped(x), y: snapped(y), facing: 90, art: "masked_guest"});
+					var g:GuestDef = {name: 'Guest ${map.guests.length + 1}', x: snapped(x), y: snapped(y), facing: 90, art: "masked_guest"};
+					if (floorHere(x, y) != 0) g.z = floorHere(x, y);
+					map.guests.push(g);
 					SGuest(map.guests.length - 1);
 				});
 			case LightTool:
 				place(() -> {
-					map.lights.push({x: snapped(x), y: snapped(y), z: 3, radius: 7, power: 9});
+					map.lights.push({x: snapped(x), y: snapped(y), z: round(floorHere(x, y) + 3), radius: 7, power: 9});
 					SLight(map.lights.length - 1);
 				});
 			case LampTool:
 				place(() -> {
-					map.chandeliers.push({x: snapped(x), y: snapped(y), z: 3, width: 1.5});
+					map.chandeliers.push({x: snapped(x), y: snapped(y), z: round(floorHere(x, y) + 3), width: 1.5});
 					SLamp(map.chandeliers.length - 1);
 				});
 			case FixtureTool:
 				place(() -> {
-					map.fixtures.push({type: fixtureType, x: snapped(x), y: snapped(y)});
+					var f:FixtureDef = {type: fixtureType, x: snapped(x), y: snapped(y)};
+					if (fixtureType == "gameTable") f.game = fixtureGame;
+					map.fixtures.push(f);
 					SFixture(map.fixtures.length - 1);
 				});
 			case StartTool:
@@ -533,7 +550,8 @@ class Haxen {
 			case NewProp(x0, y0, x1, y1):
 				var ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
 				if (bx - ax >= .05 && by - ay >= .05) {
-					map.props.push({x0: ax, y0: ay, x1: bx, y1: by, height: .9, baseZ: 0, topTex: "tableWood", sideTex: "tableWood", solid: true});
+					var floor = floorHere((ax + bx) / 2, (ay + by) / 2);
+					map.props.push({x0: ax, y0: ay, x1: bx, y1: by, height: round(floor + .9), baseZ: floor, topTex: "tableWood", sideTex: "tableWood", solid: true});
 					sel = SProp(map.props.length - 1);
 				}
 			default:
@@ -627,17 +645,71 @@ class Haxen {
 
 	inline function height():Int return map.rows.length;
 
-	function cellKey(cx:Int, cy:Int):String {
+	inline function storeys():Int return map.storeys == null ? 1 : map.storeys.length + 1;
+
+	/** One storey's rows: the map's own first, then its further storeys. **/
+	inline function plan(i:Int):Array<String> return i == 0 ? map.rows : map.storeys[i - 1].rows;
+
+	function cellKey(cx:Int, cy:Int):String return keyOn(storey, cx, cy);
+
+	function keyOn(i:Int, cx:Int, cy:Int):String {
 		if (cx < 0 || cy < 0 || cx >= width() || cy >= height()) return WALL;
-		return map.rows[height() - 1 - cy].charAt(cx);
+		return plan(i)[height() - 1 - cy].charAt(cx);
+	}
+
+	/** Rewrites every storey's rows, so keys and sizes stay the same throughout the house. **/
+	function eachPlan(f:Array<String>->Array<String>):Void {
+		map.rows = f(map.rows);
+		if (map.storeys != null) for (s in map.storeys) s.rows = f(s.rows);
+	}
+
+	function roomOn(i:Int, x:Float, y:Float):Null<SectorDef> {
+		var key = keyOn(i, Math.floor(x), Math.floor(y));
+		if (key == WALL) return null;
+		for (s in map.sectors) if (s.key == key) return s;
+		return null;
+	}
+
+	/** The floor under a point on the storey in view. **/
+	function floorHere(x:Float, y:Float):Float {
+		var room = roomOn(storey, x, y);
+		return room == null ? 0 : room.floorZ;
+	}
+
+	/** Whether something at this height belongs to the storey in view. What no room holds shows with the first. **/
+	function shows(x:Float, y:Float, z:Float):Bool {
+		if (storeys() == 1) return true;
+		for (i in 0...storeys()) {
+			var room = roomOn(i, x, y);
+			if (room != null && z >= room.floorZ - .3 && z < room.ceilZ) return i == storey;
+		}
+		return storey == 0;
+	}
+
+	function showsProp(p:Prop):Bool return shows((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, p.baseZ == null ? 0 : p.baseZ);
+
+	/** Fixtures stand on the first storey; the curved stairs and the lift join storeys, so they show on each. **/
+	function showsFixture(f:FixtureDef):Bool return storey == 0 || f.type == "curvedStairs" || f.type == "lift";
+
+	function showsGuest(g:GuestDef):Bool return shows(g.x, g.y, g.z == null ? 0 : g.z);
+
+	/** A fixture's outline; a game table's is its game's, turned the way it faces. **/
+	function outline(f:FixtureDef):Null<{x0:Float, y0:Float, x1:Float, y1:Float, label:String, round:Bool}> {
+		var k = Fixtures.get(f.type);
+		if (k == null) return null;
+		var station = f.type == "gameTable" ? GameTables.get(f.game) : null;
+		if (station == null) return {x0: f.x + k.x0, y0: f.y + k.y0, x1: f.x + k.x1, y1: f.y + k.y1, label: k.label, round: k.round};
+		var sideways = GameTables.turns(f.facing) & 1 == 1;
+		var w = (sideways ? station.d : station.w) / 2, d = (sideways ? station.w : station.d) / 2;
+		return {x0: f.x - w, y0: f.y - d, x1: f.x + w, y1: f.y + d, label: station.label, round: station.shape == Round};
 	}
 
 	function setCell(cx:Int, cy:Int, key:String):Void {
 		if (cx < 0 || cy < 0 || cx >= width() || cy >= height()) return;
 		var r = height() - 1 - cy;
-		var row = map.rows[r];
+		var rows = plan(storey), row = rows[r];
 		if (row.charAt(cx) == key) return;
-		map.rows[r] = row.substr(0, cx) + key + row.substr(cx + 1);
+		rows[r] = row.substr(0, cx) + key + row.substr(cx + 1);
 	}
 
 	function paintCell(cx:Int, cy:Int):Void {
@@ -716,22 +788,22 @@ class Haxen {
 	function hitTest(x:Float, y:Float):Null<Sel> {
 		var r = Math.max(.35, 8 / zoom);
 		inline function near(px:Float, py:Float) return (px - x) * (px - x) + (py - y) * (py - y) <= r * r;
-		if (near(map.start.x, map.start.y)) return SStart;
+		if (storey == 0 && near(map.start.x, map.start.y)) return SStart;
 		var i = map.guests.length;
-		while (i-- > 0) if (near(map.guests[i].x, map.guests[i].y)) return SGuest(i);
+		while (i-- > 0) if (near(map.guests[i].x, map.guests[i].y) && showsGuest(map.guests[i])) return SGuest(i);
 		i = map.chandeliers.length;
-		while (i-- > 0) if (near(map.chandeliers[i].x, map.chandeliers[i].y)) return SLamp(i);
+		while (i-- > 0) if (near(map.chandeliers[i].x, map.chandeliers[i].y) && shows(map.chandeliers[i].x, map.chandeliers[i].y, map.chandeliers[i].z)) return SLamp(i);
 		i = map.lights.length;
-		while (i-- > 0) if (near(map.lights[i].x, map.lights[i].y)) return SLight(i);
+		while (i-- > 0) if (near(map.lights[i].x, map.lights[i].y) && shows(map.lights[i].x, map.lights[i].y, map.lights[i].z)) return SLight(i);
 		i = map.fixtures.length;
 		while (i-- > 0) {
-			var f = map.fixtures[i], k = Fixtures.get(f.type);
-			if (k != null && x >= f.x + k.x0 && x <= f.x + k.x1 && y >= f.y + k.y0 && y <= f.y + k.y1) return SFixture(i);
+			var f = map.fixtures[i], o = outline(f);
+			if (o != null && showsFixture(f) && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1) return SFixture(i);
 		}
 		var best = -1, bestArea = Math.POSITIVE_INFINITY;
 		for (j in 0...map.props.length) {
 			var p = map.props[j];
-			if (x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) {
+			if (x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && showsProp(p)) {
 				var area = (p.x1 - p.x0) * (p.y1 - p.y0);
 				if (area < bestArea) {
 					bestArea = area;
@@ -784,7 +856,9 @@ class Haxen {
 					map.props.push(p);
 					sel = SProp(map.props.length - 1);
 				case SFixture(i):
-					map.fixtures.push({type: map.fixtures[i].type, x: map.fixtures[i].x + off, y: map.fixtures[i].y});
+					var f:FixtureDef = Reflect.copy(map.fixtures[i]);
+					f.x += off;
+					map.fixtures.push(f);
 					sel = SFixture(map.fixtures.length - 1);
 				case SGuest(i):
 					var g:GuestDef = Reflect.copy(map.guests[i]);
@@ -825,6 +899,13 @@ class Haxen {
 						refreshSelection();
 					};
 					row(box, "Place", s);
+					if (fixtureType == "gameTable") {
+						var g:SelectElement = cast doc.createElement("select");
+						for (t in GameTables.ALL) addOption(g, t.label, t.game);
+						g.value = fixtureGame;
+						g.onchange = _ -> fixtureGame = g.value;
+						row(box, "Game", g);
+					}
 					hint(box, Fixtures.get(fixtureType).description);
 				} else hint(box, "Nothing selected. Use the Select tool (V) to pick something on the plan.");
 			case SProp(i):
@@ -844,7 +925,20 @@ class Haxen {
 			case SFixture(i):
 				var f = map.fixtures[i];
 				var k = Fixtures.get(f.type);
-				pick(box, "Fixture", [for (kk in Fixtures.KINDS) kk.type], f.type, v -> f.type = v, [for (kk in Fixtures.KINDS) kk.label]);
+				pick(box, "Fixture", [for (kk in Fixtures.KINDS) kk.type], f.type, v -> {
+					f.type = v;
+					if (v == "gameTable") {
+						if (GameTables.get(f.game) == null) f.game = fixtureGame;
+					} else {
+						Reflect.deleteField(f, "game");
+						Reflect.deleteField(f, "facing");
+					}
+				}, [for (kk in Fixtures.KINDS) kk.label]);
+				if (f.type == "gameTable") {
+					pick(box, "Game", [for (t in GameTables.ALL) t.game], f.game, v -> f.game = v, [for (t in GameTables.ALL) t.label]);
+					pick(box, "Guests' side", ["270", "0", "90", "180"], Std.string((GameTables.turns(f.facing) * 90 + 270) % 360),
+						v -> f.facing = Std.parseFloat(v), ["South", "East", "North", "West"]);
+				}
 				num(box, "Anchor x", f.x, v -> f.x = v);
 				num(box, "Anchor y", f.y, v -> f.y = v);
 				if (k != null) hint(box, k.description);
@@ -854,6 +948,7 @@ class Haxen {
 				pick(box, "Art", MapData.ARTS, g.art, v -> g.art = v);
 				num(box, "x", g.x, v -> g.x = v);
 				num(box, "y", g.y, v -> g.y = v);
+				num(box, "Height (m)", g.z == null ? 0 : g.z, v -> if (v == 0) Reflect.deleteField(g, "z") else g.z = v);
 				num(box, "Facing (°)", g.facing, v -> g.facing = v, 15);
 				check(box, "Turns", g.turns == true, v -> {
 					g.turns = v ? true : null;
@@ -1017,7 +1112,7 @@ class Haxen {
 			return;
 		}
 		var old = room.key;
-		map.rows = [for (r in map.rows) r.split(old).join(v)];
+		eachPlan(rows -> [for (r in rows) r.split(old).join(v)]);
 		room.key = v;
 		paintKey = v;
 		refreshRooms();
@@ -1049,7 +1144,7 @@ class Haxen {
 		var s = map.sectors[idx];
 		if (!Browser.window.confirm('Delete the room "${s.name}"? Its cells become wall.')) return;
 		change(() -> {
-			map.rows = [for (r in map.rows) r.split(s.key).join(WALL)];
+			eachPlan(rows -> [for (r in rows) r.split(s.key).join(WALL)]);
 			map.sectors.splice(idx, 1);
 		});
 		paintKey = WALL;
@@ -1084,7 +1179,58 @@ class Haxen {
 		size.appendChild(b);
 		box.appendChild(size);
 		hint(box, "The map grows and shrinks at its north and east edges, so nothing already placed moves.");
+		var s:SelectElement = cast doc.createElement("select");
+		for (i in 0...storeys()) addOption(s, i == 0 ? "Main floor" : map.storeys[i - 1].name, Std.string(i));
+		s.value = Std.string(storey);
+		s.onchange = _ -> showStorey(Std.parseInt(s.value));
+		row(box, "Show storey", s);
+		if (storey > 0) text(box, "Its name", map.storeys[storey - 1].name, v -> map.storeys[storey - 1].name = v);
+		var buttons = doc.createDivElement();
+		buttons.className = "row";
+		var add = doc.createButtonElement();
+		add.textContent = "+ Storey";
+		add.onclick = _ -> addStorey();
+		buttons.appendChild(add);
+		if (storey > 0) {
+			var remove = doc.createButtonElement();
+			remove.textContent = "Delete storey";
+			remove.onclick = _ -> deleteStorey();
+			buttons.appendChild(remove);
+		}
+		box.appendChild(buttons);
+		hint(box, "Storeys share the room list. A room's floor height sets how high it sits; wall on an upper or lower storey means no room there.");
 		hint(box, '${map.sectors.length} rooms · ${map.props.length} props · ${map.fixtures.length} fixtures · ${map.guests.length} guests · ${map.lights.length} lights');
+	}
+
+	function showStorey(i:Int):Void {
+		storey = i;
+		sel = null;
+		refreshSelection();
+		refreshMapPanel();
+		invalidate();
+	}
+
+	function addStorey():Void {
+		var blank = [for (_ in 0...height()) StringTools.rpad("", WALL, width())];
+		change(() -> {
+			if (map.storeys == null) map.storeys = [];
+			map.storeys.push({name: 'Storey ${map.storeys.length + 2}', rows: blank});
+		});
+		showStorey(storeys() - 1);
+		message("Added a storey. Give its rooms floor heights above (or below) the rooms they sit over.");
+	}
+
+	function deleteStorey():Void {
+		if (storey == 0) return;
+		var i = storey - 1;
+		if (!Browser.window.confirm('Delete the storey "${map.storeys[i].name}"? Its rooms stay in the room list; what stands in them stays in place.')) return;
+		// Back to the main floor first: `change` redraws the panel, which reads the storey in view.
+		storey = 0;
+		change(() -> {
+			map.storeys.splice(i, 1);
+			if (map.storeys.length == 0) Reflect.deleteField(map, "storeys");
+		});
+		showStorey(0);
 	}
 
 	function resize(w:Null<Int>, h:Null<Int>):Void {
@@ -1093,23 +1239,15 @@ class Haxen {
 			return;
 		}
 		var lost = false;
-		for (r in 0...height()) for (c in 0...width()) {
-			var cy = height() - 1 - r;
-			if ((c >= w || cy >= h) && map.rows[r].charAt(c) != WALL) lost = true;
-		}
+		for (i in 0...storeys()) for (cy in 0...height()) for (c in 0...width())
+			if ((c >= w || cy >= h) && keyOn(i, c, cy) != WALL) lost = true;
 		if (lost && !Browser.window.confirm("Shrinking cuts off painted rooms along the north or east edge. Continue?")) return;
-		change(() -> {
-			var rows = [];
-			var oldH = height();
-			// Rows are listed north first; keep the south rows so y coordinates don't change.
-			for (i in 0...h) {
-				var cy = h - 1 - i;
-				var src = cy < oldH ? map.rows[oldH - 1 - cy] : "";
-				var line = src.length >= w ? src.substr(0, w) : src + StringTools.rpad("", WALL, w - src.length);
-				rows.push(line);
-			}
-			map.rows = rows;
-		});
+		// Rows are listed north first; keep the south rows so y coordinates don't change.
+		change(() -> eachPlan(old -> [for (i in 0...h) {
+			var cy = h - 1 - i;
+			var src = cy < old.length ? old[old.length - 1 - cy] : "";
+			src.length >= w ? src.substr(0, w) : src + StringTools.rpad("", WALL, w - src.length);
+		}]));
 		refreshMapPanel();
 	}
 
@@ -1211,7 +1349,10 @@ class Haxen {
 		var x0 = Std.int(Math.max(0, Math.floor(worldX(0)))), x1 = Std.int(Math.min(width() - 1, Math.floor(worldX(cw))));
 		var y0 = Std.int(Math.max(0, Math.floor(worldY(ch)))), y1 = Std.int(Math.min(height() - 1, Math.floor(worldY(0))));
 		for (cy in y0...y1 + 1) for (cx in x0...x1 + 1) {
-			ctx.fillStyle = roomColor(cellKey(cx, cy));
+			var key = cellKey(cx, cy);
+			// Under another storey, the main floor shows faintly to line things up with.
+			var under = storey > 0 && key == WALL && keyOn(0, cx, cy) != WALL;
+			ctx.fillStyle = under ? "#3a322c" : roomColor(key);
 			ctx.fillRect(Math.floor(screenX(cx)), Math.floor(screenY(cy + 1)), Math.ceil(zoom) + 1, Math.ceil(zoom) + 1);
 		}
 		// Room edges and the grid.
@@ -1239,7 +1380,8 @@ class Haxen {
 			ctx.textAlign = "center";
 			for (s in map.sectors) {
 				var sx = 0.0, sy = 0.0, n = 0;
-				for (r in 0...height()) for (c in 0...width()) if (map.rows[r].charAt(c) == s.key) {
+				var rows = plan(storey);
+				for (r in 0...height()) for (c in 0...width()) if (rows[r].charAt(c) == s.key) {
 					sx += c + .5;
 					sy += height() - r - .5;
 					n++;
@@ -1253,6 +1395,7 @@ class Haxen {
 		// Props.
 		for (i in 0...map.props.length) {
 			var p = map.props[i];
+			if (!showsProp(p)) continue;
 			var rx = screenX(p.x0), ry = screenY(p.y1), rw = (p.x1 - p.x0) * zoom, rh = (p.y1 - p.y0) * zoom;
 			ctx.fillStyle = texColor(p.topTex, p.hidden == true ? .12 : p.solid == false ? .45 : .8);
 			ctx.fillRect(rx, ry, rw, rh);
@@ -1264,27 +1407,27 @@ class Haxen {
 		}
 		// Fixtures.
 		for (f in map.fixtures) {
-			var k = Fixtures.get(f.type);
-			if (k == null) continue;
+			var o = outline(f);
+			if (o == null || !showsFixture(f)) continue;
 			ctx.strokeStyle = "#f4dba5";
 			ctx.fillStyle = "rgba(200,163,94,.18)";
 			ctx.lineWidth = 1.5;
 			ctx.setLineDash([5, 3]);
-			if (k.round) {
+			if (o.round) {
 				ctx.beginPath();
-				ctx.arc(screenX(f.x), screenY(f.y), k.x1 * zoom, 0, Math.PI * 2);
+				ctx.arc(screenX(f.x), screenY(f.y), (o.x1 - f.x) * zoom, 0, Math.PI * 2);
 				ctx.fill();
 				ctx.stroke();
 			} else {
-				ctx.fillRect(screenX(f.x + k.x0), screenY(f.y + k.y1), (k.x1 - k.x0) * zoom, (k.y1 - k.y0) * zoom);
-				ctx.strokeRect(screenX(f.x + k.x0), screenY(f.y + k.y1), (k.x1 - k.x0) * zoom, (k.y1 - k.y0) * zoom);
+				ctx.fillRect(screenX(o.x0), screenY(o.y1), (o.x1 - o.x0) * zoom, (o.y1 - o.y0) * zoom);
+				ctx.strokeRect(screenX(o.x0), screenY(o.y1), (o.x1 - o.x0) * zoom, (o.y1 - o.y0) * zoom);
 			}
 			ctx.setLineDash([]);
 			dot(f.x, f.y, 3, "#f4dba5");
-			if (zoom >= 6) label(k.label, f.x, f.y + (k.round ? 0 : (k.y0 + k.y1) / 2), "#f4dba5");
+			if (zoom >= 6) label(o.label, f.x, o.round ? f.y : (o.y0 + o.y1) / 2, "#f4dba5");
 		}
 		// Lights, chandeliers, guests, start.
-		for (l in map.lights) {
+		for (l in map.lights) if (shows(l.x, l.y, l.z)) {
 			ctx.strokeStyle = "rgba(255,220,120,.25)";
 			ctx.setLineDash([2, 4]);
 			ctx.beginPath();
@@ -1293,7 +1436,7 @@ class Haxen {
 			ctx.setLineDash([]);
 			dot(l.x, l.y, 5, "#ffe08a");
 		}
-		for (c in map.chandeliers) {
+		for (c in map.chandeliers) if (shows(c.x, c.y, c.z)) {
 			ctx.fillStyle = "#e8c070";
 			ctx.save();
 			ctx.translate(screenX(c.x), screenY(c.y));
@@ -1301,7 +1444,7 @@ class Haxen {
 			ctx.fillRect(-5, -5, 10, 10);
 			ctx.restore();
 		}
-		for (g in map.guests) {
+		for (g in map.guests) if (showsGuest(g)) {
 			if (g.walkTo != null) {
 				ctx.strokeStyle = "rgba(168,224,160,.6)";
 				ctx.setLineDash([4, 3]);
@@ -1311,7 +1454,7 @@ class Haxen {
 			arrow(g.x, g.y, g.facing, g.art == "hooded_keeper" ? "#b0a0e0" : "#a8e0a0");
 			if (zoom >= 26) label(g.name, g.x, g.y - .55, "rgba(239,230,210,.8)");
 		}
-		arrow(map.start.x, map.start.y, map.start.facing, "#f4dba5", true);
+		if (storey == 0) arrow(map.start.x, map.start.y, map.start.facing, "#f4dba5", true);
 
 		// Problems with a place.
 		for (p in problems) if (p.x != null) {
@@ -1333,8 +1476,8 @@ class Haxen {
 					ctx.fillStyle = "#ffffff";
 					for (cx in [p.x0, p.x1]) for (cy in [p.y0, p.y1]) ctx.fillRect(screenX(cx) - 4, screenY(cy) - 4, 8, 8);
 				case SFixture(i):
-					var f = map.fixtures[i], k = Fixtures.get(f.type);
-					if (k != null) ctx.strokeRect(screenX(f.x + k.x0) - 3, screenY(f.y + k.y1) - 3, (k.x1 - k.x0) * zoom + 6, (k.y1 - k.y0) * zoom + 6);
+					var o = outline(map.fixtures[i]);
+					if (o != null) ctx.strokeRect(screenX(o.x0) - 3, screenY(o.y1) - 3, (o.x1 - o.x0) * zoom + 6, (o.y1 - o.y0) * zoom + 6);
 				default:
 					var p = position(sel);
 					ctx.beginPath();

@@ -18,7 +18,7 @@ import hxd.Key;
 **/
 class PlayerController {
 	public static inline var EYE_HEIGHT = 1.6;
-	public static inline var RADIUS = 0.25;
+	public static inline var RADIUS = GridMap.WALKER;
 	static inline var WALK_SPEED = 2.2;
 	static inline var RUN_SPEED = 4.2;
 	static inline var TURN_SPEED = 2.4; // radians per second
@@ -56,7 +56,19 @@ class PlayerController {
 	/** The connected controller, or an unconnected dummy (Main swaps it when one connects). **/
 	public var pad:hxd.Pad = hxd.Pad.createDummy();
 
+	/** Walks faster or slower than normal (the walkthrough's speed setting). **/
+	public var speedScale = 1.0;
+
+	/** Passes through everything; R and F rise and sink (the walkthrough's ghost mode). **/
+	public var ghost(default, null) = false;
+
+	/** Meters covered on foot. **/
+	public var walked = 0.0;
+
 	final map:GridMap;
+	var solidX = 0.0;
+	var solidY = 0.0;
+	var solidZ = 0.0;
 	var bobPhase = 0.0;
 
 	public function new(map:GridMap, x:Float, y:Float, yaw:Float) {
@@ -65,6 +77,32 @@ class PlayerController {
 		this.y = y;
 		this.yaw = yaw;
 		feetZ=map.floorAt(x,y);
+	}
+
+	/** Puts the player somewhere, on whatever floor is at (or just above) `z`. **/
+	public function place(x:Float, y:Float, ?z:Float):Void {
+		this.x = x;
+		this.y = y;
+		feetZ = map.floorAt(x, y, z);
+	}
+
+	/** Switches ghost mode; coming out of it inside something solid goes back to where it started. **/
+	public function setGhost(on:Bool):Void {
+		if (on == ghost) return;
+		ghost = on;
+		if (on) {
+			solidX = x;
+			solidY = y;
+			solidZ = feetZ;
+			return;
+		}
+		var room = map.roomAt(x, y, feetZ);
+		var floor = room == null ? 0. : map.floorAt(x, y, feetZ);
+		if (room == null || map.blocked(x, y, RADIUS, floor)) {
+			x = solidX;
+			y = solidY;
+			feetZ = solidZ;
+		} else feetZ = floor;
 	}
 
 	public function look(dx:Float, dy:Float):Void {
@@ -105,6 +143,11 @@ class PlayerController {
 			if (p.isDown(p.config.dpadLeft)) side -= 1;
 			running = running || p.isDown(p.config.LB) || p.isDown(p.config.analogClick);
 		}
+		if (ghost) {
+			var lift = (running ? RUN_SPEED : WALK_SPEED) * speedScale * dt;
+			if (Key.isDown(Key.R)) feetZ += lift;
+			if (Key.isDown(Key.F)) feetZ -= lift;
+		}
 		var len = Math.sqrt(fwd * fwd + side * side);
 		isMoving = len > 0.01;
 		if (!isMoving) {
@@ -113,13 +156,19 @@ class PlayerController {
 		}
 		// Full speed for keys and a fully tilted stick; slower for a partly tilted one.
 		var amount = Math.min(1, len);
-		var speed = (running ? RUN_SPEED : WALK_SPEED) * amount;
+		var speed = (running ? RUN_SPEED : WALK_SPEED) * amount * speedScale;
 		var step = speed * dt / len;
 		// Facing +X at yaw 0, "right" is -Y.
 		var mx = (Math.cos(yaw) * fwd + Math.sin(yaw) * side) * step;
 		var my = (Math.sin(yaw) * fwd - Math.cos(yaw) * side) * step;
+		if (ghost) {
+			x = Math.max(-20, Math.min(map.width + 20, x + mx));
+			y = Math.max(-20, Math.min(map.height + 20, y + my));
+			return;
+		}
 		// Slides along walls, and can always step out of a wall it started inside.
 		var moved = map.slide(x, y, mx, my, RADIUS,feetZ);
+		walked += Math.sqrt((moved.x - x) * (moved.x - x) + (moved.y - y) * (moved.y - y));
 		x = moved.x;
 		y = moved.y;
 		feetZ=moved.z;

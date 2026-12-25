@@ -27,6 +27,19 @@ haxelib install utest 1.13.2
 
 **Render spike controls:** WASD move, arrows turn, drag with the mouse (or press M to capture it) to look, PgUp/PgDn look up/down (up to 75° either way), End re-centers, Shift runs. **Controller:** left stick (or d-pad) moves, right stick looks, LB or clicking the left stick runs, clicking the right stick (or Y) re-centers. Under the launcher the controller is read through XInput and streamed to the game, so it works even when the browser can't see it. If Steam is running, its desktop controller layout also moves the mouse: turn it off in Steam (Settings > Controller) for clean input.
 
+**Walkthrough:** press **F4** to look over the house and judge its size, or open the web build with `?walk=1`. It shows each room's size, the gaps between tables and how far you've walked.
+
+| Key | Walkthrough action |
+|---|---|
+| Tab | Floor plan: choose a room with the arrows and Enter, or click anywhere on it. Left and Right change storey |
+| V | Walk at 1×, 2× or 4× speed |
+| G | Ghost mode: pass through walls. R and F go up and down |
+| C | Hide or show the guests |
+| T | Restart the distance and time |
+| F4 | Finish |
+
+**The original manor:** the first Dodriec Manor is kept as it was in `res/maps/manor-original.json`. Choose it from the launcher's **MAP** button, or open the web build with `?map=manor-original`.
+
 **Window and fullscreen:** in a window the game shows a 16:9 widescreen frame, letterboxed or pillarboxed to fit. In fullscreen (Alt+Enter, F11, or the launcher's Fullscreen setting) it fills the whole screen at any aspect ratio.
 
 **Sprite preview:** click **F2: Sprites** at the bottom left (or press F2). Use **Next / C** to cycle the player, male/female guests and male/female staff, and **Rotate / R** to inspect eight directions. The player body is previewed here pending mirror support; the new first-person hand is visible while walking.
@@ -35,7 +48,7 @@ The render spike uses generated PNG guest angles and a brass chandelier from `re
 
 ## Games
 
-Walk into the Card Room, step up to the card table and face it. The prompt shows **E** (keyboard) or the green **A** (controller). Press it to open the game menu and choose a game.
+Every game has its own table: casino games, poker and mahjong in the Ballroom Casino (through the hall's west door), partnership and rummy games in the Library, and parlour games in the Saloon. Step up to a table from the guests' side and face it. The prompt shows **E** (keyboard) or the green **A** (controller); press it to sit down.
 
 | Game | Players | Stakes | Rules reference |
 |---|---|---|---|
@@ -87,18 +100,19 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
 
 **Haxen** opens the game's floor plan and lets you make your own maps. Open it from the launcher's **HAXEN** button: maps save to `%LOCALAPPDATA%\CrownAndCard\maps`, and **Play test** starts the game on the map you're editing. Opened straight from a web server, Haxen saves maps in that browser instead, and Play test opens the game in a new tab.
 
-- **Open:** start from a copy of Dodriec Manor (`res/maps/manor.json`), a blank room, or one of your saved maps. **Import** and **Export** move maps as `.json` files, for example to share one.
+- **Open:** start from a copy of Dodriec Manor (`res/maps/manor.json`), a copy of the original manor, a blank room, or one of your saved maps. **Import** and **Export** move maps as `.json` files, for example to share one.
 - **Rooms:** pick a room (or Wall) on the right, then paint cells with the **Brush** (B), **Rect** (R) or **Fill** (F) tools. Each room sets its floor and ceiling heights, its floor, ceiling and wall textures, and how dark it is.
 - **Things to place:**
   - **Props** (P): boxes such as tables, pillars and counters. Set their height, textures, and whether they're solid, walkable on top or invisible.
   - **Guests** (G): characters with art, facing and an optional walk route.
   - **Lights** (L) and **chandeliers** (C).
-  - **Fixtures** (X): the front doors (leave the game), the front desk (check in and save), the fountain, the grand stairs and the card table (the game menu).
+  - **Fixtures** (X): the front doors (leave the game), the front desk (check in and save), the fountain, the grand and curved stairs, the lift, the card table (the game menu), and a **game table** for any one game, turned to face any side.
   - **The player start** (S).
+- **Storeys:** the Map panel switches between the main floor and the storeys above and below it, and adds or removes them. New things stand on the storey you're looking at.
 - **Select** (V): click to pick, drag to move, and drag a prop's corners to resize. Delete removes, Ctrl+D duplicates, and the arrow keys nudge (Shift for bigger steps).
 - **View:** scroll to zoom, right-drag or Space-drag to pan, Home to fit. Ctrl+Z / Ctrl+Y undo and redo, and Ctrl+S saves.
 - **Problems:** the panel runs the game's own checks. Click a problem to find it on the plan. A map with errors saves, but can't be played until they're fixed.
-- **Playing a custom map:** use the launcher's **MAP** button to choose what PLAY starts. The web build also takes `?map=<name>`. If a map is missing or broken, the game plays Dodriec Manor and says why.
+- **Playing a custom map:** use the launcher's **MAP** button to choose what PLAY starts, or to walk through that map. The web build also takes `?map=<name>`. If a map is missing or broken, the game plays Dodriec Manor and says why.
 
 The file format is described in [res/maps/README.md](res/maps/README.md).
 

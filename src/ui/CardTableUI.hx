@@ -47,6 +47,9 @@ class CardTableUI {
 	var current:Null<Seat> = null;
 	var skipInput = false;
 
+	/** Seated at a table that plays one game: leaving it stands up instead of returning to the menu. **/
+	var single = false;
+
 	static final GAMES = [
 		{name: "Blackjack", detail: "Six decks. Blackjack pays 3 to 2.\nDealer stands on all 17s. Bets 2 to 50."},
 		{name: "Roulette", detail: "Single-zero wheel, La Partage on the\neven-money bets. Straight pays 35 to 1."},
@@ -97,9 +100,25 @@ class CardTableUI {
 		return current == null ? "card table menu" : current.status();
 	}
 
+	/** The game's name in the menu, or null if there's no such game. **/
+	public static function has(game:Null<String>):Bool
+		return game != null && Lambda.exists(GAMES, g -> g.name == game && g.name != "Stand up");
+
+	/** Sits straight down at one game, as its own table does (§4.3). **/
+	public function showGame(game:String):Void {
+		show();
+		for (i in 0...GAMES.length) if (GAMES[i].name == game) {
+			single = true;
+			pick(i);
+		}
+	}
+
+	function leave():Void if (single) close() else show();
+
 	/** Opens the game menu. The key press that opened it is ignored. **/
 	public function show():Void {
 		isOpen = true;
+		single = false;
 		current = null;
 		root.visible = true;
 		menu.visible = true;
@@ -112,29 +131,29 @@ class CardTableUI {
 		if (seats.exists(name)) return seats.get(name);
 		function stream(kind:String) return master.fork('table/card-room/${name.toLowerCase()}/$kind');
 		function screen(s:CardGameScreen):Seat {
-			s.onLeave = show;
+			s.onLeave = leave;
 			return {view: s, sit: s.sit, update: s.update, status: s.status};
 		}
 		var seat:Seat = switch name {
 			case "Blackjack":
 				var b = new BlackjackTableUI(gameLayer, palette, faces, wallet, stream("shuffle"));
-				b.onLeave = show;
+				b.onLeave = leave;
 				{view: b, sit: b.sit, update: b.update, status: () -> b.status};
 			case "Roulette":
 				var r = new RouletteTableUI(gameLayer, wallet, stream("outcome"), palette);
-				r.onLeave = show;
+				r.onLeave = leave;
 				{view: r, sit: r.sit, update: r.update, status: () -> r.status};
 			case "Craps":
 				var c = new CrapsTableUI(gameLayer, wallet, stream("outcome"));
-				c.onLeave = show;
+				c.onLeave = leave;
 				{view: c, sit: c.sit, update: c.update, status: () -> c.status};
 			case "Slots":
 				var s = new SlotsTableUI(gameLayer, wallet, stream("outcome"), palette);
-				s.onLeave = show;
+				s.onLeave = leave;
 				{view: s, sit: s.sit, update: s.update, status: () -> s.status};
 			case "Spades":
 				var s = new SpadesTableUI(gameLayer, faces, stream("shuffle"));
-				s.onLeave = show;
+				s.onLeave = leave;
 				{view: s, sit: s.sit, update: s.update, status: () -> s.status};
 			case "Texas Hold'em": screen(new PokerTableUI(gameLayer, faces, Holdem, wallet, stream("shuffle"), stream("ai")));
 			case "Five-card draw": screen(new PokerTableUI(gameLayer, faces, Draw, wallet, stream("shuffle"), stream("ai")));
@@ -146,25 +165,25 @@ class CardTableUI {
 			case "Riichi Mahjong": screen(new MahjongUI(gameLayer, faces, tileFaces(), MahjongVariant.Riichi, stream("shuffle")));
 			case "Euchre":
 				var e = new EuchreTableUI(gameLayer, faces, stream("shuffle"));
-				e.onLeave = show;
+				e.onLeave = leave;
 				{view: e, sit: e.sit, update: e.update, status: () -> e.status};
 			case "Hearts":
 				var h = new HeartsTableUI(gameLayer, faces, stream("shuffle"));
-				h.onLeave = show;
+				h.onLeave = leave;
 				{view: h, sit: h.sit, update: h.update, status: () -> h.status};
 			case "Gin Rummy": screen(new GinRummyUI(gameLayer, faces, stream("shuffle")));
 			case "Canasta":
 				var c = new CanastaTableUI(gameLayer, faces, stream("shuffle"));
-				c.onLeave = show;
+				c.onLeave = leave;
 				{view: c, sit: c.sit, update: c.update, status: () -> c.status};
 			case "Bridge":
 				var b = new BridgeTableUI(gameLayer, faces, stream("shuffle"));
-				b.onLeave = show;
+				b.onLeave = leave;
 				{view: b, sit: b.sit, update: b.update, status: () -> b.status};
 			case "Egyptian Rat Screw": screen(new EgyptianRatScrewUI(gameLayer, faces, stream("shuffle"), stream("ai")));
 			case "Durak":
 				var d = new DurakTableUI(gameLayer, faces, stream("shuffle"));
-				d.onLeave = show;
+				d.onLeave = leave;
 				{view: d, sit: d.sit, update: d.update, status: () -> d.status};
 			default: null;
 		}

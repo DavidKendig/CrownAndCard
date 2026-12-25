@@ -18,12 +18,12 @@ class Conservatory {
 			rail(map,x0+.12,y1-.12,x1-.12,y1-.12,z);
 			rail(map,x1-.12,y0,x1-.12,y1-.12,z);
 			// The gallery is enclosed on all sides; access will be added later.
-			planter(map,x0+1,y0-10,room.floorZ,true);
-			planter(map,x1-1,y0-10,room.floorZ,true);
-			planter(map,x0+1,y0-4,room.floorZ,false);
-			planter(map,x0+5,y1-1,room.floorZ,true);
-			planter(map,x0+1,y1-1,z,false);
-			planter(map,x0+6,y1-1,z,false);
+			glazed(map,x0+1,y0-10,room.floorZ,true);
+			glazed(map,x1-1,y0-10,room.floorZ,true);
+			glazed(map,x0+1,y0-4,room.floorZ,false);
+			glazed(map,x0+5,y1-1,room.floorZ,true);
+			glazed(map,x0+1,y1-1,z,false);
+			glazed(map,x0+6,y1-1,z,false);
 		}
 	}
 
@@ -42,9 +42,13 @@ class Conservatory {
 		}
 	}
 
-	static function planter(map:GridMap,x:Float,y:Float,z:Float,palm:Bool):Void {
+	static function glazed(map:GridMap,x:Float,y:Float,z:Float,palm:Bool):Void {
 		var room=map.sectorAtWorld(x,y);
-		if(room==null || room.wallTex!="glass") return;
+		if(room!=null && room.wallTex=="glass") planter(map,x,y,z,palm);
+	}
+
+	/** A ceramic planter with its plant. */
+	public static function planter(map:GridMap,x:Float,y:Float,z:Float,palm:Bool):Void {
 		map.props.push({x0:x-.43,y0:y-.43,x1:x+.43,y1:y+.43,baseZ:z,height:z+.76,topTex:"soil",sideTex:"planterCeramic",kind:"planter"});
 		for(side in 0...4) {
 			var a=side<2;

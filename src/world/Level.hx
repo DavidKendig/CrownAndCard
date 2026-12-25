@@ -13,6 +13,7 @@ import world.MapData.MapFile;
 class Level {
 	public final data:MapFile;
 	public final map:GridMap;
+	public final lifts:Array<Lift> = [];
 
 	public function new(data:MapFile) {
 		this.data = data;
@@ -27,10 +28,21 @@ class Level {
 				wallTex: s.wallTex,
 				upperTex: s.upperTex,
 				shade: s.shade,
+				visibility: s.visibility,
+				innerTex: s.innerTex,
+				edgeTex: s.edgeTex,
 			});
-		map = new GridMap(data.rows, sectors);
+		map = new GridMap(data.rows, sectors, data.storeys == null ? null : [for (s in data.storeys) s.rows]);
 		for (p in data.props) map.props.push(Reflect.copy(p));
-		for (f in data.fixtures) Fixtures.furnish(map, f.type, f.x, f.y);
+		for (f in data.fixtures) switch f.type {
+			case "gameTable":
+				var station = GameTables.get(f.game);
+				if (station != null) GameTables.furnish(map, station, f.x, f.y, f.facing);
+			case "lift":
+				var floors = [for (s in map.stackAt(Math.floor(f.x + Lift.HALF + .5), Math.floor(f.y))) s.floorZ];
+				lifts.push(new Lift(map, f.x, f.y, 0, floors.length > 1 ? floors[floors.length - 1] : 0));
+			default: Fixtures.furnish(map, f.type, f.x, f.y);
+		}
 		Conservatory.furnish(map);
 		for (f in data.fixtures) if (f.type == "frontDoors")
 			for (w in FoyerWindows.layout(map, f.x, f.y)) map.windows.push(w);
@@ -61,6 +73,15 @@ class Level {
 	public function belowStairs(x:Float, y:Float):Bool {
 		for (f in fixtures("grandStairs")) if (Fixtures.belowStairs(f.x, f.y, x, y)) return true;
 		return false;
+	}
+
+	/** The game station someone is standing at and facing, on the first storey. **/
+	public function stationAt(x:Float, y:Float, yaw:Float):Null<GameTables.Station> {
+		for (f in data.fixtures) if (f.type == "gameTable") {
+			var s = GameTables.get(f.game);
+			if (s != null && GameTables.at(s, f.x, f.y, f.facing, x, y, yaw)) return s;
+		}
+		return null;
 	}
 
 	public function atTable(x:Float, y:Float, yaw:Float):Bool {

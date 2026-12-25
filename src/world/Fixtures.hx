@@ -67,6 +67,41 @@ class Fixtures {
 			description: "The 2.4 × 1.2 m card table. Facing it from the south, east or west opens the game menu. Anchor: its center.",
 			x0: -1.2, y0: -0.6, x1: 1.2, y1: 0.6
 		},
+		{
+			type: "gameTable", label: "Game table", round: false,
+			description: "A station for one game at its real size (its `game` picks which, its `facing` turns it). Facing it from the guests' side sits down at that game. Anchor: its center.",
+			x0: -1.4, y0: -0.8, x1: 1.4, y1: 0.8
+		},
+		{
+			type: "curvedStairs", label: "Curved twin stairs", round: false,
+			description: "Two flights sweeping up a 26 m circle to a 4.5 m landing in the north, with the round wall behind them. Needs a two-story hall 26 m wide whose north wall is 13 m north of the anchor. Anchor: the circle's center.",
+			x0: -13, y0: 0, x1: 13, y1: 13
+		},
+		{
+			type: "lift", label: "Lift", round: false,
+			description: "A caged lift to the storey above: doors on the north and east sides at the bottom and the east side at the top. Anchor: the middle of its 2.6 m platform.",
+			x0: -1.3, y0: -1.3, x1: 1.3, y1: 1.3
+		},
+		{
+			type: "palm", label: "Potted palm", round: false,
+			description: "A palm in a ceramic planter. Anchor: its center.",
+			x0: -.44, y0: -.44, x1: .44, y1: .44
+		},
+		{
+			type: "fern", label: "Potted fern", round: false,
+			description: "A fern in a ceramic planter. Anchor: its center.",
+			x0: -.44, y0: -.44, x1: .44, y1: .44
+		},
+		{
+			type: "gardenChess", label: "Garden chess", round: false,
+			description: "A game of chess with knee-high pieces, left in the middle game, for a board of 0.75 m squares (draw the board itself as a flat picture). White plays from the south. Anchor: the board's center.",
+			x0: -3, y0: -3, x1: 3, y1: 3
+		},
+		{
+			type: "target", label: "Archery target", round: false,
+			description: "A round target on a wooden stand, facing west down the range. Anchor: the middle of its stand.",
+			x0: -.35, y0: -.6, x1: .35, y1: .6
+		},
 	];
 
 	public static function get(type:String):Null<FixtureKind> {
@@ -121,6 +156,24 @@ class Fixtures {
 				rope(map, ax - 4.4, ay - .6, ax + 4.4, ay - .6);
 				rope(map, ax - 4.4, ay - .6, ax - 4.4, ay + 6.3);
 				rope(map, ax + 4.4, ay - .6, ax + 4.4, ay + 6.3);
+			case "curvedStairs":
+				CurvedStairs.furnish(map, ax, ay);
+			case "palm", "fern":
+				Conservatory.planter(map, ax, ay, map.floorAt(ax, ay, 0), type == "palm");
+			case "gardenChess":
+				for (m in GardenChess.PIECES) {
+					var p = GardenChess.place(m, ax, ay);
+					map.props.push({x0: p.x - .2, y0: p.y - .2, x1: p.x + .2, y1: p.y + .2, height: GardenChess.height(m.piece), topTex: "ivory", sideTex: "ivory",
+						hidden: true, collisionRadius: .19, kind: "chessman"});
+				}
+			case "target":
+				map.props.push({x0: ax - .3, y0: ay - .6, x1: ax + .3, y1: ay + .6, height: 1.9, topTex: "banisterWood", sideTex: "banisterWood", hidden: true});
+				for (dy in [-.42, .42]) {
+					box(-.02, dy - .035, .05, dy + .035, 1.2, "banisterWood", 0, false);
+					box(.25, dy - .035, .32, dy + .035, .9, "banisterWood", 0, false);
+					box(-.02, dy - .035, .32, dy + .035, .5, "banisterWood", .43, false);
+				}
+				box(-.02, -.5, .05, .5, .82, "banisterWood", .74, false);
 			case "cardTable":
 				map.props.push({x0: ax - 1.2, y0: ay - .6, x1: ax + 1.2, y1: ay + .6, height: 0.9, topTex: "felt", sideTex: "tableWood"});
 			case "rouletteTable":

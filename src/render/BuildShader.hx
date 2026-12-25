@@ -30,6 +30,8 @@ class BuildShader extends hxsl.Shader {
 		var pixelColor:Vec4;
 		var calculatedUV:Vec2;
 		var vertexShade:Float;
+		var vertexVisibility:Float;
+		var stormReach:Float;
 
 		@param var indexMap:Sampler2D;
 		@param var shadeLut:Sampler2D;
@@ -43,6 +45,9 @@ class BuildShader extends hxsl.Shader {
 		/** xyz: courtyard flash origin; w: strength, zero when there is no storm. */
 		@param var stormLight:Vec4;
 		@param var conservatoryStormLight:Vec4;
+
+		/** 0 for objects standing where lightning can't reach. **/
+		@param var stormExposure:Float;
 
 		/** Sprite-sheet frame selection. **/
 		@param var uvScale:Vec2;
@@ -71,6 +76,8 @@ class BuildShader extends hxsl.Shader {
 			}
 			calculatedUV = input.uv * uvScale + uvOffset;
 			vertexShade = input.color.x;
+			vertexVisibility = input.color.y;
+			stormReach = (1. - input.color.z) * stormExposure;
 		}
 
 		function fragment() {
@@ -96,8 +103,8 @@ class BuildShader extends hxsl.Shader {
 			if(waterSurface && foam>.48) index=138.;
 			// Broken silver highlights travel with the flow, instead of reading as solid teal cords.
 			if(waterStream && sin(waterUV.y*23.+waterUV.x*12.)>.4) index=140.;
-			var shade = vertexShade + shadeOffset + length(transformedPosition - camera.position) * visibility;
-			shade -= max(stormLight.w * max(0., 1. - length(transformedPosition - stormLight.xyz) / 18.),
+			var shade = vertexShade + shadeOffset + length(transformedPosition - camera.position) * visibility * vertexVisibility;
+			shade -= stormReach * max(stormLight.w * max(0., 1. - length(transformedPosition - stormLight.xyz) / 18.),
 				conservatoryStormLight.w * max(0., 1. - length(transformedPosition - conservatoryStormLight.xyz) / 18.));
 			if(waterSurface) shade-=ripple*3.;
 			if(waterStream) shade-=3.+3.*sin(waterUV.y*19.);
@@ -128,6 +135,7 @@ class BuildShader extends hxsl.Shader {
 		visibility = 0.6;
 		shadeOffset = 0;
 		opacity = 1;
+		stormExposure = 1;
 		stormLight.set(0,0,0,0);
 		conservatoryStormLight.set(0,0,0,0);
 		uvScale.set(1, 1);

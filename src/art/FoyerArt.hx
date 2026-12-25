@@ -9,9 +9,21 @@ import h3d.col.Point;
 import h3d.prim.UV;
 
 class FoyerArt {
+	/** Sources decoded so far: decoding a PNG is most of the loading time, and many are used more than once. **/
+	static var decoded = new Map<String, hxd.Pixels>();
+
+	public static function source(path:String):hxd.Pixels {
+		var px = decoded.get(path);
+		if (px == null) decoded.set(path, px = hxd.Res.load(path).toImage().getPixels());
+		return px;
+	}
+
+	/** Lets the decoded sources go once the world is built. **/
+	public static function release():Void decoded = new Map();
+
 	/** Full-bleed surface imports have no transparent sprite gutters. */
 	public static function surface(path:String, palette:Palette, w:Int, h:Int, fromY:Float=0, toY:Float=1, transparent:Bool=false):IndexCanvas {
-		var source = hxd.Res.load(path).toImage().getPixels();
+		var source = source(path);
 		var result = new IndexCanvas(w,h), colors = new Map<Int,Int>();
 		for (y in 0...h) for (x in 0...w) {
 			var c = source.getPixel(Std.int((x+.5)*source.width/w),Std.int((fromY+(y+.5)/h*(toY-fromY))*source.height));

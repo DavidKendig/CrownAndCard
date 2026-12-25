@@ -17,7 +17,28 @@ class SpriteArt {
 		"male_guest_seated", "female_guest_seated", "male_guest_walk", "female_guest_walk", "hooded_keeper",
 		"security_black", "security_white", "party_chair"];
 
+	/** Marble copies of the cast, for pedestals: which character each was carved from. **/
+	public static final STATUES = ["statue_lady" => "female_guest", "statue_gentleman" => "masked_guest", "statue_keeper" => "hooded_keeper"];
+
+	/** Whether a map guest's art is a sheet this can draw. **/
+	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name);
+
+	/** A character's sheet, or its statue: the same figure by brightness alone, in ivory marble. **/
+	public static function sheet(name:String, palette:Palette):IndexCanvas {
+		var model = STATUES.get(name);
+		if (model == null) return characterSheet(name, palette);
+		var out = characterSheet(model, palette);
+		for (y in 0...out.height) for (x in 0...out.width) {
+			var i = out.get(x, y);
+			if (i == 0) continue;
+			var c = palette.colors[i], light = (.3 * ((c >> 16) & 255) + .59 * ((c >> 8) & 255) + .11 * (c & 255)) / 255;
+			out.set(x, y, Palette.index(Palette.IVORY, Std.int(Math.min(14, 5.5 + 10 * Math.sqrt(light)))));
+		}
+		return out;
+	}
+
 	public static function frameWidth(name:String):Int {
+		if (STATUES.exists(name)) return frameWidth(STATUES.get(name));
 		if (name == "party_chair") return 96;
 		if (StringTools.startsWith(name, "security_")) return 64;
 		if (name == "hooded_keeper") return 64;
@@ -25,6 +46,7 @@ class SpriteArt {
 	}
 
 	public static function frameHeight(name:String):Int {
+		if (STATUES.exists(name)) return frameHeight(STATUES.get(name));
 		if (name == "party_chair") return 144;
 		if (StringTools.startsWith(name, "security_")) return 128;
 		if (name == "hooded_keeper") return 128;
@@ -32,6 +54,7 @@ class SpriteArt {
 	}
 
 	public static function density(name:String):Int {
+		if (STATUES.exists(name)) return name == "statue_keeper" ? 64 : 54;
 		if (name == "party_chair") return 128;
 		return StringTools.endsWith(name, "_seated") ? 128 : 64;
 	}
@@ -50,7 +73,7 @@ class SpriteArt {
 			default: null;
 		};
 		var sourceName = cuts == null ? name : name + "_v2";
-		var sheet = importSheet(hxd.Res.load('sprites/$sourceName.png').toImage().getPixels(), palette, 5,
+		var sheet = importSheet(FoyerArt.source('sprites/$sourceName.png'), palette, 5,
 			frameWidth(name), frameHeight(name), animationRows(name), cuts);
 		// These sources' rear three-quarter is drawn from the opposite side.
 		if (name == "female_guest_seated" || name == "female_guest_walk" || name == "hooded_keeper" || name == "party_chair") {

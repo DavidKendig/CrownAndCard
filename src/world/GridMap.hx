@@ -19,6 +19,40 @@ typedef Sector = {
 
 	/** Base shade level: 0 is brightest, 31 is black. **/
 	var shade:Float;
+
+	/** Shade levels added per meter of distance; the game's default when unset. **/
+	@:optional var visibility:Float;
+
+	/** Glazed and open-air rooms: the texture of walls shared with the rest of the house. **/
+	@:optional var innerTex:String;
+
+	/** The edge of a floor slab seen from this room (a gallery's front); `upperTex` when unset. **/
+	@:optional var edgeTex:String;
+}
+
+/**
+	A curved solid: a slice of a ring, for sweeping stairs, landings and round
+	walls. Its top runs from `z0` at angle `a0` to `z1` at `a1`.
+**/
+typedef Arc = {
+	var cx:Float;
+	var cy:Float;
+	var r0:Float;
+	var r1:Float;
+
+	/** Radians, counter-clockwise from east, `a0` < `a1`. **/
+	var a0:Float;
+
+	var a1:Float;
+	var z0:Float;
+	var z1:Float;
+
+	/** Underside at `a0` and `a1` (the floor when unset). **/
+	@:optional var base0:Float;
+
+	@:optional var base1:Float;
+	@:optional var walkable:Bool;
+	@:optional var kind:String;
 }
 
 /** A solid box standing on the floor: tables, desks. **/
@@ -42,6 +76,10 @@ typedef Prop = {
 	A grid of 1 m cells (§13.6). Each open cell belongs to a sector; `#` is
 	solid. The first text row is the north edge (+Y), so the map reads like a
 	floor plan.
+
+	Further storeys are plans of the same size stacked over or under the first:
+	a cell can hold one room per storey, each with its own floor and ceiling
+	heights, and `#` there means "no room on this storey".
 **/
 class GridMap {
 	public final width:Int;
@@ -49,13 +87,43 @@ class GridMap {
 	public final props:Array<Prop> = [];
 	public final windows:Array<FoyerWindows.FoyerWindow> = [];
 	public final plants:Array<Conservatory.PlantPlacement> = [];
+	public final arcs:Array<Arc> = [];
 
+	/** Headroom a walker needs, and the highest step they take. **/
+	public static inline var HEADROOM = 1.75;
+
+	public static inline var STEP = 0.26;
+
+	/** The player's radius. **/
+	public static inline var WALKER = 0.25;
+
+	/** The first storey's room in each cell. **/
 	final cells:Array<Null<Sector>>;
 
-	public function new(rows:Array<String>, sectors:Map<String, Sector>) {
+	/** Every storey's rooms in each cell, lowest first. **/
+	final stacks:Array<Array<Sector>>;
+
+	static final EMPTY:Array<Sector> = [];
+
+	/** Props by the cells they touch, rebuilt when props are added. A prop's outline never moves, only its height. **/
+	var propCells:Array<Array<Prop>> = [];
+
+	var indexed = -1;
+
+	static final NO_PROPS:Array<Prop> = [];
+
+	public function new(rows:Array<String>, sectors:Map<String, Sector>, ?storeys:Array<Array<String>>) {
 		height = rows.length;
 		width = rows[0].length;
 		cells = [for (_ in 0...width * height) null];
+		stacks = [for (_ in 0...width * height) []];
+		addStorey(rows, sectors, true);
+		if (storeys != null) for (s in storeys) addStorey(s, sectors, false);
+		for (stack in stacks) if (stack.length > 1) stack.sort((a, b) -> Reflect.compare(a.floorZ, b.floorZ));
+	}
+
+	function addStorey(rows:Array<String>, sectors:Map<String, Sector>, ground:Bool):Void {
+		if (rows.length != height) throw 'A storey has ${rows.length} rows, expected $height';
 		for (row in 0...height) {
 			if (rows[row].length != width)
 				throw 'Map row $row is ${rows[row].length} wide, expected $width';
@@ -66,9 +134,61 @@ class GridMap {
 				var sector = sectors.get(ch);
 				if (sector == null)
 					throw 'Map uses unknown sector "$ch"';
-				cells[(height - 1 - row) * width + cx] = sector;
+				var cell = (height - 1 - row) * width + cx;
+				if (ground) cells[cell] = sector;
+				stacks[cell].push(sector);
 			}
 		}
+	}
+
+	/** The rooms stacked in a cell, lowest first (empty for solid cells and outside the map). **/
+	public function stackAt(cx:Int, cy:Int):Array<Sector> {
+		if (cx < 0 || cy < 0 || cx >= width || cy >= height) return EMPTY;
+		return stacks[cy * width + cx];
+	}
+
+	/** The room at a height: the highest one whose floor is at or just above `z`'s feet and that reaches over it. **/
+	public function roomAt(x:Float, y:Float, z:Float):Null<Sector> {
+		var found = null;
+		for (s in stackAt(Math.floor(x), Math.floor(y)))
+			if (s.floorZ <= z + STEP && s.ceilZ > z) found = s;
+		return found;
+	}
+
+	/** Whether a point is in open air inside any room. **/
+	public function openAt(x:Float, y:Float, z:Float):Bool {
+		for (s in stackAt(Math.floor(x), Math.floor(y))) if (z >= s.floorZ && z <= s.ceilZ) return true;
+		return false;
+	}
+
+	/** The top of the highest room in a cell, or null when there's none. **/
+	public function roofAt(cx:Int, cy:Int):Null<Float> {
+		var stack = stackAt(cx, cy);
+		return stack.length == 0 ? null : Lambda.fold(stack, (s, z:Float) -> Math.max(z, s.ceilZ), stack[0].ceilZ);
+	}
+
+	/** Whether any room lies below ground level. **/
+	public function hasCellar():Bool {
+		for (stack in stacks) if (stack.length > 0 && stack[0].floorZ < 0) return true;
+		return false;
+	}
+
+	/** Whether nothing but wall lies between a cell and the map's edge in one direction. **/
+	public function facesOutside(cx:Int, cy:Int, dx:Int, dy:Int):Bool {
+		var x = cx + dx, y = cy + dy;
+		while (x >= 0 && y >= 0 && x < width && y < height) {
+			if (stackAt(x, y).length > 0) return false;
+			x += dx;
+			y += dy;
+		}
+		return true;
+	}
+
+	/** Whether someone whose feet are at `feetZ` fits in a cell. Without a height, any first-storey room will do. **/
+	function fits(cx:Int, cy:Int, feetZ:Null<Float>):Bool {
+		if (feetZ == null) return sectorAt(cx, cy) != null;
+		for (s in stackAt(cx, cy)) if (s.floorZ <= feetZ + STEP && s.ceilZ >= feetZ + HEADROOM) return true;
+		return false;
 	}
 
 	/** The sector of a cell, or null for solid cells and anything outside the map. **/
@@ -82,15 +202,39 @@ class GridMap {
 		return sectorAt(Math.floor(x), Math.floor(y));
 	}
 
+	/** The props touching a cell. **/
+	function propsIn(cx:Int, cy:Int):Array<Prop> {
+		if (indexed != props.length) {
+			indexed = props.length;
+			propCells = [for (_ in 0...width * height) NO_PROPS];
+			for (p in props) {
+				var r = p.collisionRadius == null ? 0. : Math.max(0, p.collisionRadius - (p.x1 - p.x0) / 2);
+				for (y in clampY(p.y0 - r)...clampY(p.y1 + r) + 1) for (x in clampX(p.x0 - r)...clampX(p.x1 + r) + 1) {
+					var i = y * width + x;
+					if (propCells[i] == NO_PROPS) propCells[i] = [];
+					propCells[i].push(p);
+				}
+			}
+		}
+		return cx < 0 || cy < 0 || cx >= width || cy >= height ? NO_PROPS : propCells[cy * width + cx];
+	}
+
+	inline function clampX(x:Float):Int return Std.int(Math.max(0, Math.min(width - 1, Math.floor(x))));
+
+	inline function clampY(y:Float):Int return Std.int(Math.max(0, Math.min(height - 1, Math.floor(y))));
+
 	/** Whether a circle at (x, y) overlaps a solid cell or a prop. **/
 	public function blocked(x:Float, y:Float, radius:Float, ?feetZ:Float):Bool {
 		for (cy in Math.floor(y - radius)...Math.floor(y + radius) + 1)
 			for (cx in Math.floor(x - radius)...Math.floor(x + radius) + 1)
-				if (sectorAt(cx, cy) == null && circleHitsBox(x, y, radius, cx, cy, cx + 1, cy + 1))
+				if (!fits(cx, cy, feetZ) && circleHitsBox(x, y, radius, cx, cy, cx + 1, cy + 1))
 					return true;
-		for (p in props)
-			if (blocksAtHeight(p,feetZ) && propOverlap(x,y,radius,p)>0)
-				return true;
+		for (cy in clampY(y - radius)...clampY(y + radius) + 1)
+			for (cx in clampX(x - radius)...clampX(x + radius) + 1)
+				for (p in propsIn(cx, cy))
+					if (blocksAtHeight(p,feetZ) && propOverlap(x,y,radius,p)>0)
+						return true;
+		for (a in arcs) if (arcOverlap(x, y, radius, a, feetZ) > 0) return true;
 		return false;
 	}
 
@@ -125,11 +269,14 @@ class GridMap {
 		var deepest = 0.0;
 		for (cy in Math.floor(y - radius)...Math.floor(y + radius) + 1)
 			for (cx in Math.floor(x - radius)...Math.floor(x + radius) + 1)
-				if (sectorAt(cx, cy) == null)
+				if (!fits(cx, cy, feetZ))
 					deepest = Math.max(deepest, overlap(x, y, radius, cx, cy, cx + 1, cy + 1));
-		for (p in props)
-			if (blocksAtHeight(p,feetZ))
-				deepest = Math.max(deepest, propOverlap(x,y,radius,p));
+		for (cy in clampY(y - radius)...clampY(y + radius) + 1)
+			for (cx in clampX(x - radius)...clampX(x + radius) + 1)
+				for (p in propsIn(cx, cy))
+					if (blocksAtHeight(p,feetZ))
+						deepest = Math.max(deepest, propOverlap(x,y,radius,p));
+		for (a in arcs) deepest = Math.max(deepest, arcOverlap(x, y, radius, a, feetZ));
 		return deepest;
 	}
 
@@ -156,11 +303,53 @@ class GridMap {
 		return overlap(x,y,r,p.x0,p.y0,p.x1,p.y1);
 	}
 
+	/** An angle from an arc's center, shifted into the turn that suits the arc's range. **/
+	static function arcAngle(a:Arc, x:Float, y:Float):Float {
+		var t = Math.atan2(y - a.cy, x - a.cx), mid = (a.a0 + a.a1) / 2;
+		return t - Math.PI * 2 * Math.round((t - mid) / (Math.PI * 2));
+	}
+
+	static inline function along(a:Arc, angle:Float):Float
+		return Math.max(0, Math.min(1, (angle - a.a0) / (a.a1 - a.a0)));
+
+	/** The arc's top at an angle (clamped to its ends). **/
+	public static function arcTop(a:Arc, angle:Float):Float return a.z0 + (a.z1 - a.z0) * along(a, angle);
+
+	static function arcBase(a:Arc, angle:Float):Float {
+		var b0 = a.base0 == null ? 0. : a.base0, b1 = a.base1 == null ? b0 : a.base1;
+		return b0 + (b1 - b0) * along(a, angle);
+	}
+
+	/** How deep a circle reaches into an arc that blocks it at this height (0 when clear). **/
+	static function arcOverlap(x:Float, y:Float, r:Float, a:Arc, feetZ:Null<Float>):Float {
+		var dx = x - a.cx, dy = y - a.cy, rho = Math.sqrt(dx * dx + dy * dy);
+		if (rho < a.r0 - r || rho > a.r1 + r) return 0;
+		var t = arcAngle(a, x, y);
+		var radial = Math.max(0, Math.max(a.r0 - rho, rho - a.r1));
+		var around = Math.max(0, Math.max(a.a0 - t, t - a.a1)) * rho;
+		var d = Math.sqrt(radial * radial + around * around);
+		if (d >= r) return 0;
+		var feet = feetZ == null ? 0. : feetZ;
+		if (arcBase(a, t) >= feet + HEADROOM) return 0;
+		var top = arcTop(a, t);
+		if (top <= feet + (a.walkable == true ? STEP : .01)) return 0;
+		return r - d;
+	}
+
 	/** Stair treads share their rendered heights with movement; ropes are separate. */
 	public function floorAt(x:Float, y:Float, ?feetZ:Float):Float {
-		var sector = sectorAtWorld(x, y);
+		var sector = feetZ == null ? sectorAtWorld(x, y) : roomAt(x, y, feetZ);
+		if (sector == null) sector = sectorAtWorld(x, y);
 		var z = sector == null ? 0.0 : sector.floorZ;
-		for (p in props)
+		for (a in arcs) if (a.walkable == true) {
+			var dx = x - a.cx, dy = y - a.cy, rho2 = dx * dx + dy * dy;
+			if (rho2 < a.r0 * a.r0 || rho2 > a.r1 * a.r1) continue;
+			var t = arcAngle(a, x, y);
+			if (t < a.a0 || t > a.a1) continue;
+			var top = arcTop(a, t);
+			if (feetZ == null || top <= feetZ + STEP) z = Math.max(z, top);
+		}
+		for (p in propsIn(Math.floor(x), Math.floor(y)))
 			if (p.walkable == true && (feetZ==null || p.height<=feetZ+.26) && x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1)
 				z = Math.max(z, p.height);
 		return z;

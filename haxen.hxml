@@ -4,5 +4,6 @@
 -cp src
 -main haxen.Haxen
 -resource res/maps/manor.json@manor
+-resource res/maps/manor-original.json@manor-original
 -D analyzer-optimize
 -js web/haxen.js
