@@ -172,6 +172,8 @@ class Main extends hxd.App {
 			report(e);
 			if (loading == null || !loading.finished) Sys.exit(CANT_START);
 		};
+		// Heaps stops a program that is busy for 30 seconds. A slow PC needs longer to build the manor.
+		hxd.System.allowTimeout = false;
 		setUpWindow();
 		#end
 		loading = new ui.LoadingScreen(engine);
@@ -235,7 +237,12 @@ class Main extends hxd.App {
 
 		loading.show(.38);
 		// Cache by character identity; keep authored colors (no implicit brown swap).
-		var characterSheets = [for (name in SpriteArt.CHARACTERS) name => SpriteArt.characterSheet(name, palette)];
+		var sheetsDone = 0;
+		function sheetOf(name:String) {
+			loading.show(.38 + .32 * sheetsDone++ / SpriteArt.CHARACTERS.length); // the longest step
+			return SpriteArt.characterSheet(name, palette);
+		}
+		var characterSheets = [for (name in SpriteArt.CHARACTERS) name => sheetOf(name)];
 		loading.show(.7);
 		var texturesByCharacter = new Map<String, h3d.mat.Texture>();
 		function character(art:String, x:Float, y:Float, z:Float, facing:Float):BuildSprite {
@@ -370,6 +377,8 @@ class Main extends hxd.App {
 			? "Sent to the launcher to keep for next time" : "Changed for this visit (no launcher to keep them)");
 		#if js
 		js.Browser.window.addEventListener("pagehide", _ -> pauseMenu.saveChanges(true));
+		// Tab opens the floor plan; the browser would also take the keyboard away from the game with it.
+		js.Browser.window.addEventListener("keydown", (e:js.html.KeyboardEvent) -> if (e.keyCode == hxd.Key.TAB) e.preventDefault());
 		#end
 		pauseMenu.onQuit = () -> {
 			quitReason = "Quit from the game menu";
@@ -411,6 +420,11 @@ class Main extends hxd.App {
 				if (browserPad == p) browserPad = connectedPads.length > 0 ? connectedPads[connectedPads.length - 1] : hxd.Pad.createDummy();
 			};
 		});
+		#if hl
+		// Heaps looks for controllers by number, but SDL 3 knows them by id: without this, one that
+		// was plugged in before the game started stays unseen until it's plugged in again.
+		for (id in sdl.Sdl.getJoysticks()) @:privateAccess hxd.Pad.initPad(id);
+		#end
 
 		FoyerArt.release();
 
@@ -762,7 +776,6 @@ class Main extends hxd.App {
 
 	override function update(dt:Float) {
 		if (level == null) return;
-		loading.frame();
 		#if hl
 		pacer.wait();
 		if (time - refreshCheckedAt > 2) {
@@ -780,7 +793,8 @@ class Main extends hxd.App {
 		dt=Math.min(dt,.1);
 		if (entrance.departed) { entrance.update(view.width,dt,player.pad,""); return; }
 		time += dt;
-		telemetry.update(dt);
+		// The launcher takes the first heartbeat as a sign that the game runs.
+		if (loading.finished) telemetry.update(dt);
 		choosePad();
 		InputMode.update(player.pad);
 		// Whatever has the controls keeps them for the whole frame, so the key that closes it does nothing else.
@@ -918,6 +932,7 @@ class Main extends hxd.App {
 		// Everything is drawn into the frame at the render resolution; the screen only shows the frame.
 		view.renderFrame(e, s3d, !entrance.departed);
 		s2d.render(e);
+		loading.drawn();
 		#if (devtools && sys)
 		if (screenshotWanted) {
 			screenshotWanted = false;

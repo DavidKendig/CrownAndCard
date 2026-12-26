@@ -276,7 +276,7 @@ class WalkthroughUI {
 		var narrow = planKeys.textWidth > w - 16;
 		if (narrow) planKeys.text = go + "\n" + rest;
 		planKeys.setPosition(Math.round(w / 2), narrow ? 328 : 342);
-		planDetail.setPosition(12, narrow ? 296 : 300);
+		planDetail.setPosition(12, narrow ? Math.min(296, 326 - planDetail.textHeight) : 300);
 		planHit.setPosition(planX, planY);
 		planHit.width = width * scale;
 		planHit.height = height * scale;

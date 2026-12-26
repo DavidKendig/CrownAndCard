@@ -67,8 +67,11 @@ class SpritePreview extends h2d.Object {
 		label.setPosition(x, y);
 		label.dropShadow = {dx: 1, dy: 1, color: 0, alpha: 1};
 		var hit = new h2d.Interactive(label.textWidth, 16, label);
-		// A captured mouse clicks where it was last free, which can be right here.
-		hit.onClick = _ -> if (hxd.Window.getInstance().mouseMode == Absolute) action();
+		// A captured mouse clicks where it was last free, which can be right here. The press
+		// decides: by the release the game has captured the mouse either way.
+		var free = false;
+		hit.onPush = _ -> free = hxd.Window.getInstance().mouseMode == Absolute;
+		hit.onClick = _ -> if (free) action();
 	}
 
 	/** Hides the preview and its F2 button (while the player is seated at a table). **/

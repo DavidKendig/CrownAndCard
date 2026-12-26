@@ -192,7 +192,6 @@ class MapDataTest extends utest.Test {
 		Assert.equals(1, errors(m -> m.props.push({x0: 7, y0: 1.5, x1: 9, y1: 2.5, height: 1, topTex: "stone", sideTex: "stone"})).length);
 	}
 
-	/** Windows need a tall room and an outside wall, and Haxen draws them across that wall. **/
 	/** Beside a raised room or steps the player can start and walk away, whether the map has storeys or not. Inside something they can't. **/
 	function testStartingBesideARaisedRoom() {
 		var m = MapData.blank("Dais"), dais:SectorDef = Reflect.copy(m.sectors[0]);
@@ -221,6 +220,7 @@ class MapDataTest extends utest.Test {
 		Assert.equals(1, errors());
 	}
 
+	/** Windows need a tall room and an outside wall, and Haxen draws them across that wall. **/
 	function testWindows() {
 		var m = MapData.blank("Windows");
 		function warnings() return [for (p in MapData.check(m)) if (p.message.indexOf("window") >= 0) p.message].length;

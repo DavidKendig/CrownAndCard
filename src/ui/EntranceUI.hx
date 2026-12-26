@@ -31,8 +31,11 @@ class EntranceUI {
 		hintBack=TableKit.strip(parent);
 		hint=text(parent,0xF4DBA5);
 		hintHit=new h2d.Interactive(300,24,hint);
-		// A captured mouse clicks where it was last free, which can be right here.
-		hintHit.onClick=_->if (hxd.Window.getInstance().mouseMode==Absolute) onPrompt();
+		// A captured mouse clicks where it was last free, which can be right here. The press
+		// decides: by the release the game has captured the mouse either way.
+		var free=false;
+		hintHit.onPush=_->free=hxd.Window.getInstance().mouseMode==Absolute;
+		hintHit.onClick=_->if (free) onPrompt();
 		glyph=new h2d.Bitmap(null,parent);
 		root=new h2d.Object(parent); shade=new h2d.Graphics(root); panel=new h2d.Graphics(root);
 		blocker=new h2d.Interactive(640,360,root);

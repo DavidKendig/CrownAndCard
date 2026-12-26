@@ -14,14 +14,12 @@ class LoadingScreen {
 	/** The game has drawn its first picture and goes on by itself. **/
 	public var finished(default, null) = false;
 
-	var frames = 0;
-
 	/**
-		Call every frame. The first picture is where a graphics driver may still
-		refuse a shader, so only the second frame shows that the game is running.
+		Call after every picture. The first one is where a graphics driver may
+		still refuse a shader, so only once it's drawn does the game count as running.
 	**/
-	public function frame():Void {
-		if (finished || ++frames < 2) return;
+	public function drawn():Void {
+		if (finished) return;
 		finished = true;
 		#if js
 		js.Syntax.code("window.crownReady && window.crownReady()");
