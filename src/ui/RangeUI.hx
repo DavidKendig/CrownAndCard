@@ -3,7 +3,9 @@ package ui;
 
 import core.OggSound;
 import hxd.Key;
+import render.EvenPixels;
 import render.LowResView;
+import render.Resolution;
 import ui.ButtonGlyph;
 import ui.TableKit;
 import world.PlayerController;
@@ -11,7 +13,7 @@ import world.TargetRange;
 import world.Weapon;
 
 /** Rack choices and first-person PNGs. The rifle's optic has a clear center over the magnified world; the others aim over their own sights. **/
-class RangeUI extends h2d.Mask {
+class RangeUI extends h2d.Object {
 	/** Bullet holes that stay on the targets. **/
 	static inline var MARKS = 100;
 	/** Shots that may sound at once. Automatic fire would otherwise use up every voice. **/
@@ -44,6 +46,8 @@ class RangeUI extends h2d.Mask {
 	final rightEdge:h2d.Bitmap;
 	final flash:h2d.Bitmap;
 	final scope:h2d.Bitmap;
+	/** Keep the painted parts' pixels even at every render resolution. **/
+	final even:Map<h2d.Bitmap, EvenPixels>;
 	final shade:h2d.Graphics;
 	var shaded = 0;
 	final ammo:h2d.Text;
@@ -51,18 +55,19 @@ class RangeUI extends h2d.Mask {
 	final controls:h2d.Text;
 	final marks:h3d.scene.Graphics;
 	final hits:Array<Impact> = [];
+	/** The render resolution the marks were last drawn for. **/
+	var marked = -1;
 	final voices:Array<hxd.snd.Channel> = [];
 	var phase = 0.;
 	var sway = 0.;
 	/** 1 while the weapon is below the view, 0 once it is raised. **/
 	var lift = 1.;
-	var pressed = false;
+	/** A shot asked for with the mouse since the last frame, and whether its button is still held for the next ones. **/
 	var click = false;
-	var startX = 0.;
-	var startY = 0.;
+	var trigger = false;
 
 	public function new(parent:h2d.Object, scene:h3d.scene.Scene, level:world.Level, player:PlayerController, settings:core.Settings) {
-		super(LowResView.WIDE, LowResView.HEIGHT, parent);
+		super(parent);
 		this.settings = settings;
 		this.player = player;
 		range = new TargetRange(level);
@@ -87,6 +92,7 @@ class RangeUI extends h2d.Mask {
 		title.setPosition(-Math.round(title.textWidth / 2), 91);
 		stocked = Weapon.ALL.filter(WeaponArt.available);
 		profile = new h2d.Bitmap(null, menu);
+		even = [for (part in [flash, gun, leftEdge, rightEdge, scope, profile]) part => part.addShader(new EvenPixels())];
 		detail = TableKit.text(menu);
 		choices = new ChoiceRow(menu);
 		choices.set([for (w in stocked) w.name].concat(["Leave"]));
@@ -146,35 +152,28 @@ class RangeUI extends h2d.Mask {
 		else choices.handle(input);
 	}
 
-	/** A quick click can start and end between frames. Free-cursor drags only turn the view. **/
+	/** The captured mouse shoots. A click with a free one only takes the mouse back. A quick click can start and end between frames. **/
 	function pointer(e:hxd.Event):Void {
-		if (!hud.visible || InputMode.padRecent) return;
 		switch e.kind {
 			case EPush if (e.button == 0):
-				if (hxd.Window.getInstance().mouseMode != Absolute) click = true;
-				else {
-					pressed = true;
-					startX = e.relX;
-					startY = e.relY;
-				}
-			case EMove if (pressed):
-				if (Math.abs(e.relX - startX) + Math.abs(e.relY - startY) > 3) pressed = false;
-			case ERelease if (e.button == 0 && pressed):
-				pressed = false;
-				click = true;
+				click = trigger = hud.visible && !InputMode.padRecent && captured();
+			case ERelease if (e.button == 0):
+				trigger = false;
 			case EReleaseOutside, EFocusLost:
-				pressed = click = false;
+				trigger = click = false;
 			default:
 		}
 	}
 
+	static inline function captured():Bool return hxd.Window.getInstance().mouseMode != Absolute;
+
 	/** Recoil moves the line of sight briefly without changing the player's resting aim. **/
 	public function update(dt:Float, w:Int, free:Bool, room:Null<world.GridMap.Sector>):Void {
-		width = w;
 		var cx = Math.floor(w / 2);
 		if (open) {
 			menu.x = cx;
 			choices.layout(0, 220, 58);
+			even[profile].show(profile.tile);
 			hints.show([{glyph:Confirm, label:"Choose"}, {glyph:Back, label:"Back"}], 0, 254);
 			if (choices.selected != shown && choices.selected < stocked.length) show(choices.selected);
 			// Passing by a weapon on the way to another shouldn't load it.
@@ -186,9 +185,10 @@ class RangeUI extends h2d.Mask {
 			marks.clear();
 			marks.visible = false;
 		}
+		if (hits.length > 0 && marked != Resolution.version) drawMarks();
 		hud.visible = free && !open && range.equipped;
 		if (!hud.visible) {
-			pressed = click = false;
+			trigger = click = false;
 			player.zoom = 1;
 			if (!range.equipped) lift = 1;
 			return;
@@ -199,9 +199,7 @@ class RangeUI extends h2d.Mask {
 		var aiming = range.reloading == 0 && (Key.isDown(Key.MOUSE_RIGHT) || Key.isDown(Key.Z) || (pad.connected && pad.isDown(pad.config.LT)));
 		player.zoom = aiming ? weapon.zoom : 1;
 		var fire = click || Key.isPressed(Key.SPACE) || (pad.connected && pad.isPressed(pad.config.RT));
-		// A free cursor drags the view while its button is down, so only a locked mouse can hold the trigger.
-		if (weapon.auto && !fire) fire = Key.isDown(Key.SPACE) || (pad.connected && pad.isDown(pad.config.RT))
-			|| (hxd.Window.getInstance().mouseMode != Absolute && Key.isDown(Key.MOUSE_LEFT));
+		if (weapon.auto && !fire) fire = Key.isDown(Key.SPACE) || (pad.connected && pad.isDown(pad.config.RT)) || (trigger && Key.isDown(Key.MOUSE_LEFT));
 		click = false;
 		if (fire && !atRack() && range.fire(player.x, player.y, player.eyeZ(), player.yaw + drift(), player.pitch + recoil())) {
 			var gain = settings.masterVolume * settings.effectsVolume / 10000;
@@ -225,8 +223,8 @@ class RangeUI extends h2d.Mask {
 			gun.tile = changing ? art.reload[Std.int(Math.min(art.reload.length - 1, done * art.reload.length))] : (aiming ? art.aimed : art.held)[frame];
 		}
 		// All sheets share the same sight line. An aimed weapon stays on it, and its frames show the recoil.
-		gun.x = cx - (wide ? WeaponArt.WIDE / 2 : WeaponArt.CENTER) + (aiming ? 0 : Math.round(Math.sin(phase) * 5 * motion + range.kick * 3));
-		gun.y = (aiming ? 0 : Math.round(Math.abs(Math.cos(phase)) * 4 * motion - range.kick * 7)) + Math.round(lift * lift * 190);
+		gun.x = Resolution.snap(cx - (wide ? WeaponArt.WIDE / 2 : WeaponArt.CENTER) + (aiming ? 0 : Math.sin(phase) * 5 * motion + range.kick * 3));
+		gun.y = Resolution.snap((aiming ? 0 : Math.abs(Math.cos(phase)) * 4 * motion - range.kick * 7) + lift * lift * 190);
 		// Beyond 21:9 extend only the outside edges of the sleeve and stock.
 		leftEdge.visible = wide && gun.x > 0;
 		rightEdge.visible = wide && gun.x + WeaponArt.WIDE < w;
@@ -249,12 +247,14 @@ class RangeUI extends h2d.Mask {
 			scope.x = cx - 216;
 			if (shaded != w) dim(cx, w);
 		}
+		for (part in [flash, gun, leftEdge, rightEdge, scope]) if (part.visible && part.tile != null) even[part].show(part.tile, part.scaleX);
 		ammo.text = changing ? "Reloading..." : range.ammo == 0 ? "Empty  /  Reload" : '${range.weapon.name}   ${range.ammo} / ${range.weapon.capacity}';
 		ammo.setPosition(w - ammo.textWidth - 8, 6);
 		feedback.text = range.result;
 		feedback.setPosition(cx - Math.round(feedback.textWidth / 2), aiming ? 20 : 33);
 		var hold = range.weapon.auto ? "Hold " : "";
-		controls.text = 'Score  ${range.score}\n' + (InputMode.usingPad ? 'LT aim   ${hold}RT fire   X reload' : 'Z aim   ${hold}Space fire   R reload');
+		controls.text = 'Score  ${range.score}\n' + (InputMode.usingPad ? 'LT aim   ${hold}RT fire   X reload'
+			: captured() ? 'Right click aim   ${hold == "" ? "Click" : "Hold click"} to fire   R reload' : 'Z aim   ${hold}Space fire   R reload');
 		controls.setPosition(7, 321);
 	}
 
@@ -285,13 +285,19 @@ class RangeUI extends h2d.Mask {
 	function mark(hit:Impact):Void {
 		hits.push(hit);
 		if (hits.length > MARKS) hits.shift();
+		drawMarks();
+	}
+
+	/** Line widths are in frame pixels, so they grow with the resolution. **/
+	function drawMarks():Void {
+		marked = Resolution.version;
 		marks.clear();
 		marks.visible = true;
 		for (p in hits) {
-			marks.lineStyle(2, 0xE8D8A8);
+			marks.lineStyle(2 * Resolution.density, 0xE8D8A8);
 			marks.moveTo(p.x - .006, p.y, p.z - .024);
 			marks.lineTo(p.x - .006, p.y, p.z + .024);
-			marks.lineStyle(1, 0x0E0D12);
+			marks.lineStyle(Resolution.density, 0x0E0D12);
 			marks.moveTo(p.x - .008, p.y, p.z - .016);
 			marks.lineTo(p.x - .008, p.y, p.z + .016);
 		}

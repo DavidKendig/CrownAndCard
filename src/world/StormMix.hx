@@ -36,10 +36,11 @@ class StormMix {
 		var window = 0., fromGlass = 0., fromOpen = 0.;
 		for (o in openings) {
 			var near = Math.max(0, 1 - distance(o, x, y, z + 1.6) / 20);
-			var beyond = map.sectorAtWorld((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2);
-			if (beyond != null && beyond.wallTex == "open") fromOpen = Math.max(fromOpen, near);
-			else if (beyond != null && beyond.wallTex == "glass") fromGlass = Math.max(fromGlass, near);
-			else window = Math.max(window, near);
+			switch o.kind {
+				case Window: window = Math.max(window, near);
+				case Glass: fromGlass = Math.max(fromGlass, near);
+				case Open: fromOpen = Math.max(fromOpen, near);
+			}
 		}
 		if (room.ceilZ <= 0) return {open: 0., glass: 0., indoors: .06, clarity: .42};
 		var stack = map.stackAt(Math.floor(x), Math.floor(y)), roof = stack[stack.length - 1] == room ? .1 : 0.;

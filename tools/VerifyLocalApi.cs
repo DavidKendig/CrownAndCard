@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using CrownAndCard.Launcher;
@@ -60,6 +61,15 @@ static class VerifyLocalApi
 		const string good = "{\"format\":\"crown-and-card-map\",\"version\":1,\"name\":\"Test Map\",\"rows\":[\"###\",\"#a#\",\"###\"]}";
 		maps.Write("Test Map", good);
 		if (maps.Read("Test Map") != good || !maps.List().Contains("Test Map")) throw new Exception("Map store round trip failed");
+		// Every map format a Haxen has saved: floors from 0.26.005, storeys from 0.26.012, and the one after them.
+		foreach (var file in new[] { "\"version\":2,\"rows\":[\"#a#\"],\"floors\":[{\"level\":-1,\"name\":\"Cellar\",\"elevation\":-3.6,\"rows\":[\"#a.\"]}]",
+			"\"version\":2,\"rows\":[\"#a#\"],\"storeys\":[{\"name\":\"Upstairs\",\"rows\":[\"##a\"]}]", "\"version\":3,\"rows\":[\"#a#\"],\"storeys\":[{\"name\":\"Upstairs\",\"rows\":[\"##a\"]}]" })
+		{
+			var map = "{\"format\":\"crown-and-card-map\"," + file + "}";
+			maps.Write("Formats", map);
+			if (maps.Read("Formats") != map) throw new Exception("Map changed on saving: " + map);
+		}
+		maps.Delete("Formats");
 		foreach (var bad in new[] { "manor", "Manor", "../x", "a/b", "", " lead", "x:y" })
 			if (MapStore.ValidName(bad)) throw new Exception("Accepted bad map name: " + bad);
 		foreach (var notMap in new[] { "not json", "{}", "{\"format\":\"other\",\"rows\":[]}" })
@@ -68,7 +78,7 @@ static class VerifyLocalApi
 			try { maps.Write("Junk", notMap); } catch (ArgumentException) { rejected = true; }
 			if (!rejected || maps.Read("Junk") != null) throw new Exception("Accepted something that isn't a map");
 		}
-		Console.WriteLine("Map store: round trip, name rules and rejecting non-maps PASS");
+		Console.WriteLine("Map store: round trip, every map format, name rules and rejecting non-maps PASS");
 
 		using var server = new LocalServer(new GuestRegisterStore(registerPath), maps);
 		using var client = new WebClient();
@@ -91,6 +101,28 @@ static class VerifyLocalApi
 		if (Status(() => client.UploadString(api + "/playtest?map=Test%20Map", "POST", "")) != 409) throw new Exception("Busy launcher not reported");
 		if (Status(() => client.UploadString(api + "/playtest?map=Nope", "POST", "")) != 404) throw new Exception("Missing map not reported");
 		Console.WriteLine("Play test API: starts the named map, reports a running game and missing maps PASS");
+
+		// Settings changed in the game menu (§11.4) reach the launcher in the game's key names.
+		Dictionary<string, object>? posted = null;
+		server.SettingsPosted = d => posted = d;
+		client.Headers[HttpRequestHeader.ContentType] = "application/json";
+		if (Status(() => client.UploadString(api + "/settings", "POST", "{\"fov\":\"100\",\"fullscreen\":\"0\",\"mouseSensitivity\":\"900\"}")) != 200 || posted == null)
+			throw new Exception("Game settings not delivered");
+		var applied = new LauncherSettings();
+		applied.ReadGameOptions(posted);
+		applied.Clamp();
+		if (applied.Fov != 100 || applied.Fullscreen || applied.MouseSensitivity != 300 || applied.HeadBob != 100)
+			throw new Exception("Game settings not applied (or not clamped)");
+		// Settings saved before the native window: what they lack keeps its default, and what they have stays.
+		var older = new LauncherSettings();
+		older.ReadGameOptions(Json.Parse("{\"fullscreen\":\"0\",\"windowWidth\":\"1600\",\"windowHeight\":\"900\",\"scaling\":\"fit\",\"fov\":\"80\",\"showFps\":\"0\"}"));
+		older.Clamp();
+		if (older.Fullscreen || older.WindowWidth != 1600 || older.Scaling != "fit" || older.Fov != 80 || older.ShowFps || older.RenderHeight != 480 || older.MouseSensitivity != 100 || !older.PreferNative)
+			throw new Exception("Settings of an older launcher misread");
+		client.Headers[HttpRequestHeader.ContentType] = "application/json";
+		if (Status(() => client.UploadString(api + "/settings", "POST", "not json")) != 400) throw new Exception("Bad settings body not refused");
+		if (Status(() => client.DownloadString(api + "/settings")) != 405) throw new Exception("GET of settings not refused");
+		Console.WriteLine("Game settings API: menu changes reach the launcher, clamped; older settings kept; bad bodies refused PASS");
 
 		// The controller stream: an event-stream that starts with the current pad state.
 		using (var tcp = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port))

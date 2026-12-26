@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 Crown & Card by David Kendig. Generated with the built-in image_gen tool on 2026-09-27, following GAME_DESIGN.md sections 2.3 and 5.
 
 - `player.png`: anonymous initiate; five world views for eight-direction display. The body is available in the F2 sprite preview; mirrors and avatar customization are not yet implemented.
-- `player_hands.png`: first-person gloved hand with signet ring, holding an empty coupe. The game draws the drink in it (`src/ui/PlayerHand.hx`). Made by `tools/build_hand.py` from the master in `art-source/player-hand/`, already at its size on screen.
+- `player_hands_480.png`, `player_hands_720.png`: first-person gloved hand with signet ring, holding an empty coupe. The game draws the drink in it (`src/ui/PlayerHand.hx`). Made by `tools/build_hand.py` from the master in `art-source/player-hand/`, already at its size in the frame at each render resolution.
 - `female_guest.png`: masked guest in teal/gold evening attire.
 - `male_staff.png`: blue uniformed steward, used for Quill and Pemberton.
 - `female_staff.png`: blue uniformed steward/dealer, used at the cloakroom and blackjack table.

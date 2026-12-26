@@ -6,8 +6,9 @@
 
 .DESCRIPTION
   1. Optionally bumps the build number (-Bump): 0.YY.BBB -> 0.YY.BBB+1.
-  2. Builds the web game and the launcher, and packages the installer
-     dist\CrownAndCard-Setup-<version>.exe plus the portable
+  2. Builds the native game (with the HashLink runtime, fetched when it isn't
+     in native\ yet), the web game, Haxen and the launcher, and packages the
+     installer dist\CrownAndCard-Setup-<version>.exe plus the portable
      dist\CrownAndCard-<version>-win64.zip (+ .sha256).
   3. Creates GitHub release v<version> on DavidKendig/CrownAndCard with those
      attached (needs the GitHub CLI, `gh auth login`). The launcher's updater
@@ -15,6 +16,9 @@
 
   Commit and push the version bump before publishing, so the tag points at
   the code that built the release.
+
+  It stops right away in a copy of the project without the manor's pictures,
+  such as a clone from GitHub (tools\check_pictures.ps1).
 
   -NotesFile takes the notes from a file instead (Markdown, any length). Use
   it for anything with quotes or line breaks: Windows PowerShell mangles
@@ -37,9 +41,16 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 Push-Location $repo
 try {
+    & "$PSScriptRoot\check_pictures.ps1"
     if ($Bump) { python tools\version.py bump | Out-Host }
     $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
 
+    haxe build-hl.hxml
+    if ($LASTEXITCODE -ne 0) { throw "Native game build failed (it needs the hlsdl and hlopenal libraries; see README.md)." }
+    if (-not (Test-Path "native\hl.exe")) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch_hashlink.ps1
+        if ($LASTEXITCODE -ne 0) { throw "Fetching HashLink failed." }
+    }
     haxe build-js.hxml
     if ($LASTEXITCODE -ne 0) { throw "Game build failed." }
     haxe haxen.hxml

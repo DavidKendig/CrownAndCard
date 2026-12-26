@@ -175,7 +175,9 @@ class WalkthroughUI {
 		hudBody.y = 22;
 		hudBack.clear();
 		TableKit.panel(hudBack, 5, 4, Math.max(hudTitle.textWidth, hudBody.textWidth) + 14, hudBody.y + hudBody.textHeight + 2, .7);
-		keys.text = "Tab floor plan   V speed   G ghost" + (player.ghost ? " (R up, X down)" : "") + "   C crowd   T reset walk   F4 finish";
+		inline function line(reset:String) return "Tab floor plan   V speed   G ghost" + (player.ghost ? " (R up, X down)" : "") + "   C crowd   " + reset + "F4 finish";
+		keys.text = line("T reset walk   ");
+		if (keys.textWidth > w - 16) keys.text = line(""); // ghost mode on a 4:3 screen
 		keys.x = Math.round((w - keys.textWidth) / 2);
 		keys.y = 344;
 		TableKit.fitStrip(keysBack, keys, w / 2);
@@ -268,9 +270,13 @@ class WalkthroughUI {
 		}
 		planDetail.text = listed.length == 0 ? "" : describe(listed[selected]);
 		planDetail.maxWidth = w - 24;
-		planDetail.setPosition(12, 300);
-		planKeys.text = "Up / Down room   Left / Right storey   Enter go there   click the plan to stand anywhere   Tab close";
-		planKeys.setPosition(Math.round((w - planKeys.textWidth) / 2), 342);
+		var go = "Up / Down room   Left / Right floor   Enter go there", rest = "click the plan to stand anywhere   Tab close";
+		planKeys.textAlign = Center;
+		planKeys.text = go + "   " + rest;
+		var narrow = planKeys.textWidth > w - 16;
+		if (narrow) planKeys.text = go + "\n" + rest;
+		planKeys.setPosition(Math.round(w / 2), narrow ? 328 : 342);
+		planDetail.setPosition(12, narrow ? 296 : 300);
 		planHit.setPosition(planX, planY);
 		planHit.width = width * scale;
 		planHit.height = height * scale;

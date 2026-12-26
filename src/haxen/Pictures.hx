@@ -158,11 +158,23 @@ class Pictures {
 		return map.decals.push(d) - 1;
 	}
 
-	/** Whether a storey shows a picture: a wall picture shows with the room in front of it, and with the one that has what it's on, such as a gallery's railing. **/
+	/**
+		Whether a storey shows a picture: a wall picture shows with the room in front of it, and with the one that has
+		what it's on, such as a gallery's railing.
+	**/
 	public static function shows(map:MapFile, storey:Int, d:DecalDef):Bool {
-		if (d.flat == true) return Plan.shows(map, storey, d.x, d.y, d.z);
-		var n = direction(d);
-		return Plan.shows(map, storey, d.x + n.x * .1, d.y + n.y * .1, d.z) || Plan.holding(map, d.x - n.x * .1, d.y - n.y * .1, d.z) == storey;
+		var n = direction(d), ahead = d.flat == true ? 0 : .1;
+		if (Plan.shows(map, storey, d.x + n.x * ahead, d.y + n.y * ahead, d.z)) return true;
+		if (d.flat != true && Plan.holding(map, d.x - n.x * .1, d.y - n.y * .1, d.z) == storey) return true;
+		return Plan.storeys(map) > 1 && storeyOf(map, d) == storey;
+	}
+
+	/** The storey a picture belongs to: that of the prop it's on, or of the room it's seen from. **/
+	public static function storeyOf(map:MapFile, d:DecalDef):Int {
+		var prop = owner(map, d);
+		if (prop >= 0) return Plan.storeyOf(map, map.props[prop]);
+		var n = direction(d), ahead = d.flat == true ? 0 : .1;
+		return Plan.storeyAt(map, d.x + n.x * ahead, d.y + n.y * ahead, d.z);
 	}
 
 	/** How a map uses a picture, where it has it lowest. One it doesn't use is as big as its file makes it. **/

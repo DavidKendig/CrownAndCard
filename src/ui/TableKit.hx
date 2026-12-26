@@ -52,6 +52,9 @@ class ChoiceRow extends h2d.Object {
 	public var selected = 0;
 	public var onChoose:Int->Void = _ -> {};
 
+	/** Whether pointing at a choice highlights it. **/
+	public var hover = true;
+
 	final vertical:Bool;
 	final bg:h2d.Graphics;
 	var labels:Array<String> = [];
@@ -82,7 +85,7 @@ class ChoiceRow extends h2d.Object {
 				texts.push(TableKit.text(this));
 				var hit = new h2d.Interactive(10, 10, this);
 				hit.cursor = Button;
-				hit.onOver = _ -> if (enabled[i]) selected = i;
+				hit.onOver = hit.onMove = _ -> if (hover && enabled[i]) selected = i;
 				hit.onClick = _ -> if (enabled[i]) {
 					selected = i;
 					onChoose(i);

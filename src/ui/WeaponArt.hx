@@ -4,8 +4,9 @@ package ui;
 import world.Weapon;
 
 /**
-	One weapon's first-person sprites. The sheets are large, so they load when the rack
-	shows the weapon, and drop leaves only the one in use in memory.
+	One weapon's first-person sprites, a grid unit to a pixel, shown with render.EvenPixels.
+	The sheets are large, so they load when the rack shows the weapon, and drop leaves only
+	the one in use in memory.
 **/
 class WeaponArt {
 	// The layout of tools/weapons/guns.py: every frame's height, the wide frames that a reload or an aimed weapon fills,
@@ -77,7 +78,10 @@ class WeaponArt {
 			then(cut(texture, width));
 		});
 		#else
-		then(cut(image.toTexture(), width));
+		// Heaps keeps the texture. After a drop it would only load again when it's first drawn: a reload, in the middle of it.
+		var texture = image.toTexture();
+		@:privateAccess texture.checkAlloc();
+		then(cut(texture, width));
 		#end
 	}
 

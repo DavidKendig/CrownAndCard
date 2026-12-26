@@ -7,15 +7,16 @@ import world.GridMap.Sector;
 
 /** The painted parts of a game station: layouts, wheels and machine fronts (§4.3). **/
 class GameTableArt {
-	public static function build(decals:DecalArt, s:Station, x:Float, y:Float, facing:Null<Float>, room:Null<Sector>, visibility:Float):Void {
+	/** `base` is the height of the floor it stands on. **/
+	public static function build(decals:DecalArt, s:Station, x:Float, y:Float, facing:Null<Float>, room:Null<Sector>, visibility:Float, base = 0.):Void {
 		var turns = GameTables.turns(facing), look = -Math.PI / 2 + turns * Math.PI / 2, up = look + Math.PI;
 		function upright(art:String, dx:Float, dy:Float, z:Float, w:Float, h:Float, quarter = 0) {
 			var p = GameTables.turn(dx, dy, turns);
-			decals.wall(art, x + p.x, y + p.y, z, w, h, look + quarter * Math.PI / 2, room, visibility);
+			decals.wall(art, x + p.x, y + p.y, base + z, w, h, look + quarter * Math.PI / 2, room, visibility);
 		}
 		function flat(art:String, dy:Float, z:Float, w:Float, h:Float) {
 			var p = GameTables.turn(0, dy, turns);
-			decals.flat(art, x + p.x, y + p.y, z, w, h, up, room, visibility);
+			decals.flat(art, x + p.x, y + p.y, base + z, w, h, up, room, visibility);
 		}
 		switch s.shape {
 			case Table: flat(s.top, 0, .908, s.w, s.d);

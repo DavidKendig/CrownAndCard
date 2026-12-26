@@ -64,7 +64,7 @@ class Survey {
 			if (s != null && owner[key(cx, cy, storey)] == null) flood(cx, cy, storey, s.name);
 		}
 		for (f in level.data.fixtures) if (f.type == "gameTable") {
-			var s = GameTables.get(f.game), room = at(f.x, f.y, 0);
+			var s = GameTables.get(f.game), room = at(f.x, f.y, f.z == null ? 0 : f.z);
 			if (s == null || room == null) continue;
 			var size = GameTables.turn(s.w / 2, s.d / 2, GameTables.turns(f.facing)), w = Math.abs(size.x), d = Math.abs(size.y);
 			room.stations.push({label: s.label, x0: f.x - w, y0: f.y - d, x1: f.x + w, y1: f.y + d});
@@ -133,7 +133,7 @@ class Survey {
 		longest open view.
 	**/
 	function findSpot(r:SurveyedRoom):Null<{x:Float, y:Float, z:Float, yaw:Float}> {
-		var start = level.data.start, startZ = map.floorAt(start.x, start.y);
+		var start = level.data.start, startZ = level.startFeetZ();
 		if (at(start.x, start.y, startZ) == r) return {x: start.x, y: start.y, z: startZ, yaw: start.facing * Math.PI / 180};
 		var spot = nearestClear(r, 1.2);
 		if (spot == null) spot = nearestClear(r, .4);
@@ -173,7 +173,7 @@ class Survey {
 	public function measureWalks():Void {
 		far = [for (_ in 0...map.width * map.height * 3) Math.POSITIVE_INFINITY];
 		var sx = Math.floor(level.data.start.x) + .5, sy = Math.floor(level.data.start.y) + .5;
-		var queue = [{x: sx, y: sy, z: map.floorAt(sx, sy), d: 0.}], next = 0;
+		var queue = [{x: sx, y: sy, z: map.floorAt(sx, sy, level.startFeetZ()), d: 0.}], next = 0;
 		far[slot(sx, sy, queue[0].z)] = 0;
 		while (next < queue.length) {
 			var p = queue[next++];

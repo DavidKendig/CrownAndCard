@@ -8,7 +8,8 @@ Reads art-source/characters/legionnaire/{stand,walk,seat}-<view>.png: eight fram
 tall without his kepi, stands on line 474, and has the middle of the hips (or of the
 chair) 192 pixels from the left edge. Writes res/sprites/legionnaire.png,
 legionnaire_walk.png and legionnaire_seated.png: five views across and eight rows
-down, in the game's colors (art.SpriteArt, world.GuestRounds). The seated sheet has
+down, in the game's colors (art.SpriteArt, world.GuestRounds). Each also gets a sheet
+twice that size, <name>_2x.png, for finer textures (render.Resolution.textureScale). The seated sheet has
 the manor's own chair in it (res/sprites/party_chair.png), pixel for pixel as the game
 draws the empty one, so nothing jumps when he sits down or gets up.
 Needs Pillow and NumPy.
@@ -27,7 +28,7 @@ ART = ROOT / "art-source" / "characters" / "legionnaire"
 SPRITES = ROOT / "res" / "sprites"
 VIEWS = ("front", "front-three-quarter", "side", "back-three-quarter", "back")
 CELL_W, CELL_H, MIDDLE, SOLES, TALL = 384, 512, 192, 474, 430
-STANDING = 110  # how tall art.SpriteArt draws a standing guest, at 64 texels a meter
+SIZES = ((1, ""), (2, "_2x"))  # how many times the game's texel size, and what the file's name ends in
 BREATH = None  # a row that is the one before it, breathing in
 
 # Each sheet: its painting, texels a meter, frame size, the painted cell in each row, and how far
@@ -39,9 +40,13 @@ SHEETS = {
 }
 
 
-def reduce(cell, density, w, h):
+def standing(times):
+    """How tall art.SpriteArt draws a standing guest, at 64 texels a meter times `times`."""
+    return 112 * times - 2
+
+
+def reduce(cell, scale, w, h):
     """One painted figure at the game's size, in the game's colors, by nearest pixels."""
-    scale = STANDING / TALL * density / 64
     xs = np.floor(MIDDLE + (np.arange(w) + .5 - w / 2) / scale).astype(int)
     ys = np.floor(SOLES + 1 - (h - 1 - np.arange(h) - .5) / scale).astype(int)
     out = np.zeros((h, w, 4), np.uint8)
@@ -54,18 +59,18 @@ def reduce(cell, density, w, h):
     return out
 
 
-def breathe(frame, line, density, h):
+def breathe(frame, line, scale, h, up):
     """The same frame with everything above a painted line a hair higher."""
-    row, up = round(h - 1 - (SOLES + 1 - line) * STANDING / TALL * density / 64), density // 64
+    row = round(h - 1 - (SOLES + 1 - line) * scale)
     out = frame.copy()
     out[:row - up] = frame[up:row]
     out[row - up:row] = frame[row]
     return out
 
 
-def chair():
-    """The five views of the empty chair exactly as art.SpriteArt imports them: 96 x 144, at 128 texels a meter."""
-    w, h = 96, 144
+def chair(times):
+    """The five views of the empty chair exactly as art.SpriteArt imports them: 96 x 144, at 128 texels a meter, times `times`."""
+    w, h = 96 * times, 144 * times
     im = np.asarray(Image.open(SPRITES / "party_chair.png").convert("RGBA"))
     cells = []
     for i in range(5):
@@ -93,8 +98,14 @@ def over(top, under):
 
 
 def main():
-    chairs = chair()
+    for times, ending in SIZES:
+        build(times, ending)
+
+
+def build(times, ending):
+    chairs = chair(times)
     for name, (painting, density, w, h, rows, line) in SHEETS.items():
+        w, h, scale = w * times, h * times, standing(times) / TALL * density / 64
         sheet = np.zeros((len(rows) * h, 5 * w, 4), np.uint8)
         for v, view in enumerate(VIEWS):
             im = np.asarray(Image.open(ART / ("%s-%s.png" % (painting, view))).convert("RGBA"))
@@ -105,16 +116,16 @@ def main():
             figure = None
             for r, cell in enumerate(rows):
                 if cell is BREATH:
-                    figure = breathe(figure, line, density, h)
+                    figure = breathe(figure, line, scale, h, density // 64 * times)
                 else:
                     x, y = cell % 4 * CELL_W, cell // 4 * CELL_H
-                    figure = reduce(im[y:y + CELL_H, x:x + CELL_W], density, w, h)
+                    figure = reduce(im[y:y + CELL_H, x:x + CELL_W], scale, w, h)
                 # From the front and the side he covers the chair; from behind its back covers him.
                 frame = over(seat, figure) if v > 2 else over(figure, seat)
                 assert not (frame[(0, -1), :, 3].any() or frame[:, (0, -1), 3].any()), "%s, %s, row %d reaches the edge of its frame" % (name, view, r)
                 sheet[r * h:(r + 1) * h, v * w:(v + 1) * w] = frame
-        Image.fromarray(sheet, "RGBA").save(SPRITES / (name + ".png"), optimize=True)
-        print("%-20s %d x %d, frames %d x %d" % (name, sheet.shape[1], sheet.shape[0], w, h))
+        Image.fromarray(sheet, "RGBA").save(SPRITES / (name + ending + ".png"), optimize=True)
+        print("%-20s %d x %d, frames %d x %d" % (name + ending, sheet.shape[1], sheet.shape[0], w, h))
 
 
 if __name__ == "__main__":

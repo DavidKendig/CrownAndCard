@@ -40,7 +40,10 @@
 	.room:hover { border-color: var(--line); }
 	.room.on { border-color: var(--gold); background: #1c1a14; }
 	.swatch { width: 16px; height: 16px; border: 1px solid #0008; border-radius: 2px; flex: none; }
-	.room .key { font-family: Consolas, monospace; color: var(--gold-hi); width: 14px; }
+	.room .key { font-family: Consolas, monospace; color: var(--gold-hi); min-width: 14px; }
+	.room .name { flex: 1; }
+	.room small { color: var(--muted); text-align: right; }
+	.room.away .swatch, .room.away .name { opacity: .6; }
 	.problem { padding: 3px 4px; border-left: 3px solid var(--bad); margin: 3px 0; cursor: pointer; background: #1a1418; }
 	.problem.warn { border-left-color: var(--warn); background: #1a1812; }
 	#status { grid-column: 1 / 4; display: flex; gap: 18px; align-items: center; padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
@@ -75,6 +78,8 @@
 	<div id="tools"></div>
 	<div id="stage"><canvas id="canvas"></canvas></div>
 	<div id="side">
+		<h2>FLOORS</h2>
+		<div id="floors"></div>
 		<h2>SELECTION</h2>
 		<div id="selection"></div>
 		<h2>ROOMS</h2>

@@ -14,6 +14,8 @@ class TestMain {
 			new world.ConservatoryTest(),
 			new world.CardRoomTest(),
 			new world.MapDataTest(),
+			new world.FloorsTest(),
+			new world.HaxenFloorsTest(),
 			new world.StoreyTest(),
 			new world.ManorTest(),
 			new world.StormTest(),
@@ -37,8 +39,10 @@ class TestMain {
 			new games.EuchreTest(),
 			new games.CanastaTest(),
 			new games.BridgeTest(),
+			new games.PlayLogTest(),
 			new net.NetPokerTest(),
 			new ui.TabletopTest(),
+			new ui.TypedLineTest(),
 			new held.DrinkTest(),
 		]);
 	}

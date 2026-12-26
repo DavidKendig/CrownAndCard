@@ -51,6 +51,43 @@ class VerifySprites {
 	static function main() {
 		hxd.Res.initEmbed();
 		var palette = new Palette();
+		// Every bed face samples one of sixteen opaque, authored atlas regions.
+		var bedAtlas=art.FoyerArt.surface(world.FourPosterBed.ATLAS,palette,512,512);
+		for (tile in 0...16) {
+			var colors=new Map<Int,Bool>();
+			for (y in 0...128) for (x in 0...128) {
+				var c=bedAtlas.get((tile%4)*128+x,Std.int(tile/4)*128+y);
+				if(c==0) throw 'Transparent bed surface: $tile';
+				colors.set(c,true);
+			}
+			if([for(_ in colors.keys()) 1].length<4) throw 'Missing bed artwork: $tile';
+		}
+		var coverlet=hxd.Res.load(world.FourPosterBed.COVERLET).toImage().getPixels();
+		if(coverlet.width<512 || coverlet.height<512) throw "Missing king-bed coverlet artwork";
+		var bedroomCarpet=hxd.Res.load("materials/bedroom-carpet.png").toImage().getPixels();
+		if(bedroomCarpet.width<512 || bedroomCarpet.height<512) throw "Missing bedroom carpet artwork";
+		for(asset in ["basement-stairs.png","basement-materials.png","basement-boiler.png"]) {
+			var pixels=hxd.Res.load('materials/$asset').toImage().getPixels();
+			if(pixels.width<512 || pixels.height<512) throw 'Missing basement artwork: $asset';
+		}
+		for(name in world.BathroomArt.ASSETS) {
+			var sheet=world.BathroomArt.sheet(name,palette);
+			for(f in 0...5) {
+				var opaque=0;
+				for(y in 0...128) for(x in 0...96) {
+					if(sheet.get(f*96+x,y)!=0) opaque++;
+					if((x==0 || x==95 || y==0 || y==127) && sheet.get(f*96+x,y)!=0) throw 'Missing fixture gutter: $name';
+				}
+				if(opaque<100) throw 'Empty fixture angle: $name';
+			}
+		}
+		for (name in world.CourtyardTrees.SPECIALS) {
+			var tree = art.FoyerArt.surface('sprites/$name.png',palette,256,512,0,1,true);
+			var opaque = 0, transparent = 0;
+			for (y in 0...tree.height) for (x in 0...tree.width)
+				if (tree.get(x,y) == 0) transparent++; else opaque++;
+			if (opaque < 1000 || transparent < 1000 || tree.get(0,0) != 0) throw 'Invalid tree cutout: $name';
+		}
 		for (name in SpriteArt.CHARACTERS) {
 			var guest = SpriteArt.characterSheet(name, palette);
 			var w = SpriteArt.frameWidth(name), h = SpriteArt.frameHeight(name), rows = SpriteArt.animationRows(name);
@@ -65,18 +102,33 @@ class VerifySprites {
 					if (row > 0 && i != guest.get(frame * w + x, (row - 1) * h + y)) changed++;
 				}
 				if (opaque < 500) throw 'Unusable $name frame $frame row $row';
-				if (!StringTools.startsWith(name, "female_guest") && !StringTools.startsWith(name, "security_") && !StringTools.startsWith(name, "legionnaire") && name != "party_chair" && navy < 100) throw 'Blue outfit lost in $name frame $frame';
+				if (!StringTools.startsWith(name, "female_guest") && !StringTools.startsWith(name, "security_") && !StringTools.startsWith(name, "legionnaire") && name != "party_chair" && name != "salon-singer" && navy < 100) throw 'Blue outfit lost in $name frame $frame';
 				if (row > 0 && changed < (StringTools.startsWith(name, "legionnaire") ? 20 : 50)) throw 'Repeated animation in $name frame $frame row $row';
 			}
 		}
+		if (@:privateAccess art.SpritePreview.NAMES.length != SpriteArt.CHARACTERS.length) throw "The sprite preview misses a name";
+		// At 720 lines every figure is drawn twice as fine, with the same outline to within a few pixels.
+		for (name in [for (n in SpriteArt.CHARACTERS) n].concat([for (n in SpriteArt.STATUES.keys()) n])) {
+			var guest = SpriteArt.sheet(name, palette), fine = SpriteArt.sheet(name, palette, 2);
+			if (fine.width != guest.width * 2 || fine.height != guest.height * 2) throw 'Wrong dimensions at 720 lines: $name';
+			var solid = 0, off = 0;
+			for (y in 0...guest.height) for (x in 0...guest.width) {
+				var there = 0;
+				for (dy in 0...2) for (dx in 0...2) if (fine.get(x * 2 + dx, y * 2 + dy) != 0) there++;
+				if (guest.get(x, y) != 0) solid++;
+				if (guest.get(x, y) != 0 ? there == 0 : there == 4) off++;
+			}
+			if (off * 25 > solid) throw '$name has another outline at 720 lines: $off of $solid pixels';
+		}
 		// Walkers are as tall as the same guest standing, at every step, stand on the same line and have the same head.
-		for (pair in [["male_guest_walk", "masked_guest"], ["female_guest_walk", "female_guest"]]) {
-			var walk = SpriteArt.characterSheet(pair[0], palette), still = SpriteArt.characterSheet(pair[1], palette);
+		for (scale in 1...3) for (pair in [["male_guest_walk", "masked_guest"], ["female_guest_walk", "female_guest"]]) {
+			var walk = SpriteArt.characterSheet(pair[0], palette, scale), still = SpriteArt.characterSheet(pair[1], palette, scale);
 			for (frame in 0...5) {
-				var stood = extent(still, frame, 0, SpriteArt.GUEST_W, SpriteArt.GUEST_H);
+				var stood = extent(still, frame, 0, SpriteArt.GUEST_W * scale, SpriteArt.GUEST_H * scale);
 				for (row in 0...SpriteArt.WALK_STEPS) {
-					var step = extent(walk, frame, row, SpriteArt.WALK_W, SpriteArt.WALK_H);
-					if (Math.abs(step.tall - stood.tall) > 2) throw '${pair[0]} is ${step.tall} tall, not ${stood.tall}, in frame $frame row $row';
+					var step = extent(walk, frame, row, SpriteArt.WALK_W * scale, SpriteArt.WALK_H * scale);
+					if (Math.abs(step.tall - stood.tall) >= 3 * scale) throw '${pair[0]} is ${step.tall} tall, not ${stood.tall}, in frame $frame row $row';
+					if (scale > 1) continue;
 					if (step.below != stood.below) throw '${pair[0]} leaves the floor in frame $frame row $row';
 					if (step.head != stood.head) throw '${pair[0]} has another head in frame $frame row $row';
 				}
@@ -105,9 +157,11 @@ class VerifySprites {
 		var back=hxd.Res.load("cards/back.png").toImage().getPixels();
 		if(back.width*7!=back.height*5) throw "Wrong card back proportions";
 		// ui.PlayerHand pours the drink into the glass at these measurements (tools/build_hand.py).
-		var hand = hxd.Res.load("sprites/player_hands.png").toImage().getPixels();
-		if (hand.width != 223 || hand.height != 173) throw "Wrong player hand size";
-		for (y in 2...11) if (hand.getPixel(41, y) >>> 24 != 0) throw "The glass in the player's hand isn't empty";
+		for (lines in render.Resolution.CHOICES) {
+			var hand = hxd.Res.load('sprites/player_hands_$lines.png').toImage().getPixels(), fine = lines / render.Resolution.GRID;
+			if (hand.width != Math.round(223 * fine) || hand.height != Math.round(173 * fine)) throw 'Wrong player hand size at $lines lines';
+			for (y in Math.ceil(3 * fine)...Math.floor(11 * fine)) if (hand.getPixel(Math.floor(41 * fine), y) >>> 24 != 0) throw 'The glass in the player\'s hand isn\'t empty at $lines lines';
+		}
 		for (weapon in world.Weapon.ALL) {
 			// The rack leaves out a weapon that hasn't been drawn yet. A half-finished set still fails here.
 			var started = weapon == world.Weapon.M16A4;
@@ -117,6 +171,8 @@ class VerifySprites {
 		var scope = hxd.Res.load("sprites/m16a4_scope.png").toImage().getPixels();
 		if (scope.width != 432 || scope.height != 360 || scope.getPixel(216, 160) >>> 24 != 0 || scope.getPixel(216, 180) >>> 24 == 0)
 			throw "The M16A4 scope needs a clear lens and centered reticle";
+		// Art that is already in the palette's colors keeps every one of them.
+		for (i in 1...Palette.SIZE) if (palette.colors[palette.nearestRgb(palette.colors[i])] != palette.colors[i]) throw 'Color $i becomes another one';
 		// Blue remains cool through the actual LUT, not just in the preview.
 		var lut = palette.buildShadeLut(), steady = palette.buildShadeLut(true);
 		for (table in [lut, steady]) for (shade in 0...Palette.SHADES) for (step in 0...Palette.RAMP_STEPS) {
@@ -127,6 +183,19 @@ class VerifySprites {
 		var plain = hueChanges(palette, lut), held = hueChanges(palette, steady);
 		if (held * 3 > plain * 2) throw 'The steady shade table changes hue $held times, the plain one $plain';
 		for (i in 0...Palette.SIZE) if (steady.getPixel(i, Palette.SHADES - 1) & 0xFFFFFF > 0x303030) throw 'Color $i never gets dark';
+		// Heaps builds a shader the first time it draws with it, so a mistake compiles and then stops the game at the first frame.
+		var shader = new render.BuildShader(null, null, false);
+		var globals = new hxsl.Globals();
+		for (variant in 0...64) {
+			shader.alphaTest = variant & 1 != 0;
+			shader.waterSurface = variant & 2 != 0;
+			shader.waterStream = variant & 4 != 0;
+			shader.stormOpenAir = variant & 8 != 0;
+			shader.stormMapped = variant & 16 != 0;
+			shader.stormGlass = variant & 32 != 0;
+			shader.updateConstants(globals);
+		}
+		new render.SkyShader(null, null, 1, null, 1, 1).updateConstants(globals);
 		var chandelier = SpriteArt.chandelier(palette);
 		if (chandelier.width != 96 || chandelier.height != 72) throw "Wrong prop dimensions";
 		// Opaque darkest pixels must never become transparent palette index zero.

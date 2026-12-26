@@ -94,7 +94,7 @@ class NetPokerUI extends CardGameScreen {
 	function view():Dynamic return host != null ? host.viewFor(0) : guest.view;
 
 	override public function status():String {
-		var v = view();
+		var v:Dynamic = view(); // typed by its first use otherwise, and the native game then takes the hand's number for text
 		return v == null ? "multiplayer: connecting" : 'multiplayer ${host != null ? "host" : "guest"} hand ${v.hand} ${v.stage}';
 	}
 
@@ -102,7 +102,7 @@ class NetPokerUI extends CardGameScreen {
 		if (host != null) runHost();
 		var cx = w / 2;
 		begin(w);
-		var v = view();
+		var v:Dynamic = view();
 		if (guest != null && guest.closed != null) {
 			title = "THE TABLE IS CLOSED";
 			body = guest.closed;
@@ -256,7 +256,7 @@ class NetPokerUI extends CardGameScreen {
 
 	override function leave():Void {
 		// Walking away mid-hand folds: the host folds for itself; the host folds a guest who says they're leaving.
-		var v = view();
+		var v:Dynamic = view();
 		if (host != null && v != null && v.stage == "playing" && host.table != null && host.table.toAct == 0) host.act(Fold);
 		goodbye();
 		super.leave();

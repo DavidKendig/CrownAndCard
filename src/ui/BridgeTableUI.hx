@@ -17,7 +17,7 @@ private final STRAINS = [ClubsStrain, DiamondsStrain, HeartsStrain, SpadesStrain
 
 /** Seated (simplified) Bridge view (§5.7, §6.4): you and the Colonel against the Vasquez twins. **/
 class BridgeTableUI extends h2d.Object {
-	static final NAMES = ["You", "Rosalind Vasquez", "Colonel Blythe", "Rafe Vasquez"];
+	public static final NAMES = ["You", "Rosalind Vasquez", "Colonel Blythe", "Rafe Vasquez"];
 
 	static inline var AI_SECONDS = 0.7;
 	static inline var TRICK_HOLD_SECONDS = 1.2;
@@ -69,7 +69,9 @@ class BridgeTableUI extends h2d.Object {
 
 	function get_status():String return 'bridge hand ${game.handNumber} ${game.phase} score ${game.scores[0]}-${game.scores[1]}';
 
+	/** Call when the player sits down: starts a fresh game. **/
 	public function sit():Void {
+		game.newGame();
 		confirmLeave = false;
 		deal();
 		started = true;
@@ -213,7 +215,7 @@ class BridgeTableUI extends h2d.Object {
 				case "Leave", "Leave table": onLeave();
 				case "Next hand": deal();
 				case "New game":
-					game.scores[0] = game.scores[1] = 0;
+					game.newGame();
 					deal();
 				default:
 			}

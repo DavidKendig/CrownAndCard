@@ -47,8 +47,8 @@ class WorldBuilder {
 		addFacade(map, mesh);
 	}
 
-	/** A number for storey `i` of a cell. **/
-	static inline function cell(map:GridMap, cx:Int, cy:Int, i:Int):Int return (cy * map.width + cx) * 8 + i;
+	/** A number for room `i` of the stack in a cell. **/
+	static inline function cell(map:GridMap, cx:Int, cy:Int, i:Int):Int return (i * map.height + cy) * map.width + cx;
 
 	/**
 		Where the panels of each paneled ceiling start and how much they stretch,
@@ -213,10 +213,7 @@ class WorldBuilder {
 	}
 
 	static function addProp(map:GridMap, mesh:WorldMesh, p:Prop):Void {
-		var x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2, base = p.baseZ == null ? 0. : p.baseZ;
-		var s = map.roomAt(x, y, base + .05);
-		if (s == null) s = map.sectorAtWorld(x, y);
-		mesh.enter(map, s);
+		var x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2, base = p.baseZ == null ? 0. : p.baseZ, s = mesh.enterProp(map, p);
 		if (p.kind == "galleryDeck") {
 			// Actual spaced metal bars: the room below remains visible through the grate.
 			var z = p.height;
@@ -254,15 +251,15 @@ class WorldBuilder {
 	**/
 	public static function masonry(map:GridMap, cx:Int, cy:Int):Float {
 		var stack = map.stackAt(cx, cy);
-		if (stack.length > 0 && (stack[0].wallTex == "glass" || stack[0].wallTex == "open")) return 0;
+		if (stack.length > 0 && GridMap.airy(stack[0])) return 0;
 		if (stack.length == 0) for (d in [[1, 0], [-1, 0], [0, 1], [0, -1]])
 			for (s in map.stackAt(cx + d[0], cy + d[1]))
-				if ((s.wallTex == "glass" || s.wallTex == "open") && map.facesOutside(cx, cy, -d[0], -d[1])) return 0;
+				if (GridMap.airy(s) && map.facesOutside(cx, cy, -d[0], -d[1])) return 0;
 		// Taking in the neighbors covers the walls themselves, and doorways through them.
 		var z = 0.0;
 		for (dy in -1...2) for (dx in -1...2) {
-			var near = map.stackAt(cx + dx, cy + dy);
-			if (near.length > 0 && near[0].wallTex != "glass" && near[0].wallTex != "open") z = Math.max(z, map.roofAt(cx + dx, cy + dy) + PARAPET);
+			var top = map.houseAt(cx + dx, cy + dy);
+			if (top != null) z = Math.max(z, top + PARAPET);
 		}
 		return z;
 	}
@@ -273,7 +270,7 @@ class WorldBuilder {
 		var open:Null<Sector> = null;
 		for (cy in 0...map.height) for (cx in 0...map.width) for (s in map.stackAt(cx, cy)) if (s.wallTex == "open") open = s;
 		if (open == null && map.windows.length == 0) return;
-		mesh.enter(map, open);
+		mesh.enterOutdoors(open);
 		for (cy in 0...map.height) for (cx in 0...map.width) {
 			var z = masonry(map, cx, cy);
 			if (z == 0) continue;

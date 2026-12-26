@@ -30,7 +30,9 @@ class EntranceUI {
 	public function new(parent:h2d.Object) {
 		hintBack=TableKit.strip(parent);
 		hint=text(parent,0xF4DBA5);
-		hintHit=new h2d.Interactive(300,24,hint); hintHit.onClick=_->onPrompt();
+		hintHit=new h2d.Interactive(300,24,hint);
+		// A captured mouse clicks where it was last free, which can be right here.
+		hintHit.onClick=_->if (hxd.Window.getInstance().mouseMode==Absolute) onPrompt();
 		glyph=new h2d.Bitmap(null,parent);
 		root=new h2d.Object(parent); shade=new h2d.Graphics(root); panel=new h2d.Graphics(root);
 		blocker=new h2d.Interactive(640,360,root);
@@ -51,6 +53,8 @@ class EntranceUI {
 	public function show():Void { open=true; root.visible=true; selected=0; }
 	function cancel():Void { if (!open || departed) return; open=false; root.visible=false; onStay(); }
 	function confirm():Void { if (!open || departed) return; departed=true; onLeave(); }
+	/** Leaves without asking (the game menu has already asked): the same goodbye as the front doors. **/
+	public function depart():Void { if (departed) return; open=true; root.visible=true; departed=true; onLeave(); }
 
 	/** `actionable` prompts get the F key or the controller's A button in front of them. **/
 	public function update(w:Int,dt:Float,pad:hxd.Pad,prompt:String,actionable:Bool=false):Void {
@@ -75,7 +79,8 @@ class EntranceUI {
 			if (hxd.Key.isPressed(hxd.Key.ESCAPE) || (pad.connected && pad.isPressed(pad.config.B))) cancel();
 			if (hxd.Key.isPressed(hxd.Key.LEFT) || hxd.Key.isPressed(hxd.Key.RIGHT) || hxd.Key.isPressed(hxd.Key.TAB)
 				|| (pad.connected && (pad.isPressed(pad.config.dpadLeft)||pad.isPressed(pad.config.dpadRight)))) selected=1-selected;
-			if (hxd.Key.isPressed(hxd.Key.ENTER) || (pad.connected && pad.isPressed(pad.config.A))) {
+			// Alt+Enter is the fullscreen toggle, not an answer.
+			if ((hxd.Key.isPressed(hxd.Key.ENTER) && !hxd.Key.isDown(hxd.Key.ALT)) || hxd.Key.isPressed(hxd.Key.F) || (pad.connected && pad.isPressed(pad.config.A))) {
 				if(selected==0) cancel(); else confirm();
 			}
 		}

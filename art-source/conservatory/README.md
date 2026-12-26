@@ -9,6 +9,6 @@ Six PNG assets were generated with the built-in image generation tool. Exact pro
 - `res/sprites/conservatory-palm.png`: transparent tall palm.
 - `res/sprites/conservatory-fern.png`: transparent fern.
 
-The conservatory has clear brass-framed exterior walls and roof, with rainy nighttime scenery beyond them. Its authored upper walkway becomes a grate with real openings and continuous collision support. Four enclosing railings protect every edge. No stairs, ladder, or gameplay access to the gallery have been added; access is reserved for later work. Ground-floor movement passes beneath the gallery independently of its upper walking surface.
+The conservatory has clear brass-framed exterior walls and roof, with rainy nighttime scenery beyond them. Its balcony is on the upper floor, reached from the Library Gallery. The first manor's had a steel grate for a walkway, with real openings and continuous collision, and railings round it. Custom maps can still build one, with the prop shapes **Steel grating** (`galleryDeck`) and **Iron railing** (`ironRail`).
 
 To look at it, type `crownDebug.teleport(80, 12, -60, 15)` in the browser's console (development builds only): x, y, then the direction and tilt in degrees.

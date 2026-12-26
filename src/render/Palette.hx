@@ -56,6 +56,11 @@ class Palette {
 	/** 0xRRGGBB for each index. **/
 	public final colors:Array<Int>;
 
+	static var one:Null<Palette>;
+
+	/** A shared palette, for screens that aren't handed the game's. **/
+	public static function standard():Palette return one == null ? one = new Palette() : one;
+
 	public function new() {
 		colors = [for (r in 0...RAMP_KEYS.length) for (s in 0...RAMP_STEPS) rampColor(r, s)];
 	}
@@ -128,6 +133,37 @@ class Palette {
 		}
 		return px;
 	}
+
+	/**
+		`nearest` from index 1 for an RGB color, memoized on 6 bits a channel in
+		one shared table: authored art has far too many distinct colors to
+		search the palette for each (render.Resolution redraws it all at once).
+		The palette's own colors always come back as themselves, so art that is
+		already in them (res/manor) passes through unchanged.
+	**/
+	public function nearestRgb(rgb:Int):Int {
+		if (lookup == null) {
+			lookup = new haxe.ds.Vector<Int>(64 * 64 * 64);
+			for (i in 0...lookup.length) lookup[i] = UNKNOWN;
+			// Two of the palette's colors can share a bucket: there every color is searched for.
+			for (i in 1...SIZE) lookup[bucket(colors[i])] = lookup[bucket(colors[i])] == UNKNOWN ? i : SHARED;
+		}
+		var key = bucket(rgb), i = lookup[key];
+		if (i == SHARED) return nearest((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 1);
+		if (i == UNKNOWN) {
+			// The middle of the 4-level bucket, so every color in it snaps the same way.
+			i = nearest((key >> 12) * 4 + 1.5, ((key >> 6) & 63) * 4 + 1.5, (key & 63) * 4 + 1.5, 1);
+			lookup[key] = i;
+		}
+		return i;
+	}
+
+	var lookup:Null<haxe.ds.Vector<Int>>;
+
+	static inline var UNKNOWN = -1;
+	static inline var SHARED = -2;
+
+	static inline function bucket(rgb:Int):Int return ((rgb >> 18) & 63) << 12 | ((rgb >> 10) & 63) << 6 | ((rgb >> 2) & 63);
 
 	/** The night sky's own ramp, from storm cloud through blue to the white of a bolt. **/
 	public function skyRamp():Array<Int> {

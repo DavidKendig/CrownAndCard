@@ -43,7 +43,7 @@ class TargetRange {
 		this.level = level;
 		rack = level.data.decals == null ? null : Lambda.find(level.data.decals, d -> d.art == "rifle-rack" && d.flat != true);
 		room = rack == null ? null : level.map.roomAt(rack.x, rack.y, rack.z);
-		targets = [for (f in level.fixtures("target")) if (level.map.sectorAtWorld(f.x, f.y) == room) f];
+		targets = [for (f in level.fixtures("target")) if (level.roomOf(f) == room) f];
 		targets.sort((a,b) -> Reflect.compare(a.x, b.x));
 	}
 
@@ -126,7 +126,7 @@ class TargetRange {
 			var tx = t.x - FACE, distance = (tx - x) / dx;
 			if (distance <= 0) continue;
 			var time = distance / speed, ty = y + dy * distance, tz = eye + slope * distance - 4.905 * time * time;
-			var offset = ty - t.y, height = tz - CENTER;
+			var offset = ty - t.y, height = tz - CENTER - (t.z == null ? 0 : t.z);
 			var radius = Math.sqrt(offset * offset + height * height);
 			if (radius > RADIUS) continue;
 			// Sample more finely than the thinnest lane divider, independent of frame rate.

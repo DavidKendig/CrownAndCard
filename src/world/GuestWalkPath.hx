@@ -15,6 +15,13 @@ class GuestWalkPath {
 
 	public static inline var SPEED = .9;
 
+	/**
+		The height of the floor the guest walks on; null for the first storey's.
+		Down there the guest crosses low stages and rooms a little higher or lower,
+		and only what's in the way of someone at ground level stops them.
+	**/
+	public final z:Null<Float>;
+
 	final stride:Float;
 	final startX:Float;
 	final startY:Float;
@@ -24,8 +31,9 @@ class GuestWalkPath {
 	var distance = 0.0;
 
 	/** `stride` is how far one round of steps goes, left and right. **/
-	public function new(x:Float, y:Float, endX:Float, endY:Float, stride:Float = 1.48) {
+	public function new(x:Float, y:Float, endX:Float, endY:Float, stride:Float = 1.48, ?z:Float) {
 		this.stride = stride;
+		this.z = z;
 		this.x = startX = x;
 		this.y = startY = y;
 		this.endX = endX;
@@ -43,7 +51,7 @@ class GuestWalkPath {
 		}
 		var step = Math.min(remaining, Math.max(0, Math.min(dt, 0.1)) * SPEED);
 		var nx = x + dx / remaining * step, ny = y + dy / remaining * step;
-		if (map.blocked(nx, ny, 0.25)) return;
+		if (z == null ? map.blocked(nx, ny, 0.25) && map.blocked(nx, ny, 0.25, 0) : map.blocked(nx, ny, 0.25, z)) return;
 		x = nx;
 		y = ny;
 		facing = Math.atan2(dy, dx);

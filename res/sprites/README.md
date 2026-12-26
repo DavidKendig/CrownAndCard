@@ -11,6 +11,10 @@ Crown & Card by David Kendig. Created with the built-in image_gen tool on 2026-0
 
 ## Tall courtyard trees
 
+Additional transparent variants generated with the built-in image_gen tool on 2026-09-29 from the original cedar: [`tall-cedar-fbi.png`](tall-cedar-fbi.png), [`tall-cedar-sniper.png`](tall-cedar-sniper.png), [`tall-cedar-alex-jones.png`](tall-cedar-alex-jones.png), and [`tall-cedar-ghost.png`](tall-cedar-ghost.png). [Exact edit prompts](../../art-source/estate-materials/special-tree-prompts.json). Each figure is a decorative hidden detail near the lower trunk.
+
+- [`tall-cedar-alien.png`](tall-cedar-alien.png): cedar variant with a classic grey alien head peeking around the lower trunk. Edited from `tall-cedar.png` with the built-in image_gen tool on 2026-09-29, preserving transparent alpha. [Exact edit prompt](../../art-source/estate-materials/alien-tree-prompt.json). The runtime chooses exactly ONE slot among all 72 exterior trees and ONE variant (alien, FBI agent, sniper, Alex Jones caricature or ghost), uniformly at random using fresh OS entropy once per launch. Every tree independently gets a random horizontal flip, except the FBI variant, which always stays unflipped so its lettering remains readable. Locations, variant and flips stay fixed for the process and do not affect weather or game outcomes; successive launches may happen to repeat choices. The special sprite receives the same scale, shading, lightning and billboard behavior as the tree it replaces.
+
 - [`tall-cedar.png`](tall-cedar.png): mature layered cedar, transparent around its silhouette and between branches.
 - [`tall-cypress.png`](tall-cypress.png): narrow irregular cypress with a visible trunk and root flare, transparent background.
 
@@ -22,11 +26,13 @@ See [CAST.md](CAST.md) for the new player, female guest, male/female staff, firs
 
 `art.SpriteArt` trims each equal-width source cell, uses a common scale, centers and grounds each silhouette, samples with nearest-neighbor to 48x112 per guest / 96x72 per prop, and maps RGB to the master palette while reserving zero for transparency. Alpha below 128 is discarded. The original PNG alpha is preserved on disk. Textures use the existing eight-angle billboard, shade LUT and nearest filtering. PNGs are embedded by the web build; no separate resource server is required.
 
+At a render resolution of 720 lines every sheet is imported twice as fine (`render.Resolution`). The walks and the legionnaire are made in the game's pixels already (`tools/build_walk.py`, `tools/build_legionnaire.py`), so each has a second sheet for that, named `_2x`. The player's hand comes in the frame's own pixels: `player_hands_480.png` and `player_hands_720.png`, both from `tools/build_hand.py`.
+
 Run `haxe tests-sprites.hxml` to validate the assets and importer.
 
 ## Target Range
 
-The [M16A4](../../art-source/weapons/README.md) is a rigged Blender model rendered in HD, then reduced to the game's pixels and palette by `tools/weapons`. The game reads five 580 × 408 frames from `m16a4_v2.png` and 32 wider 860 × 408 frames from `m16a4_reload_v2.png` for the magazine change. The muzzle flash and the optic's reticle are drawn at game resolution.
+The [M16A4](../../art-source/weapons/README.md) is a rigged Blender model rendered in HD, then reduced to the game's pixels and palette by `tools/weapons`. The game reads five 580 × 408 frames from `m16a4_v2.png` and 32 wider 860 × 408 frames from `m16a4_reload_v2.png` for the magazine change. The muzzle flash and the optic's reticle are drawn at game resolution. A pixel of these pictures is one unit of the 360-line layout grid; `render.EvenPixels` keeps them even at 480 and 720 lines.
 
 ## Exact generation prompts
 

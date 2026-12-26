@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Builds the Windows release on a GitHub-hosted Windows machine and publishes
+# it as GitHub release v<version> (version.json): the installer
+# CrownAndCard-Setup-<version>.exe, which installed launchers offer as an
+# update, and the portable CrownAndCard-<version>-win64.zip (+ .sha256).
+# It runs tools/release.ps1, the same script used on a Windows PC, and tags the
+# commit it was started on.
+#
+# The manor's pictures aren't on GitHub, so for now it stops at its first check.
+# Releases are made on a PC that has them, with tools/release.ps1.
+#
+# Start it from the Actions tab (Run workflow) or with:
+#   gh workflow run release-windows.yml -f notes="What changed"
+# The Mac disk image is built on a Mac (launcher/mac/package.sh) and added to
+# the same release with `gh release upload`.
+name: Release (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Release notes
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The manor's pictures
+        run: ./tools/check_pictures.ps1
+
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.7
+
+      - name: Haxe libraries
+        run: |
+          haxelib newrepo
+          haxelib install heaps 2.1.0 --always --quiet
+          haxelib install hlsdl 1.16.0 --always --quiet
+          haxelib install hlopenal 1.16.0 --always --quiet
+          haxelib install utest 1.13.2 --always --quiet
+
+      - name: Unit tests
+        run: haxe tests.hxml
+
+      - name: Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        # The notes go through a file: Windows PowerShell mangles quotes and line breaks in native command arguments.
+        run: |
+          $notes = if ($env:NOTES) { $env:NOTES } else { "Crown & Card " + (Get-Content version.json -Raw | ConvertFrom-Json).version }
+          Set-Content -Path "$env:RUNNER_TEMP\release-notes.md" -Value $notes -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -NotesFile "$env:RUNNER_TEMP\release-notes.md" -Target $env:GITHUB_SHA

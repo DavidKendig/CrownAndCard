@@ -6,6 +6,7 @@
 -lib utest
 -main TestMain
 -resource res/maps/manor.json@manor
+-resource tests/maps/first-manor-0.26.005.json@first-manor
 -D analyzer-optimize
 -js bin/tests.js
 --cmd node bin/tests.js

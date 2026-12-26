@@ -16,7 +16,7 @@ class WorldTextures {
 
 	/** Meters one repeat covers across and down on a small map. One by one when unlisted. **/
 	static final FIRST_SPANS:Map<String, Array<Float>> = [
-		"partyFloor" => [3, 3], "partyCeiling" => [6, 6], "damask" => [3, 3], "damaskUpper" => [3, 1],
+		"partyFloor" => [3, 3], "partyCeiling" => [6, 6], "damask" => [3, 3], "damaskUpper" => [3, 1], "bedroomCarpet" => [3, 3],
 	];
 
 	/**
@@ -46,7 +46,7 @@ class WorldTextures {
 	static final FIRST = [
 		"partyFloor", "partyWall", "partyCeiling", "marble", "parquet", "carpet", "coffer", "dome", "damask", "damaskUpper", "deco", "decoUpper", "green",
 		"greenUpper", "felt", "tableWood", "stone", "ivory", "pillarMarble", "stairMarble", "banisterWood", "ropeBraid", "grateMetal", "planterCeramic",
-		"glass", "soil", "brass", "velvet", "flame",
+		"glass", "soil", "brass", "velvet", "flame", "kitchenTile", "bathroomTile", "basementWall", "basementFloor", "basementCeiling",
 	];
 
 	static final ONE:Array<Float> = [1, 1];
@@ -79,32 +79,42 @@ class WorldTextures {
 		// A small map's own marble and the painting of the same name can both be in use.
 		var key = painted(name), slot = key == null ? "first:" + name : key, t = built.get(slot);
 		if (t == null) {
-			var canvas = key == null ? paint(name) : FoyerArt.finished("manor/" + ~/[A-Z]/g.map(key, r -> "-" + r.matched(0).toLowerCase()) + ".png", palette);
-			t = canvas.toIndexTexture(false, true);
+			t = key == null ? first(name) : FoyerArt.finished("manor/" + ~/[A-Z]/g.map(key, r -> "-" + r.matched(0).toLowerCase()) + ".png", palette)
+				.toIndexTexture(false, true);
 			built.set(slot, t);
 		}
 		return t;
 	}
 
-	function paint(name:String):IndexCanvas {
-		function material(file:String, w:Int, h:Int) return FoyerArt.surface('materials/$file.png', palette, w, h);
+	/** The first manor's surfaces. Most of the ones from high-resolution pictures get finer with the render resolution (render.Resolution). **/
+	function first(name:String):h3d.mat.Texture {
+		function material(file:String, w:Int, h:Int, fromY = 0., toY = 1.) return FoyerArt.texture(false, true, 'materials/$file.png', palette, w, h, fromY, toY);
+		inline function drawn(canvas:IndexCanvas) return canvas.toIndexTexture(false, true);
 		return switch name {
 			case "partyFloor": material("party-floor", 256, 256);
 			case "partyWall": material("party-wall", 128, 192);
 			case "partyCeiling": material("party-ceiling", 256, 256);
+			case "bedroomCarpet": material("bedroom-carpet", 256, 256);
 			case "marble": material("manor-floor", 128, 128);
-			case "parquet": ProcArt.parquet();
-			case "carpet": ProcArt.carpet();
+			case "kitchenTile": drawn(FoyerArt.surface("materials/kitchen-floor-tile.png", palette, 128, 128));
+			case "bathroomTile": drawn(FoyerArt.surface("materials/bathroom-floor-tile.png", palette, 128, 128));
+			case "basementWall": material("basement-materials", 256, 256, 0, .25);
+			case "basementFloor": material("basement-materials", 256, 256, .25, .5);
+			case "basementCeiling": material("basement-materials", 256, 256, .5, .75);
+			case "basementMetal": material("basement-materials", 256, 256, .75, 1);
+			case "basementStair": material("basement-stairs", 256, 256);
+			case "parquet": drawn(ProcArt.parquet());
+			case "carpet": drawn(ProcArt.carpet());
 			case "coffer": material("ceiling-coffer", 256, 256);
-			case "dome": ProcArt.ceilingDome();
+			case "dome": drawn(ProcArt.ceilingDome());
 			case "damask": material("manor-wall", 128, 192);
-			case "damaskUpper": FoyerArt.surface("materials/manor-wall.png", palette, 128, 128, .06, .59);
-			case "deco": ProcArt.wallDeco();
-			case "decoUpper": ProcArt.upperDeco();
-			case "green": ProcArt.wallGreen();
-			case "greenUpper": ProcArt.upperGreen();
-			case "felt": ProcArt.felt();
-			case "tableWood": ProcArt.tableWood();
+			case "damaskUpper": material("manor-wall", 128, 128, .06, .59);
+			case "deco": drawn(ProcArt.wallDeco());
+			case "decoUpper": drawn(ProcArt.upperDeco());
+			case "green": drawn(ProcArt.wallGreen());
+			case "greenUpper": drawn(ProcArt.upperGreen());
+			case "felt": drawn(ProcArt.felt());
+			case "tableWood": drawn(ProcArt.tableWood());
 			case "stone", "ivory": material("ivory-marble", 128, 128);
 			case "pillarMarble": material("pillar-marble", 256, 256);
 			case "stairMarble": material("stair-marble", 256, 256);
@@ -112,11 +122,13 @@ class WorldTextures {
 			case "ropeBraid": material("braided-rope", 256, 256);
 			case "grateMetal": material("grate-steel", 256, 256);
 			case "planterCeramic": material("planter-ceramic", 256, 256);
-			case "glass": FoyerArt.material(Palette.NAVY, 9);
-			case "soil": FoyerArt.material(Palette.NIGHT, 3);
-			case "brass": FoyerArt.material(Palette.GOLD, 10);
-			case "velvet": FoyerArt.material(Palette.RED, 6);
-			case "flame": FoyerArt.material(Palette.IVORY, 15);
+			case "clubPurple": drawn(FoyerArt.material(Palette.PURPLE, 13));
+			case "clubTeal": drawn(FoyerArt.material(Palette.TEAL, 13));
+			case "glass": drawn(FoyerArt.material(Palette.NAVY, 9));
+			case "soil": drawn(FoyerArt.material(Palette.NIGHT, 3));
+			case "brass": drawn(FoyerArt.material(Palette.GOLD, 10));
+			case "velvet": drawn(FoyerArt.material(Palette.RED, 6));
+			case "flame": drawn(FoyerArt.material(Palette.IVORY, 15));
 			default: throw 'No texture named "$name"';
 		}
 	}

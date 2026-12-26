@@ -118,7 +118,7 @@ class Drink {
 		}
 	}
 
-	/** The coupe painted in res/sprites/player_hands.png: 9 cm across. tools/build_hand.py measures its shape. **/
+	/** The coupe painted in res/sprites/player_hands_*.png: 9 cm across. tools/build_hand.py measures its shape. **/
 	public static function coupe():Drink {
 		var radius = .045;
 		return new Drink([for (r in [0, .303, .581, .748, .84, .902, .945, .974, 1]) r * radius], .748 * radius);

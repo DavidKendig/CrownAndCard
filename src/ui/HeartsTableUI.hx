@@ -68,7 +68,9 @@ class HeartsTableUI extends h2d.Object {
 
 	function get_status():String return 'hearts hand ${game.handNumber} ${game.phase} score ${game.scores.join("/")}';
 
+	/** Call when the player sits down: starts a fresh game. **/
 	public function sit():Void {
+		game.newGame();
 		confirmLeave = false;
 		deal();
 		started = true;
@@ -218,7 +220,7 @@ class HeartsTableUI extends h2d.Object {
 			case "Leave", "Leave table": onLeave();
 			case "Next hand": deal();
 			case "New game":
-				for (s in 0...4) game.scores[s] = 0;
+				game.newGame();
 				deal();
 			default:
 		}

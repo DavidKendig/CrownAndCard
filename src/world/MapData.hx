@@ -36,6 +36,9 @@ typedef StoreyDef = {
 
 	/** `#` means no room on this storey: whatever is above or below shows instead. **/
 	var rows:Array<String>;
+
+	/** How high the floor is, only while it has no rooms to say so. The game doesn't need it. Haxen does, to list the floors in order. **/
+	@:optional var z:Float;
 }
 
 /** A flat picture on a wall or the floor (art.DecalArt lists the art). **/
@@ -67,6 +70,9 @@ typedef FixtureDef = {
 
 	/** In quarter turns, 270 (south) when unset. `gameTable`: the way the guests' side faces. `window`: the way into the room. **/
 	@:optional var facing:Float;
+
+	/** The height of the floor it stands on, for fixtures on other storeys (0 when unset). **/
+	@:optional var z:Float;
 }
 
 typedef GuestDef = {
@@ -137,7 +143,10 @@ typedef MapFile = {
 	var sectors:Array<SectorDef>;
 	var props:Array<Prop>;
 	var fixtures:Array<FixtureDef>;
-	var start:{x:Float, y:Float, facing:Float};
+
+	/** Where the player comes in. `z`: the height of the floor there, for a start on another storey (0 when unset). **/
+	var start:{x:Float, y:Float, facing:Float, ?z:Float};
+
 	var guests:Array<GuestDef>;
 	var lights:Array<LightDef>;
 	var chandeliers:Array<ChandelierDef>;
@@ -164,6 +173,9 @@ typedef Problem = {
 	var message:String;
 	@:optional var x:Float;
 	@:optional var y:Float;
+
+	/** Which of `storeys` the place is on, counting from 1, when it isn't on the first plan (`rows`). **/
+	@:optional var storey:Int;
 }
 
 /**
@@ -173,8 +185,14 @@ typedef Problem = {
 **/
 class MapData {
 	public static inline var FORMAT = "crown-and-card-map";
-	/** 2 added storeys, decals, turned game tables and guest heights. Version 1 files still load. **/
-	public static inline var VERSION = 2;
+
+	/**
+		Two releases wrote different files called version 2: 0.26.012's has storeys,
+		decals, turned game tables and guest heights, and 0.26.005's keeps its other
+		floors in `floors`. Version 3 is the first of those with the heights of
+		fixtures and the start. All of them still load (see `fromFloors`).
+	**/
+	public static inline var VERSION = 3;
 
 	/** The maps that ship with the game. Custom maps can't use their names. **/
 	public static final BUILT_IN = ["manor"];
@@ -184,6 +202,12 @@ class MapData {
 
 	public static inline var MAX_SIZE = 128;
 
+	/** Cells with no room of this storey. **/
+	public static inline var WALL = "#";
+
+	/** The usual height from one storey's floor to the next. **/
+	public static inline var STOREY = 3.6;
+
 	/** Wall and surface textures the renderer provides. **/
 	public static final TEXTURES = [
 		"partyFloor", "partyWall", "partyCeiling",
@@ -192,7 +216,8 @@ class MapData {
 		"creamWall", "creamUpper", "creamFloor", "creamCoffer", "creamStone", "greenMarble", "books", "tileWall", "tileFloor", "planks", "planksUpper", "brick", "facade", "plaster",
 		"casinoCarpet", "lawn", "gravel", "slate", "hedge", "iron", "sand", "enamel", "copper", "leather", "open",
 		"navyMarble", "booksUpper", "booksHigh", "tileUpper", "plankCeiling", "tinCeiling", "kitchenTile", "bathroomTile", "basementWall", "basementFloor", "basementCeiling",
-		"sandbags", "tableApron", "fascia", "flutedWood", "linen", "crapsRubber", "lampGlass"
+		"sandbags", "tableApron", "fascia", "flutedWood", "linen", "crapsRubber", "lampGlass",
+		"bedroomCarpet", "basementMetal", "basementStair", "clubPurple", "clubTeal"
 	];
 
 	/** Names from older maps for surfaces that share another's picture (art.WorldTextures.SAME). They still load; new maps don't need them. **/
@@ -200,7 +225,10 @@ class MapData {
 		"stone", "creamWall", "creamUpper", "creamFloor", "creamCoffer", "creamStone", "greenMarble", "tileFloor", "plaster"
 	];
 
-	/** Every shape world.WorldBuilder draws. Any other `kind` is only a label: "stair" and "bookcase" draw as boxes. **/
+	/**
+		Every shape and painted front the game draws on props (world.WorldBuilder, world.FixtureArt, world.BathroomArt).
+		Any other `kind` is only a label: "stair" and "bookcase" draw as boxes.
+	**/
 	public static final KINDS:Array<KindDef> = [
 		{kind: "", label: "Box", note: "A plain box."},
 		{kind: "column", label: "Column", top: "Base, capital", side: "Shaft",
@@ -217,11 +245,25 @@ class MapData {
 		{kind: "ball", label: "Ball", note: "In the side texture."},
 		{kind: "skittle", label: "Skittle", note: "In the side texture."},
 		{kind: "galleryDeck", label: "Steel grating", note: "Open bars you can see through, at the top height. It has its own texture."},
+		{kind: "kitchenRange", label: "Kitchen range", note: "A box with a range painted on its east side."},
+		{kind: "kitchenCounter", label: "Kitchen counter", note: "A box with food laid out on its top."},
+		{kind: "kitchenSink", label: "Kitchen sink", note: "A box with a sink in its top, used from the north."},
+		{kind: "kitchenShelves", label: "Kitchen shelves", note: "A box with stocked shelves painted on its south side."},
+		{kind: "kitchenFreezer", label: "Kitchen freezer", note: "A box with freezer doors painted on its east side."},
+		{kind: "salonTable", label: "Cocktail table", note: "A round table with a brass foot, as wide as the box. It has its own textures. Hide the box so only the table shows."},
+		{kind: "libraryShelf", label: "Bookcase", note: "A box with books painted on its south side."},
+		{kind: "libraryShelfDouble", label: "Double bookcase", note: "A box with books painted on its north and south sides."},
+		{kind: "securityMonitors", label: "Security monitors", note: "A box with lit screens painted on its south side."},
+		{kind: "securityVhs", label: "Tape recorders", note: "A box with video recorders painted on its south side."},
+		{kind: "basementBoiler", label: "Boiler", note: "A box with a boiler painted on its south side."},
+		{kind: "bathroomSink", label: "Bathroom sink", note: "A picture as tall as the box, facing south. Hide the box so only the picture shows."},
+		{kind: "bathroomToilet", label: "Toilet", note: "A picture as tall as the box, facing south. Hide the box so only the picture shows."},
+		{kind: "bathroomRoll", label: "Paper roll stand", note: "A picture as tall as the box, facing south. Hide the box so only the picture shows."},
 	];
 
 	/** Character sheets a guest can use (art.SpriteArt.CHARACTERS). **/
 	public static final ARTS = [
-		"security_black", "security_white", "party_chair",
+		"security_black", "security_white", "party_chair", "chef", "bartender", "salon-singer",
 		"masked_guest", "female_guest", "male_staff", "female_staff", "male_guest_seated", "female_guest_seated", "male_guest_walk",
 		"female_guest_walk", "hooded_keeper", "player", "legionnaire", "legionnaire_seated", "legionnaire_walk", "statue_lady",
 		"statue_gentleman", "statue_keeper"
@@ -241,7 +283,7 @@ class MapData {
 	public static function refit(p:Prop):Void {
 		if (p.collisionRadius == null) return;
 		switch p.kind {
-			case "column", "roundTable": p.collisionRadius = Math.round((p.x1 - p.x0) * 500) / 1000;
+			case "column", "roundTable", "salonTable": p.collisionRadius = Math.round((p.x1 - p.x0) * 500) / 1000;
 			case "globe": p.collisionRadius = .48;
 			default: Reflect.deleteField(p, "collisionRadius");
 		}
@@ -259,8 +301,6 @@ class MapData {
 		if (raw == null || Reflect.field(raw, "format") != FORMAT) throw 'Not a Crown & Card map file';
 		var version:Dynamic = Reflect.field(raw, "version");
 		if (!Std.isOfType(version, Int) || version > VERSION) throw 'Map format version $version is newer than this game understands';
-		// Release 0.26.005 keeps a map's other floors in a list this format doesn't have; opening one here and saving it would lose them.
-		if (list(raw, "floors").length > 0) throw "This map has floors made in version 0.26.005, which this version can't read";
 		var map:MapFile = {
 			format: FORMAT,
 			version: VERSION,
@@ -284,14 +324,125 @@ class MapData {
 			}],
 			chandeliers: [for (c in list(raw, "chandeliers")) {x: num(c, "x", 0), y: num(c, "y", 0), z: num(c, "z", 3), width: num(c, "width", 1.5)}],
 		};
+		var startZ = num(Reflect.field(raw, "start"), "z", 0);
+		if (startZ != 0) map.start.z = startZ;
 		// Optional lists stay out of maps that don't use them.
 		if (Reflect.hasField(raw, "storeys")) map.storeys = [for (s in list(raw, "storeys")) {
-			name: str(s, "name", "Storey"),
-			rows: [for (r in list(s, "rows")) Std.string(r)]
+			var storey:StoreyDef = {name: str(s, "name", "Storey"), rows: [for (r in list(s, "rows")) Std.string(r)]};
+			if (Reflect.hasField(s, "z")) storey.z = num(s, "z", 0);
+			storey;
 		}];
 		if (Reflect.hasField(raw, "decals")) map.decals = [for (d in list(raw, "decals")) decal(d)];
+		var floors = list(raw, "floors");
+		if (floors.length > 0) fromFloors(raw, floors, map);
+		// Its one-floor maps can have cells open to a floor below that isn't there, which are walls. In other maps "." can be a room.
+		else if (map.storeys == null && (version : Int) < VERSION && !Lambda.exists(map.sectors, s -> s.key == OPEN_BELOW))
+			map.rows = [for (r in map.rows) r.split(OPEN_BELOW).join(WALL)];
 		return map;
 	}
+
+	/** Release 0.26.005's mark for cells that are open to the floor below. A storey says so with `#`. **/
+	static inline var OPEN_BELOW = ".";
+
+	/**
+		Turns the floors of a map from release 0.26.005 into storeys. There each
+		floor had an elevation, and everything with that floor's number was measured
+		from it: rooms, props, lights, guests, fixtures and the start. A room could
+		be painted on any number of floors. Here everything is in world heights, so
+		such a room becomes one room for each height it's at.
+	**/
+	static function fromFloors(raw:Dynamic, floors:Array<Dynamic>, map:MapFile):Void {
+		var levels = new Map<Int, {elevation:Float, rows:Array<String>}>();
+		var plans = [{elevation: 0., rows: map.rows}], names = [];
+		for (f in floors) {
+			var plan = {elevation: num(f, "elevation", 0), rows: [for (r in list(f, "rows")) Std.string(r)]}, level = Std.int(num(f, "level", 0));
+			plans.push(plan);
+			names.push(str(f, "name", "Floor"));
+			if (!levels.exists(level)) levels.set(level, plan);
+		}
+		levels.set(0, plans[0]);
+		// What says it's on a floor the map doesn't have was drawn on the ground floor.
+		function floorOf(o:Dynamic) {
+			var plan = levels.get(Std.int(num(o, "floor", 0)));
+			return plan == null ? plans[0] : plan;
+		}
+		var rooms = [for (s in map.sectors) s.key => s];
+		// The floor under someone's feet: their room's, or the storey's own when they stand in a wall.
+		function feet(o:Dynamic, x:Float, y:Float):Float {
+			var plan = floorOf(o), row = plan.rows[plan.rows.length - 1 - Math.floor(y)];
+			var room = row == null ? null : rooms.get(row.charAt(Math.floor(x)));
+			return clean(plan.elevation + (room == null ? 0 : room.floorZ));
+		}
+		for (i => o in list(raw, "props")) {
+			var up = floorOf(o).elevation, p = map.props[i];
+			if (up == 0) continue;
+			p.baseZ = clean((p.baseZ == null ? 0 : p.baseZ) + up);
+			p.height = clean(p.height + up);
+			map.props[i] = prop(p); // its fields in the usual order
+		}
+		for (i => o in list(raw, "lights")) map.lights[i].z = clean(map.lights[i].z + floorOf(o).elevation);
+		for (i => o in list(raw, "chandeliers")) map.chandeliers[i].z = clean(map.chandeliers[i].z + floorOf(o).elevation);
+		for (i => o in list(raw, "fixtures")) if (floorOf(o).elevation != 0) map.fixtures[i].z = floorOf(o).elevation;
+		for (i => o in list(raw, "guests")) if (floorOf(o) != plans[0]) map.guests[i].z = feet(o, map.guests[i].x, map.guests[i].y);
+		var start:Dynamic = Reflect.field(raw, "start");
+		if (floorOf(start) != plans[0]) map.start.z = feet(start, map.start.x, map.start.y);
+
+		// A room keeps its key on the first floor it's painted on, the ground floor before the others.
+		var raised = new Map<String, Array<{up:Float, key:String}>>(), taken = [for (s in map.sectors) s.key => true], tried = 0;
+		for (p in plans) for (r in p.rows) for (i in 0...r.length) taken.set(r.charAt(i), true);
+		var drawn = [for (key => s in rooms) key => {floorZ: s.floorZ, ceilZ: s.ceilZ}];
+		function keyAt(key:String, up:Float):String {
+			var known = raised.get(key);
+			if (known == null) raised.set(key, known = []);
+			for (k in known) if (k.up == up) return k.key;
+			var room = rooms.get(key);
+			if (known.length > 0) {
+				room = Reflect.copy(room);
+				while (taken.exists(anyKey(tried))) tried++;
+				room.key = anyKey(tried++);
+				map.sectors.push(room);
+			}
+			known.push({up: up, key: room.key});
+			room.floorZ = clean(drawn.get(key).floorZ + up);
+			room.ceilZ = clean(drawn.get(key).ceilZ + up);
+			return room.key;
+		}
+		for (p in plans) p.rows = [for (r in p.rows) {
+			var line = new StringBuf();
+			for (i in 0...r.length) {
+				var key = r.charAt(i);
+				line.add(key == WALL || key == OPEN_BELOW ? WALL : rooms.exists(key) ? keyAt(key, p.elevation) : key);
+			}
+			line.toString();
+		}];
+		map.rows = plans[0].rows;
+		if (map.storeys == null) map.storeys = [];
+		for (i => name in names) {
+			var p = plans[i + 1], storey:StoreyDef = {name: name, rows: p.rows};
+			// Its rooms say how high it is. Without any, only this does.
+			if (!Lambda.exists(p.rows, r -> r.split(WALL).join("") != "")) storey.z = p.elevation;
+			map.storeys.push(storey);
+		}
+	}
+
+	/** Sums of heights without the last digits' noise. (Not `Math.round`: its whole numbers end at 2147 m in the native game.) **/
+	static inline function clean(z:Float):Float return Math.fround(z * 1e6) / 1e6;
+
+	/** A key no room has yet: a letter or digit if there's one left. **/
+	public static function freeKey(taken:Array<String>):String {
+		var i = 0;
+		while (taken.indexOf(anyKey(i)) >= 0) i++;
+		return anyKey(i);
+	}
+
+	/** Every key there is, one after another. Past the letters and digits come accented letters, then Chinese characters: each is one character on every platform. **/
+	static function anyKey(i:Int):String {
+		if (i < KEY_CHARS.length) return KEY_CHARS.charAt(i);
+		i += 0xC0 - KEY_CHARS.length;
+		return String.fromCharCode(i <= 0x24F ? i : i - 0x250 + 0x4E00);
+	}
+
+	static final KEY_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 	public static function stringify(map:MapFile):String {
 		return haxe.Json.stringify(map, null, "\t");
@@ -327,8 +478,13 @@ class MapData {
 	**/
 	public static function check(map:MapFile, ?pictures:Array<String>):Array<Problem> {
 		var out:Array<Problem> = [];
-		function error(m:String, ?x:Float, ?y:Float) out.push({error: true, message: m, x: x, y: y});
-		function warn(m:String, ?x:Float, ?y:Float) out.push({error: false, message: m, x: x, y: y});
+		function add(bad:Bool, m:String, x:Null<Float>, y:Null<Float>, storey:Int) {
+			var p:Problem = {error: bad, message: m, x: x, y: y};
+			if (storey > 0) p.storey = storey;
+			out.push(p);
+		}
+		function error(m:String, ?x:Float, ?y:Float, storey = 0) add(true, m, x, y, storey);
+		function warn(m:String, ?x:Float, ?y:Float, storey = 0) add(false, m, x, y, storey);
 		if (!validName(map.name)) error('The map name must be 1-40 letters, digits, spaces, dashes or underscores.');
 		else if (BUILT_IN.indexOf(map.name.toLowerCase()) >= 0) error('"${map.name}" is reserved for a built-in map; choose another name.');
 		if (map.rows.length == 0 || map.rows[0].length == 0) {
@@ -362,18 +518,19 @@ class MapData {
 				}
 			}
 		}
-		for (storey in (map.storeys == null ? [] : map.storeys)) {
+		for (i => storey in (map.storeys == null ? [] : map.storeys)) {
+			var on = i + 1;
 			if (storey.rows.length != h) {
-				error('Storey "${storey.name}" has ${storey.rows.length} rows; the first has $h.');
+				error('Floor "${storey.name}" has ${storey.rows.length} rows; the ground floor has $h.');
 				continue;
 			}
 			for (row in 0...h) {
-				if (storey.rows[row].length != w) error('Storey "${storey.name}", row ${row + 1} is ${storey.rows[row].length} cells wide; the map is $w.');
+				if (storey.rows[row].length != w) error('Floor "${storey.name}", row ${row + 1} is ${storey.rows[row].length} cells wide; the map is $w.');
 				for (i in 0...storey.rows[row].length) {
 					var c = storey.rows[row].charAt(i);
 					if (c != "#" && !keys.exists(c) && !unknown.exists(c)) {
 						unknown.set(c, true);
-						error('Storey "${storey.name}" uses "$c", which isn\'t any room\'s key.', i + .5, h - row - .5);
+						error('Floor "${storey.name}" uses "$c", which isn\'t any room\'s key.', i + .5, h - row - .5, on);
 					}
 				}
 			}
@@ -381,39 +538,49 @@ class MapData {
 		if (out.length > 0) return out;
 		// Build the level to check positions against the real collision.
 		var level = new Level(map);
+		function on(x:Float, y:Float, z:Null<Float>) return storeyOf(map, x, y, z == null ? 0 : z);
 		var s = map.start;
-		if (level.map.sectorAtWorld(s.x, s.y) == null) error("The player starts inside a wall or outside the map.", s.x, s.y);
-		else if (level.map.blocked(s.x, s.y, 0.25)) error("The player starts inside a prop or fixture.", s.x, s.y);
+		// What stands on another storey isn't in the way. Neither is a step or a raised room beside a start on the first one: only
+		// the height of the feet makes those solid, and the player can walk away from them.
+		function crowded() return level.map.blocked(s.x, s.y, 0.25, level.startFeetZ());
+		if (level.startRoom() == null) error("The player starts inside a wall or outside the map.", s.x, s.y, on(s.x, s.y, s.z));
+		else if (s.z != null && s.z != 0 ? crowded() : level.map.blocked(s.x, s.y, 0.25) && (map.storeys == null || crowded()))
+			error("The player starts inside a prop or fixture.", s.x, s.y, on(s.x, s.y, s.z));
 		for (f in map.fixtures) {
-			var kind = Fixtures.get(f.type);
-			if (kind == null) error('Unknown fixture "${f.type}".', f.x, f.y);
+			var kind = Fixtures.get(f.type), storey = on(f.x, f.y, f.z);
+			if (kind == null) error('Unknown fixture "${f.type}".', f.x, f.y, storey);
 			else if (f.type == "window") {
 				if (level.crowded.indexOf(f) >= 0) warn("A window won't show: another window or the front doors are in the way.", f.x, f.y);
+				else if (f.z != null && f.z != 0) warn("A window won't show: windows only go into the walls of the ground floor.", f.x, f.y, storey);
 				else if (HouseWindows.inWall(level.map, f.x, f.y, HouseWindows.facing(f)) == null)
 					warn("A window won't show: it needs an outside wall with open ground behind it, and a room at least 6 m high whose walls aren't glass or open and whose floor isn't more than 1 m below the ground.", f.x, f.y);
 			}
-			else if (level.map.sectorAtWorld(f.x, f.y) == null) warn('${kind.label} sits in a wall.', f.x, f.y);
-			if (f.type == "gameTable" && GameTables.get(f.game) == null) error('A game table has no known game ("${f.game}").', f.x, f.y);
+			else if (level.roomOf(f) == null) warn('${kind.label} sits in a wall.', f.x, f.y, storey);
+			if (f.type == "gameTable" && GameTables.get(f.game) == null) error('A game table has no known game ("${f.game}").', f.x, f.y, storey);
 		}
 		for (g in map.guests) {
-			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y);
-			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y);
+			var storey = on(g.x, g.y, g.z);
+			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y, storey);
+			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y, storey);
 			else if (g.stops != null) {
-				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put: only this art can go on rounds: ${ROUNDS.join(", ")}.', g.x, g.y);
+				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put: only this art can go on rounds: ${ROUNDS.join(", ")}.', g.x, g.y, storey);
 				else {
 					var p = GuestRounds.problem(level.map, g);
-					if (p != null) warn(p.text, p.x, p.y);
+					if (p != null) warn(p.text, p.x, p.y, storey);
 				}
 			}
 		}
-		for (p in map.props) if (p.x1 <= p.x0 || p.y1 <= p.y0 || p.height <= (p.baseZ == null ? 0 : p.baseZ))
-			error("A prop has no size (its far corner must be beyond its near corner, and its top above its base).", p.x0, p.y0);
-		for (p in map.props) for (t in [p.topTex, p.sideTex]) if (TEXTURES.indexOf(t) < 0) {
-			error('A prop uses an unknown texture "$t".', p.x0, p.y0);
-			break;
+		for (p in map.props) {
+			var storey = on((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, p.baseZ);
+			if (p.x1 <= p.x0 || p.y1 <= p.y0 || p.height <= (p.baseZ == null ? 0 : p.baseZ))
+				error("A prop has no size (its far corner must be beyond its near corner, and its top above its base).", p.x0, p.y0, storey);
+			for (t in [p.topTex, p.sideTex]) if (TEXTURES.indexOf(t) < 0) {
+				error('A prop uses an unknown texture "$t".', p.x0, p.y0, storey);
+				break;
+			}
+			if (p.topTex == OPEN || p.sideTex == OPEN) error('A prop uses "$OPEN", which only works for the walls of an open-air room.', p.x0, p.y0, storey);
 		}
-		for (p in map.props) if (p.topTex == OPEN || p.sideTex == OPEN)
-			error('A prop uses "$OPEN", which only works for the walls of an open-air room.', p.x0, p.y0);
+		checkStacking(map, warn);
 		var told = [];
 		for (cy in 0...h) for (cx in 0...w) for (s in level.map.stackAt(cx, cy))
 			if (s.edgeTex == null && s.upperTex == OPEN && told.indexOf(s) < 0 && seesFloorEdge(level.map, s, cx, cy)) {
@@ -433,6 +600,37 @@ class MapData {
 		var dark = StormLight.leftOut(level.map);
 		if (dark.length > 0) warn('Lightning shines in through ${StormLight.MAX_OPENINGS} glass walls, open sides and rows of windows at most. Left out: ${dark.join(", ")}.');
 		return out;
+	}
+
+	/** Where rooms on two storeys fill the same space. Each pair of rooms is named once. **/
+	static function checkStacking(map:MapFile, warn:(String, ?Float, ?Float, ?Int) -> Void):Void {
+		if (map.storeys == null) return;
+		var plans = [{name: "the ground floor", rows: map.rows}].concat([for (s in map.storeys) {name: s.name, rows: s.rows}]);
+		var rooms = [for (s in map.sectors) s.key => s], told = new Map<String, Bool>();
+		for (row in 0...map.rows.length) for (i in 0...map.rows[0].length) for (b in 1...plans.length) {
+			var upper = rooms.get(plans[b].rows[row].charAt(i));
+			if (upper == null) continue;
+			for (a in 0...b) {
+				var lower = rooms.get(plans[a].rows[row].charAt(i));
+				if (lower == null || upper.floorZ >= lower.ceilZ - 1e-6 || lower.floorZ >= upper.ceilZ - 1e-6) continue;
+				var pair = '$a ${lower.key} $b ${upper.key}';
+				if (told.exists(pair)) continue;
+				told.set(pair, true);
+				warn('${lower.name} (${plans[a].name}) and ${upper.name} (${plans[b].name}) fill the same space. Lower the ceiling below, raise the floor above, or leave these cells out of one of the floors.',
+					i + .5, map.rows.length - row - .5, b);
+			}
+		}
+	}
+
+	/** The storey whose room holds a height at (x, y): 0 for `rows`, then `storeys` counting from 1. What no room holds counts as the first. **/
+	public static function storeyOf(map:MapFile, x:Float, y:Float, z:Float):Int {
+		var cx = Math.floor(x), row = map.rows.length - 1 - Math.floor(y);
+		if (map.storeys == null || row < 0 || row >= map.rows.length || cx < 0) return 0;
+		for (i in 0...map.storeys.length + 1) {
+			var key = (i == 0 ? map.rows : map.storeys[i - 1].rows)[row].charAt(cx);
+			for (s in map.sectors) if (s.key == key && z >= s.floorZ - .3 && z < s.ceilZ) return i;
+		}
+		return 0;
 	}
 
 	/** Whether a room sees, from this cell, the front of the floor between two rooms next door (WorldBuilder.addEdge draws it). **/
@@ -494,6 +692,8 @@ class MapData {
 		var out:FixtureDef = {type: str(f, "type", ""), x: num(f, "x", 0), y: num(f, "y", 0)};
 		if (Reflect.hasField(f, "game")) out.game = str(f, "game", "");
 		if (Reflect.hasField(f, "facing")) out.facing = num(f, "facing", 270);
+		var z = num(f, "z", 0);
+		if (z != 0) out.z = z;
 		return out;
 	}
 

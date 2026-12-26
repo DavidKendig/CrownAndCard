@@ -45,12 +45,14 @@ class TabletopTest extends utest.Test {
 				owner.set(name, screen);
 			}
 		}
-		// And no picture is left without a game.
+		// The salon's cocktail tables stand in the world; nobody sits down at one.
+		owner.set("salon-round", "world.SalonArt");
+		// And no picture is left without a use.
 		for (file in sys.FileSystem.readDirectory(ART)) if (StringTools.endsWith(file, ".png"))
 			Assert.isTrue(owner.exists(file.substr(0, file.length - 4)), 'no game uses $file');
 	}
 
-	/** Pictures are drawn pixel for pixel down the screen, so any other size drops rows. **/
+	/** Pictures are drawn a grid unit to a pixel (ui.TableSurface), so any other size would blur or drop rows. **/
 	function testTabletopsFillTheScreen() {
 		for (screen in seated().concat(["NetPokerUI"])) for (name in tabletops(screen)) {
 			var path = ART + name + ".png";

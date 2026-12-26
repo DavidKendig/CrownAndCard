@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.2: design phase, no code yet |
-| **Last updated** | 2026-09-27 |
+| **Status** | Draft v0.2, in development, with playable releases (§13.12) |
+| **Last updated** | 2026-12-26 |
 | **Owner** | David Kendig |
 | **Engine / Language** | Haxe + [Heaps](https://heaps.io) (HashLink native, WebGL) |
 | **Genre** | First-person 2.5D social casino / card-game adventure |
@@ -249,6 +249,7 @@ flowchart TB
 
 - **Room to move:** casino stations stand at least 3 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so the far end of the house is about 30 seconds from the front desk.
 - **Rooms from the first design** (the Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory and Inner Sanctum) aren't on this plan. Their games moved as §4.3 shows. The suit keys, rank unlocks, music and Game Master's table that refer to them (§2.4, §3.3, §4.4, §12.1) still need new homes: open question Q16.
+- **Rooms 0.26.005 added to the first manor** (the bedrooms, the Old Basement and the Midnight Salon) aren't on it either. Their furniture, fixtures and surfaces can be used in custom maps (§13.6).
 
 ### 4.2 The Entrance Hall (Hub)
 
@@ -263,7 +264,7 @@ flowchart TB
 - **Current check-in implementation:** interact with Quill using F / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
 - **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The blackjack table uses an authored layout.
-- **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War, Solitaire, Hearts, Euchre, Bridge, Canasta, Durak, Gin Rummy, Egyptian Rat Screw, Craps and Slots (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
+- **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War, Solitaire, Hearts, Euchre, Bridge, Canasta, Durak, Gin Rummy, Egyptian Rat Screw, Craps and Slots (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. Classic and Riichi Mahjong (§6.4) play with the art kit in `res/mahjong/`: 42 unique PNG faces, a back and a blank tile, with 136/144-tile manifests.
 
 - **The Front Desk:** Mr. Ambrose Quill, the front desk clerk, keeps the **Guest Register**. **Checking in with him is the only way to save** (§13.7). Loading a save puts you back at the front desk.
 - **Greeting:** Quill greets you by name and rank, sometimes with a dry remark about your latest win or loss. There's no stats screen. Your records live in the Journal (§10.7).
@@ -319,14 +320,15 @@ Keys are **never gated by random outcomes**. Every key path is deterministic, ba
 
 | Input | Action |
 |---|---|
-| WASD + mouse | Walk and look (controller supported) |
-| Q / E | Turn left (counterclockwise) / right (clockwise), like the left and right arrow keys |
+| WASD + mouse | Walk and look (controller supported). The mouse is captured while the player walks (§11.4); **M** frees it, and M or a click takes it back |
+| Q / E, or Left / Right | Turn left (counterclockwise) / right (clockwise) |
+| Up / Down, or PageUp / PageDown | Look up and down, to 75° (§5.5). End looks straight ahead again |
 | Shift | Run. *Running in the manor earns disapproving looks* (etiquette) |
 | Ctrl | Crouch: peek under tables, crawl through hatches |
 | F | Use: doors, sit, talk, examine, pick up. Also chooses in menus and at the tables, with Enter. On a controller: A. On-screen prompts show the F keycap or the green A button, following the device the player last touched |
 | Tab | Automap |
 | G | Gesture wheel: toast, tip, nod, shrug, applaud, taunt |
-| Esc | Menu, or stand up from a table (between rounds) |
+| Esc | The game menu (§11.4), or stand up from a table (between rounds). In a window, the first Esc frees the mouse and the second opens the menu |
 
 - **Interactables:** doors, tables and seats, the cage, the bar, the notice board, portraits, bookshelves, a phonograph (change the room's music), mirrors, the dumbwaiter, and NPCs (short talk menu: *Chat · Gossip · Invite to play · Challenge*).
 - **Talk system:** barks plus small menus, not deep branching dialogue.
@@ -338,12 +340,11 @@ A Build-style automap overlay drawn like an **architect's floor-plan sketch** on
 
 ### 4.8 Walkthrough Mode (development)
 
-A way to walk the house and judge whether it's big enough. **F4** switches it on and off during play, `walk=1` starts in it, and the launcher's MAP menu has **Walk through it now**.
+A way to walk the house and judge whether it's big enough. **F4** switches it on and off during play, the `walk=1` option starts in it (native and web), and the launcher's MAP menu has **Walk through it now**.
 
 - **Room card:** the room's name, size, height and floor area, how many game tables it holds and the smallest gap between them, the distance to the wall ahead and from side to side, and the distance walked and time taken.
-- **Floor plan (Tab):** every room on each storey with its size and walking distance from the front desk. Choose a room to stand in it, or click anywhere on the plan.
+- **Floor plan (Tab, or Back on a controller):** every room on the ground floor, upstairs and in the cellar, with its size and walking distance from the front desk. Left and Right change floors. Choose a room to stand in it, or click anywhere on the plan. Rooms a custom map puts higher or deeper than that aren't on the plan yet.
 - **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and X go up and down). C hides the guests, and T restarts the distance and time.
-
 
 ---
 
@@ -357,10 +358,12 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 
 ### 5.2 Resolution & Pixel-Grid Rules
 
-- **Internal render height is fixed at 360 px.** Width follows the aspect ratio: 640×360 at 16:9, 576×360 at 16:10, 840×360 at 21:9.
-- **Integer upscale** with nearest-neighbor sampling: 2× → 720p, 3× → 1080p, 4× → 1440p, 6× → 4K. Sharp-bilinear is used only when the scale isn't an integer.
-- **One pixel grid:** everything in the world, the hands HUD and the table layer is drawn at internal resolution, so on-screen pixels are always the same size. No mixels.
-- **Authored texel density:** **64 texels per meter** for environments and world sprites. A 1.75 m guest is about 112 px tall. At a 90° horizontal FOV, 1:1 viewing distance is about 5 m. Closer than that, texels grow chunky, which is the intended Build look.
+- **Layout grid: 360 lines.** Every screen is laid out in grid units, 360 down and as many across as the shape of the picture gives: 640 at 16:9, 576 at 16:10, 840 at 21:9.
+- **Render resolution: 480 lines, or 720** (a setting, §11.4). The world, the hands, the HUD, the menus, the tables and the text are all drawn into one frame that tall (`render.LowResView`). Changing it moves nothing; it only makes the pixels finer.
+- **The frame goes to the screen** with nearest-neighbor sampling. Fullscreen fills the screen at its own shape. A window always shows 16:9, at a whole number of screen pixels per grid unit once there's room for two, or as large as fits (the *Pixel scaling* setting).
+- **One pixel grid:** nothing reaches the screen except through the frame, so on-screen pixels are always the same size. No mixels.
+- **Art follows the resolution** (`render.Resolution`). Pictures with a high-resolution source are redrawn from it for the frame's own pixels, when they load and whenever the setting changes. Art drawn by hand in grid pixels (the font, the button glyphs, the card indices) only grows in whole steps: one pixel to a dot at 480 lines, two at 720.
+- **Authored texel density:** **64 texels per meter** for environments and world sprites, and twice that at 720 lines where the source has it. A 1.75 m guest is about 112 texels tall. Closer than about 5 m, texels grow chunky, which is the intended Build look.
 - **Hero density (2×, 128 texels/m)** applies to seated NPC table poses and table props, which are seen up close. *The Phase 0 art test must validate these numbers.*
 
 ### 5.3 The Build-Style Sprite System
@@ -387,17 +390,20 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 - **Shade tables ("palookups"):** a LUT texture of **256 palette indices × 32 shade levels**. The shader resolves `color = shadeLUT[index, shade]`, which gives Build's characteristic banded falloff, including the "shade to black through hue shifts" look. Maps with painted surfaces use a steadier table, where a color changes ramp only when the new one is clearly closer, so dim wood and tile don't break into olive and lavender patches.
 - **Per-area shade and visibility:** each room or area has a base shade and a *visibility* value (how fast things darken with distance). Candlelit library: dark and short. Chandeliered salon: bright and long.
 - **Light sprites:** light sources lower the shade value in their radius. Flicker is animated by shade offsets.
-- **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction. It falls through windows, glass walls and roofs in the shape of their panes, throws the pavilion's columns across its floor, and leaves things standing against it in silhouette (`world.StormLight`). A window that's only a picture on an outside wall, like the Dining Hall's, lets it in too: its glass lights up with the sky, and the panes fall across the tables.
+- **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction (`world.StormLight`).
+  - It falls through windows, glass walls, glass roofs and open sides in the shape of their panes. Columns and slim pillars throw their shadows across the floor and walls, and things standing against it are left in silhouette.
+  - A window that's only a picture on an outside wall, like the Dining Hall's, lets it in too: its glass lights up with the sky, and the panes fall across the tables.
+  - A room is lit only by the openings it can see, storey by storey. The hall's windows don't light the room behind its wall, or the cellar under its floor.
 - **Palette variants per room:** warm-candle, cool-moonlight and green-felt tints, applied as alternate LUT sets (like Build's per-sector palettes).
 - **Optional ordered dithering** between shade steps (a setting). Off by default.
-- **Modern touches, applied at internal resolution to protect the pixel grid:** soft bloom on flames and chandeliers, depth-of-field blur on the room behind you when seated (the HD-2D nod).
+- **Modern touches, applied at the render resolution to protect the pixel grid:** soft bloom on flames and chandeliers, depth-of-field blur on the room behind you when seated (the HD-2D nod).
 
 ### 5.5 Camera
 
 - **Y-shearing look up and down** by default, the authentic Build feel. Toggle to true perspective pitch in settings (comfort).
 - **Look range: 75° up and 75° down.** Y-shearing covers Build's own range (about 31°), and past that the camera really pitches. Shearing further smears the image, so this keeps the Build feel for everyday glances while still letting the player look straight up at a dome or down at the floor.
 - Head bob and hand sway, with a slider down to 0.
-- FOV slider (default 90° horizontal).
+- FOV slider (70–110°, default 90° horizontal at 16:9).
 - **Seated:** the camera locks to the seat and eases in to a narrower FOV. Mouse free-look is limited to a cone so you can glance at the people around you.
 
 ### 5.6 First-Person Hands (the "weapon sprite")
@@ -416,7 +422,7 @@ Your hands are HUD sprites at the bottom of the screen, just like Duke's weapons
 | Slots | Pull the lever |
 | Cosmetics | Gloves, the rank signet ring, card protectors |
 
-**Size.** A hand is drawn as big as a real one held 35 cm from the eye. A glass 9 cm across is 82 pixels wide on the 640 × 360 screen, and the hand with its sleeve covers about a third of the screen's width.
+**Size.** A hand is drawn as big as a real one held 35 cm from the eye. A glass 9 cm across is 82 units wide on the 640 × 360 layout grid (§5.2), and the hand with its sleeve covers about a third of the screen's width. `tools/build_hand.py` draws the hand once for each render resolution.
 
 **The drink moves.** The painting is of a hand holding an *empty* glass. The game draws the drink inside it from a small water simulation (`src/held/`):
 
@@ -426,6 +432,9 @@ Your hands are HUD sprites at the bottom of the screen, just like Duke's weapons
 - The hand sway setting (0 to 100%) scales how much the hand moves, not the drink.
 
 **Target practice.** First-person PNGs show each weapon in the player's white gloves. They are rendered from rigged Blender models and reduced to the game's palette, so the action, the spent cases and the magazine or belt really move. A shot makes a flash and a short kick that settles back to the point of aim. Rounds take time to reach the targets and drop under gravity. Lane dividers stop them. Rings score from 1 at the edge to 5 in the gold. The practice score and shot marks clear when the weapon goes back.
+
+- **Controls:** the left mouse button or Space (RT) fires, the right mouse button or Z (LT) aims, and R (X) reloads. A click only fires while the mouse is captured; one that takes the mouse back doesn't.
+- **The rack** offers the weapons whose pictures are in the build (`ui.WeaponArt`), and leaves out the others.
 
 | Weapon | Fires | Rounds | Aiming | Reload |
 |---|---|---|---|---|
@@ -438,7 +447,7 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 
 ### 5.7 The Seated Table View (DRAFT: validate in Phase 0 spike)
 
-**Rule: readability beats purity.** Any card the player must read is drawn crisp at 1:1 internal pixels.
+**Rule: readability beats purity.** Any card the player must read is drawn crisp, for the frame's own pixels (§5.2).
 
 **Proposed hybrid:**
 
@@ -474,13 +483,14 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 - A **modular kit per room theme:** walls, trim, doors, windows, and 20–40 props.
 - **Every surface the player can see is painted art**, not a flat color or a drawn pattern: walls, floors, ceilings, furniture fronts and tops, table felts, machines, signs and portraits. New pieces match the existing art: 1990s Victorian-gothic HD pixel painting in burgundy, mahogany, navy, forest green, ivory and antique brass.
 - **From painting to game:** full-size masters and their exact prompts live in `art-source/manor/`. `tools/manor/import_art.py` crops each one to its real size in the house, at 64 texels/m or up to 160 for things seen up close, and snaps it to the master palette. It keeps metal off the brightest golds, which turn olive in shadow. `tools/manor/compose_felts.py` puts the later seated games' felts together from the earlier painted tables, and `compose_tables.py` lays out the card, round and mahjong tables on those felts, so a table in a room shows the same felt the player sits down to. The casino layouts come straight from the importer.
+- **Two sets of surfaces:** maps with more than 8 lights, like the manor, are lit when they load (§13.6) and use the painted surfaces in `res/manor/`. Small custom maps keep the first manor's pictures (`res/materials/`, or ones drawn in code) under the same names, so older maps look the way they did. The names only the first manor's later rooms used, for the bedroom carpet, the basement metal and the purple salon, have one picture each and work in both.
 - Tables are room-specific props (blackjack arc, craps tub, roulette layout, round poker table, card table).
 
 ### 5.10 UI & Fonts
 
 - Pixel fonts: a Deco display face, a readable body face, and a card-index face.
 - Diegetic where possible: brass plaques, table placards, notice cards, the parchment automap.
-- An optional **"HD text"** setting renders body text at native resolution for readability.
+- An optional **"HD text"** setting (planned) renders body text at the screen's own resolution for readability, the one exception to §5.2's single frame.
 
 ### 5.11 Post-Effects (all optional)
 
@@ -773,7 +783,7 @@ interface IRng {
 
 - A small `Entropy` abstraction per target:
   - **JS:** `crypto.getRandomValues`.
-  - **HashLink native:** a tiny native extension calling `BCryptGenRandom` (Windows), `getrandom` (Linux) or `SecRandomCopyBytes` (macOS).
+  - **HashLink native:** a tiny native extension calling `BCryptGenRandom` (Windows), `getrandom` (Linux) or `SecRandomCopyBytes` (macOS). *Not built yet: until then native builds seed from the clock, and `Entropy.isStrong` is false.*
 - New profiles get a fresh 256-bit master key. Seeds are logged in debug builds for bug reproduction.
 
 ### 7.7 Outcome First, Animation Second
@@ -1100,7 +1110,11 @@ Deal speed (Relaxed / Brisk / Instant), skip animations, auto-rebet, auto-muck l
 - **Four-color deck** option, large card indices, high-contrast card faces.
 - Chips carry printed values and unique edge patterns, not just color.
 - **Subtitles for every bark** with speaker names, adjustable text size, and a dyslexia-friendly font option.
-- **Motion comfort:** head bob and hand sway to 0, y-shear or true pitch, FOV slider, no screen shake, reduced flicker.
+- **Motion comfort:** head bob and hand sway to 0, y-shear or true pitch, FOV slider, mouse sensitivity from 25 to 300%, no screen shake, reduced flicker.
+- **Mouse look:** while the player walks, the mouse is captured and turns the camera. M frees it, and M or a click on the game takes it back. The game menu, seated games and dialogs free it on their own, and it's captured again afterwards. In a browser the first click starts it, because browsers only lock the pointer on a click; while the mouse is free, dragging with it still looks.
+- **Game menu** (`ui.PauseMenu`): Esc in fullscreen, a second Esc in a window, or Start on a controller. It pauses the world, lifts and walking guests included, and offers Resume, Settings and Quit the game (which asks first).
+  - **Settings:** display, pixel scaling in a window, render resolution (§5.2), field of view, head bob and sway, shear or perspective look, mouse sensitivity, frame rate display, the master, music, effects and voice volumes, and muting in the background.
+  - They take effect at once. The launcher keeps them for next time (§13.12); without it they last until the game closes.
 - **Flashing lights:** lightning never flashes more than three times in any second. A setting to soften it further is planned.
 - **Seated-only mode:** travel between rooms via menu for players who dislike first-person movement.
 - Full input remapping, controller support, hold/toggle options.
@@ -1138,7 +1152,8 @@ Card foley (riffle, bridge, deal snap, pitch, squeeze bend), chips (stack clack,
 
 **The storm** (`world.Lightning`, `world.StormAudio`):
 
-- **Rain** is three recordings mixed for where the player stands: falling in the open (the pavilion), drumming on glass, with a little of the rain outside behind it (the conservatory), and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar. In a browser with no working sound, the game plays on in silence.
+- **Rain** is three recordings mixed for where the player stands: falling in the open (the Garden Pavilion); drumming on glass, with a little of the rain outside behind it (the Conservatory, and any room with a glass roof); and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar. The mix follows the player from room to room within about half a second. In a browser with no working sound, the game plays on in silence.
+- **Custom maps** get the storm if it can be seen from inside (§13.6): through a window (the fixture, a window picture on an outside wall, or the ones beside tall front doors), glass walls, a glass roof or an open side. Without any of those they stay quiet and dry.
 - **Strikes** come 10–28 seconds apart in four kinds: *near*, just past the grounds; *middle*; *crawlers*, which run along under the clouds; and distant *sheet* lightning with no bolt to see. A bolt feels its way down, lands, and most flicker once or twice more. Three in four fall where the player can see them.
 - **Thunder** follows at the speed of sound: under 1.3 seconds for a near strike, up to 10 for the farthest. Each distance has its own recordings, muffled by the room the player is in.
 
@@ -1160,8 +1175,8 @@ Positional emitters placed in Haxen (planned; the fireplace crackle, crowd murmu
 |---|---|---|
 | Language | **Haxe 4.3+** | Evaluate Haxe 5 once stable |
 | Engine | **[Heaps](https://heaps.io)** (h3d / h2d / hxd / HXSL shaders) **(LOCKED)** | 3D scene for the world, h2d for the table layer, HUD and UI |
-| Native target | **HashLink** (HL/C for release) | Windows first, then Linux and macOS. Steam. |
-| Web target | **JS / WebGL** | Demo and playtest builds |
+| Native target | **HashLink** with SDL and OpenAL | What players run. Windows plays `game.hl` on the HashLink VM; Apple Silicon Macs compile it to C (HL/C), because the VM doesn't run there. Linux later. Steam. |
+| Web target | **JS / WebGL** | The second build, from the same source: the browser option in the launcher, demos and playtests |
 | Levels | **Haxen** (our own map editor, JSON maps) | Grid levels baked into 3D (§13.6) |
 | Game data | **CastleDB** | Cast, barks, reaction rules, items, table configs, arranged games |
 | Sprites | **Aseprite** (indexed mode) | Export sheets + JSON. Import pipeline to index textures. |
@@ -1214,28 +1229,33 @@ CrownAndCard/
 ├─ GAME_DESIGN.md            ← this document
 ├─ LICENSE                   ← AGPL-3.0 (code)
 ├─ LICENSE-ASSETS            ← CC BY-NC-SA 4.0 (assets)
-├─ build-hl.hxml  build-js.hxml  tests.hxml  sim.hxml
+├─ build-hl.hxml  build-hlc-mac.hxml  build-js.hxml  haxen.hxml  tests*.hxml  (sim.hxml: planned)
 ├─ src/
 │  ├─ Main.hx
-│  ├─ core/        state machine, event bus, front-desk check-in (save/load)
+│  ├─ core/        state machine, event bus, front-desk check-in (save/load), settings and options, game log, controller bridge
 │  ├─ rng/         ChaCha20, Xoshiro128ss, RngStream, Entropy (per target)
 │  ├─ cards/       Card, Deck, Shoe, poker evaluator, blackjack totals
 │  ├─ games/       pure rules engines: blackjack/, spades/ so far; grouped by family as they grow
 │  ├─ ai/          poker, tricks, casino NPC policies, profiles
 │  ├─ reactions/   ReactionDirector, rules, mood, memory, gossip, salience
-│  ├─ world/       level baking, player controller, collision, interactables, NPC schedule
+│  ├─ world/       map format, level baking, player controller, collision, fixtures, storm, interactables, NPC schedule
+│  ├─ haxen/       the map editor, §13.6
+│  ├─ held/        the drink in the player's hand, §5.6
+│  ├─ net/         multiplayer tables, §13.13
 │  ├─ art/         procedural placeholder art (until real Aseprite art exists)
-│  ├─ render/      HXSL shaders (palette/shade, billboard), sprite sets, hands HUD, post
+│  ├─ render/      render resolution and frame, HXSL shaders (palette/shade, billboard), sprite sets, hands HUD, post
 │  ├─ table/       seated views per family, chip & card presentation (for now in ui/: *TableUI, CardFaces)
 │  ├─ ui/          menus, HUD, journal, automap
 │  └─ audio/
-├─ res/            sprites, textures, palettes & shade LUTs, audio (Ogg Vorbis: audio/music, audio/sfx), fonts
+├─ res/            sprites, textures, palettes & shade LUTs, audio (Ogg Vorbis: audio/music, audio/weather, the range's shots), fonts
+├─ art-source/     full-size art masters and their prompts
 ├─ data/           CastleDB (.cdb)
 ├─ res/maps/       map files: manor.json (the built-in manor), §13.6
 ├─ tests/          utest suites
 ├─ tools/          sim harness, rng dump (PractRand), asset scripts, rng reference, lint
+├─ native/         the native build (generated): game.hl and the HashLink runtime
 ├─ web/            index.html for the WebGL build and haxen.html, the map editor (game.js and haxen.js are generated)
-├─ launcher/       Windows game launcher (C#, .NET Framework 4.8), §13.12
+├─ launcher/       game launcher: Windows (C#, .NET Framework 4.8), and the Mac one in mac/ (Avalonia, .NET 10), §13.12
 ├─ installer/      Inno Setup script for the Windows installer, §13.12
 └─ docs/           per-game specs and art bible, split out as this doc grows
 ```
@@ -1267,34 +1287,43 @@ enum GameEvent {
 
 ### 13.5 Rendering Pipeline
 
-1. **World pass** → 3D scene to an internal-resolution color target with depth:
+1. **World pass** → 3D scene to its own color target with depth, at the render resolution (§5.2):
    - Walls, floors and ceilings sample **index textures** (nearest), then the **shade LUT** at `shade = areaShade + distance × visibility − lights`.
+   - Maps with more than 8 lights carry their light in the mesh, worked out when they load (`world.LightField`, §13.6). Smaller ones pass their lights to the shader.
    - Sprites are cylindrical billboards (face), wall- or floor-aligned quads. The frame is chosen by angle (§5.3). Alpha-test cutout, plus two translucency levels.
-   - Mirrors use a reflected-camera pass. The parallax sky is a screen-space-scrolled texture.
+   - Mirrors use a reflected-camera pass. The parallax sky is drawn by direction from the eye, on a box around the grounds (`render.SkyShader`, §5.3).
 2. **Seated composite** (when seated): depth-of-field on the world target, then the felt tableau layer.
-3. **Hands HUD** layer (h2d, internal resolution).
-4. **UI** layer (internal resolution, or native for "HD text").
-5. **Post** (internal resolution): optional bloom, vignette, dithering.
-6. **Upscale** to the backbuffer: integer nearest, or sharp-bilinear with letterboxing. Optional CRT filter at output resolution.
+3. **Hands HUD** layer (h2d).
+4. **UI** layer (h2d, or outside the frame for "HD text").
+5. **Post:** optional bloom, vignette, dithering.
+6. **Frame:** steps 1 to 5 land in one image at the render resolution (`render.LowResView`). The 2D layers are laid out on the 360-line grid and drawn at the frame's own density.
+7. **Upscale** to the backbuffer with nearest-neighbor sampling: the whole screen in fullscreen, a 16:9 picture with borders in a window. Optional CRT filter at output resolution.
+
+**Pacing:** the native window waits for the display's refresh itself (`core.FramePacer`), because OpenGL's vsync ran far below it on some drivers. The browser paces the web build.
 
 ### 13.6 World Data & Level Baking
 
 - **Haxen authoring (decided 2026-09-28, replacing LDtk):** maps are made in **Haxen**, the project's own map editor (`src/haxen/`, built with `haxe haxen.hxml` into `web/haxen.html`). It runs in the browser and is opened from the launcher's HAXEN button. It edits a top-down plan:
-  - **Rooms:** cells painted with room keys, each with floor and ceiling heights, textures and shade.
+  - **Rooms:** cells painted with room keys. Each room has floor and ceiling heights, measured from the ground floor, plus textures and shade.
   - **Walls:** `#` cells.
   - **Props:** boxes with base and top heights, a shape (a plain box, a column, a railing, a round table and more, listed in `MapData.KINDS`), textures, and solid / walk-on-top / invisible flags.
   - **Pictures:** portraits, signs, doors, rugs and the painted fronts of furniture, from `res/manor/`. They hang on walls and the sides of props, or lie flat on floors and tabletops. Pictures on a prop move, copy and delete with it.
-  - **Fixtures:** built set pieces placed by an anchor. The front doors, front desk, fountain, grand stairs, curved twin stairs, lift, game tables, garden chess, archery targets and windows each bring their geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation.
-  - **Storeys:** one plan per storey, sharing the room list. A room's floor height sets how high it sits, and `#` on an upper or lower storey means no room there.
+  - **Fixtures:** built set pieces placed by an anchor (`world.Fixtures`): the front doors, front desk, fountain, grand stairs, curved twin stairs, basement stairs, lift, game tables, card table, roulette table, private party table, four-poster bed, garden chess, archery targets, potted plants and windows. Each brings its geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation. All but the windows can stand on any floor.
+  - **Floors:** a list of the house's floors, one plan each, sharing the room list (see below).
   - **Everything else:** guests (art, facing, and a walk route or rounds with stops and chairs), point lights, chandelier sprites and the player start.
   - **Tools:** undo and redo, snapping, and a problems list that runs the same checks the game uses (`world.MapData.check`), with each problem locatable on the plan.
-- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 2`; version 1 files still load). Version 2 added storeys, wall and floor pictures (decals), turned game tables and guest heights. Release 0.26.005 has a version 2 of its own, with `floors` instead of `storeys`; the game won't open those here, so that no floor is lost. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
+- **Storeys:** a map has a ground floor plan and any number of others above and below it, each a plan over the same grid. **All heights are world heights**, in meters from the ground floor. A room's own floor and ceiling say how high it sits, and guests, fixtures and the start say how high they stand (`z`). `#` on an upper or lower storey means no room there, so a tall hall is one room drawn once, and what's above or below shows through stairwells, galleries and atriums.
+  - **Haxen's Floors panel** lists the floors from the highest down, numbered as on a lift (1, G, B1). It adds one above the highest or below the lowest, 3.6 m away and empty, and deletes, renames and raises them. Raising a floor takes its rooms and everything on it along. PageUp and PageDown change floors. The next floor down shows faintly, and cells where a taller room from another floor comes through are hatched. A room painted on a second floor gets a copy at that floor's height, so changing one doesn't change the other. New things stand on the floor in view.
+  - **Checks:** rooms on two storeys that fill the same space are flagged, with the storey named.
+  - **In the game:** asked with the player's feet height, a cell gives the room holding that height (`world.GridMap`). Walls are drawn between rooms at each height, with gaps where rooms on other storeys open into the same heights. Desks, tables and doors only answer someone on their own storey. Stairs (the fixtures, or walk-on props) and the lift carry the player between storeys. Windows only go in the ground floor's walls.
+- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 3`). `res/maps/README.md` describes every field. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
+  - **Older files still load.** Two releases wrote different files called version 2: 0.26.012's has storeys as above, and 0.26.005's measures each floor's rooms and things from that floor's `elevation`. The latter is turned into storeys at world heights when it loads, and `.` cells (open to the floor below) become `#`. Version 1 files load too. Haxen saves them all as version 3, which older releases can't open.
 - **Playing a map:**
   - **Launcher:** the MAP button picks the manor or any custom map for PLAY. Haxen's Play test starts a real launcher session on the map it's editing (`api/playtest`).
   - **Loading:** the game takes the `map` option and falls back to the manor, with a notice, if a custom map is missing or fails its checks.
   - **Reserved name:** "manor" is the built-in map.
-- **Light:** maps with more than 8 lights have their light baked when they load, from every light in reach with line of sight. Smaller maps keep the shader's 8 live lights.
-- **Later:** diagonal cells for 45° walls, floor-height zones, doors and sector movers, secrets, triggers, sound emitters, NPC schedule points and fixture rotation. These are all planned Haxen additions.
+- **Light:** maps with more than 8 lights have their light baked when they load, from every light in reach with line of sight. Smaller maps keep the shader's 8 live lights, and the first manor's surfaces (§5.9).
+- **Later:** diagonal cells for 45° walls, floor-height zones, doors and sector movers, secrets, triggers, sound emitters, NPC schedule points and turning the other fixtures. These are all planned Haxen additions.
 - **Bake step:** generate wall quads from grid edges, floor and ceiling quads with heights, and step and stair geometry. Batch by texture.
 - **Coordinates:** meters, Z up, +X east, +Y north. The camera is set right-handed, so facing north puts east on the right.
 - **Collision:** 2D circle-versus-segment against the wall grid, with step-height rules. It's simple and robust, and it's Build-like.
@@ -1329,9 +1358,10 @@ enum GameEvent {
 
 ### 13.10 Build & CI
 
-- `haxe build-hl.hxml` / `build-js.hxml` / `tests.hxml` / `sim.hxml`.
-- GitHub Actions on every PR: build HL + JS, utest, the determinism test, short RTP sims, and a lint that bans `Std.random` and `Math.random`.
-- **Nightly:** long RTP sims plus a PractRand run. Publish the web build to a private playtest page.
+- `haxe build-hl.hxml` (native), `build-js.hxml` (web), `haxen.hxml` (the editor), `tests.hxml`, `tests-js.hxml` and `tests-sprites.hxml`. `tools/build_mac.sh` compiles the native build on a Mac. `rebuild.bat` builds everything on Windows. `sim.hxml` is planned.
+- **Releases:** `tools/release.ps1` builds, packages and publishes the Windows release. It needs the manor's pictures, which aren't on GitHub, and stops at once without them. So does the **Release (Windows)** GitHub Actions workflow, which would run the unit tests and then that script. `launcher/mac/package.sh` makes the Mac disk image.
+- **Planned:** GitHub Actions on every PR: build HL + JS, utest, the determinism test, short RTP sims, and a lint that bans `Std.random` and `Math.random`.
+- **Planned, nightly:** long RTP sims plus a PractRand run. Publish the web build to a private playtest page.
 
 ### 13.11 Licensing (LOCKED)
 
@@ -1344,34 +1374,37 @@ The README explains the split for visitors.
 
 - **File headers:** code files start with `// SPDX-License-Identifier: AGPL-3.0-or-later`. Asset sidecar and data files use `CC-BY-NC-SA-4.0`.
 - **The author can still sell the game** (Steam and so on). Licenses bind other people, not the copyright holder.
-- **In-game legal notice:** an About page in the pause menu shows the copyright, the no-warranty notice, both licenses and a link to the source code. The AGPL expects interactive programs to show these notices.
+- **In-game legal notice (to do):** an About page in the game menu (§11.4) will show the copyright, the no-warranty notice, both licenses and a link to the source code. The AGPL expects interactive programs to show these notices.
 - **Online features:** multiplayer tables (§13.13) are hosted by a player's own launcher, and every player runs the same AGPL build, so everyone already has the source. If a hosted relay or lobby server ever ships, its users must be offered that server's source code.
 - **Contributions:** set up a **contributor license agreement (CLA) before accepting outside code or assets.** Without one, the author loses the ability to sell builds containing contributors' work, or to link it with proprietary platform SDKs such as Steamworks and console SDKs.
-- **Dependencies:** Heaps, HashLink, the Haxe standard library and CastleDB are MIT-licensed, which is compatible with AGPL. The launcher's music decoder, stb_vorbis, is MIT or public domain. Any new code dependency must be AGPL-compatible (MIT, BSD, Apache-2.0, LGPL or GPLv3 all qualify). Third-party assets such as fonts and sound effects must allow redistribution, and they keep their own licenses.
+- **Dependencies:** Heaps, HashLink, the Haxe standard library and CastleDB are MIT-licensed, which is compatible with AGPL. The launcher's music decoder, stb_vorbis, is MIT or public domain, and the Mac launcher's window toolkit, Avalonia, is MIT. HashLink's own release brings the libraries the native build runs on (SDL, OpenAL and others), which keep their licenses. Any new code dependency must be AGPL-compatible (MIT, BSD, Apache-2.0, LGPL or GPLv3 all qualify). Third-party assets such as fonts and sound effects must allow redistribution, and they keep their own licenses.
 
 ### 13.12 Game Launcher (LOCKED)
 
-A small Windows launcher, `CrownAndCardLauncher.exe` (`launcher/`), sits in front of the game. It's written in C# for the .NET Framework 4.8 that ships with Windows 10 and 11, so it needs no runtime installed. It ships with its decoder DLL, the menu music and the web build, installed by a per-user Setup exe.
+A small launcher sits in front of the game. On Windows it's `CrownAndCardLauncher.exe` (`launcher/`), written in C# for the .NET Framework 4.8 that ships with Windows 10 and 11, so it needs no runtime installed. A per-user Setup exe installs it with its decoder DLL, the menu music, the native game and its HashLink runtime, the web build and Haxen.
+
+**On a Mac** (Apple Silicon), `Crown & Card.app` (`launcher/mac/`) is the same launcher: the code in `launcher/src`, with a window of its own made with Avalonia on .NET 10. It comes as a disk image with everything inside. It isn't notarized yet, and it's updated by hand.
 
 | Feature | How it works |
 |---|---|
 | **News** | Reads posts from davidkendig.info through its WordPress REST API, with the RSS feed as a fallback. Shows all posts by default; a launcher setting can narrow it to one category. The last good copy is cached for offline use. Links only open if they point at the site. |
-| **Settings pass-through** | Graphics (display mode, window size, pixel scaling, FOV, head bob, look style, FPS counter) and audio (master, music, effects, voices, mute in background). Passed as `--key=value` arguments to native builds and as URL parameters to the web build, using the same keys the game reads (`src/core/Settings.hx`). The game clamps every value. Audio values are stored until the game has sound. |
+| **Settings pass-through** | Graphics (display mode, window size, pixel scaling, render resolution, FOV, head bob, look style, mouse sensitivity, FPS counter) and audio (master, music, effects, voices, mute in background). Passed as `--key=value` arguments to native builds and as URL parameters to the web build, using the same keys the game reads (`src/core/Settings.hx`). The game clamps every value. What the player changes in the game menu (§11.4) comes back through `api/settings` and is saved here. The storm and the range's shots follow Master and Effects; Music and Voices wait until the game has any. |
 | **Error tracking** | The launcher runs a tiny HTTP server on 127.0.0.1 only, behind a random per-launch token. The game (`src/core/Telemetry.hx`) posts a state heartbeat every 5 seconds (room, position, heading, FPS, view size) and start, error and quit events. The launcher writes one folder per session under `%LOCALAPPDATA%\CrownAndCard\sessions\` and keeps the last 30. Each session ends as OK, errors reported, crashed, lost contact or unknown. The Reports tab shows them and can copy a text report. **Nothing is uploaded.** The game refuses telemetry URLs that aren't local. |
-| **Launch** | Prefers a native build (`CrownAndCard.exe`, or `hl.exe` + `game.hl`) next to the launcher. Otherwise it serves the web build and opens it as an app window in guest mode, with its own data folder: **Chrome if installed, otherwise Edge**. Edge's "browsing controls" turn the controller into a pointer and keep it from the game until the player chooses "Use game controls". The launcher waits for the game to report in before minimizing, so the game window opens in front. Guest mode keeps the window from signing in to the player's browser account or syncing data. |
+| **Game log** | The native window has no browser console, so the game writes a log (`src/core/GameLog.hx`): window, display and controller changes, slow frames, uncaught errors with their stack, and every play at the tables that the table can see. The launcher shows it live in its own window, with filters and a search, and keeps it with the session as `session.log`. The **LOG** button opens it, and Reports opens a past one. Run without the launcher, the game writes `%LOCALAPPDATA%\CrownAndCard\logs\game.log`. |
+| **Launch** | Starts the native build in its own window: `CrownAndCard.exe`, or `hl.exe` + `game.hl`, next to the launcher or in its `native\` folder. **Run the game in** in Settings can choose the web build instead, which is also what plays when there's no native build. The launcher serves that and opens it as an app window in guest mode, with its own data folder: **Chrome if installed, otherwise Edge**. Edge's "browsing controls" turn the controller into a pointer and keep it from the game until the player chooses "Use game controls". The launcher waits for the game to report in before minimizing, so the game window opens in front. Guest mode keeps the window from signing in to the player's browser account or syncing data. |
 | **Menu music** | Loops the menu theme (`music\menu-loop-dark.ogg`, shipped next to the exe) seamlessly. It follows the Master × Music sliders, fades out while the game runs (and in the background when "Mute in background" is on), and has an on/off switch in the header. Decoded by stb_vorbis in `cc_vorbis.dll` (also shipped next to the exe) and played through the Windows waveOut API. |
-| **Installer** | Inno Setup (`installer/CrownAndCard.iss`) builds `CrownAndCard-Setup-0.YY.BBB.exe`. It installs per user into `%LOCALAPPDATA%\Programs\CrownAndCard` with no admin prompt, adds a Start menu entry, an optional desktop icon and a standard uninstaller, and closes a running launcher through Windows Restart Manager. |
+| **Installer** | Inno Setup (`installer/CrownAndCard.iss`) builds `CrownAndCard-Setup-0.YY.BBB.exe`, with the native build, the web build and Haxen in it. It installs per user into `%LOCALAPPDATA%\Programs\CrownAndCard` with no admin prompt, adds a Start menu entry, an optional desktop icon and a standard uninstaller, and closes a running launcher through Windows Restart Manager. |
 | **Updates** | Checks https://github.com/DavidKendig/CrownAndCard for the latest release (tag `v0.YY.BBB`) at startup (a setting turns this off) and offers anything newer. Installing always needs the player's click: the launcher downloads that release's Setup exe, verifies the SHA-256 digest GitHub publishes, runs it and exits. A development copy inside a git checkout only reports the new version. Releases are published with `tools/release.ps1`. |
 | **Antivirus** | Behavior-based antivirus (Bitdefender's Advanced Threat Control flagged 0.26.001) reacts to malware-like patterns. So the launcher never unpacks and loads code at run time, never rewrites or relaunches its own exe, and never scans or kills other processes; updates go through the installer. Signing the exe and installer (for example Azure Trusted Signing, or SignPath's free open-source program) is the remaining step to stop unsigned-file warnings. |
 | **Versioning** | `version.json` holds **0.YY.BBB**: 0, the two-digit year, then a build number from 001 (`python tools/version.py bump`; a new year resets it to 001). The game, the launcher and the release tag all read it. |
 | **Maps & Haxen** | The **MAP** button picks what PLAY starts: Dodriec Manor or a custom map from `%LOCALAPPDATA%\CrownAndCard\maps`. It can also start the chosen map in walkthrough mode (§4.8) and open that folder. **HAXEN** opens the map editor as its own app window, served by the launcher, which saves maps and runs play tests through the local API (§13.6). Starting the launcher a second time brings the open one forward. |
-| **Controller** | The launcher reads XInput: A or Start plays, LB/RB switch tabs, Y toggles the music. In the game, the left stick (or d-pad) moves, the right stick looks, LB or L3 runs, and R3 or Y re-centers the view. |
+| **Controller** | The launcher reads XInput (Apple's GameController on a Mac): A or Start plays, LB/RB switch tabs, Y toggles the music. The native game reads controllers itself through SDL: Xbox, PlayStation, Switch and others. The web build gets the pad from the launcher, which streams it to the game (`core.PadBridge`). In the game, the left stick (or d-pad) moves, the right stick looks, LB or L3 runs, R3 or Y re-centers the view, A interacts and Start opens the game menu. |
 
-The web-build route is a stopgap until the HashLink desktop build exists; the launcher switches to the native build automatically once it's present.
+Both builds ship and come from the same source. The web build also runs from any web server, without the launcher.
 
 ### 13.13 Multiplayer Tables (DRAFT, started 2026-09-29)
 
-Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (the guarded salon north of the Conservatory): taking its empty chair (F / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor waits behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
+Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (behind the two guards off the Ballroom Casino, §4.3): taking its empty chair (F / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor waits behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
 
 **Connecting (host + join code).** No server to run or pay for.
 - **Host a table:** the player's launcher listens on TCP port **47724**, and the table's lobby shows a **join code**: the host's address, the port and a random session key, in 16 characters (`XXXX-XXXX-XXXX-XXXX`, Crockford base32).
@@ -1405,7 +1438,7 @@ Limit: during a hand the host's computer holds the deck (it has to deal it), so 
 flowchart LR
   P0["Phase 0<br/>Pre-production<br/><i>design lock · tech & art spikes</i>"]
   P1["Phase 1<br/>Foundations<br/><i>headless core: RNG, cards,<br/>rules engines, sim harness</i>"]
-  P2["Phase 2<br/>Vertical Slice<br/><i>Rotunda + Card Room + Salon,<br/>Blackjack & Roulette, 4 characters</i>"]
+  P2["Phase 2<br/>Vertical Slice<br/><i>Entrance Hall + Casino + Saloon,<br/>Blackjack & Roulette, 4 characters</i>"]
   P3["Phase 3<br/>Alpha<br/><i>all systems, all rooms greyboxed,<br/>T2 games, campaign skeleton</i>"]
   P4["Phase 4<br/>Beta<br/><i>content complete: T3 games,<br/>full cast & art, story, audio</i>"]
   P5["Phase 5<br/>Release<br/><i>polish, ratings, Steam</i>"]
@@ -1421,7 +1454,7 @@ flowchart LR
 
 #### Phase 0: Pre-production
 - [ ] Sign off this GDD (resolve the §17 open questions)
-- [x] **Render spike:** Heaps project, 360p target with nearest upscale, walk a greybox room, mouse look with y-shear *(done on WebGL; HashLink build still to do)*
+- [x] **Render spike:** Heaps project, 360p target with nearest upscale, walk a greybox room, mouse look with y-shear *(done, in the browser and in the native window; the frame is now 480 or 720 lines, §5.2)*
 - [ ] **Sprite spike:** 8-angle billboard from 5 drawn angles, face, wall and floor sprites, indexed texture + shade-LUT shader *(face sprites, palette swaps and shade LUT done; wall and floor sprites to do)*
 - [ ] **Seated view spike:** felt tableau + hands HUD + readable cards (validates §5.7)
 - [x] **RNG spike:** ChaCha20 passing RFC 8439 vectors *(interpreter and JS pass; HashLink still to run)*
@@ -1435,11 +1468,11 @@ flowchart LR
 - [ ] Game framework: `TableGame` interface, events, observation views
 - [ ] Rules engines: **Blackjack** and **Roulette** (table rules + common variants)
 - [ ] Sim harness v1 + economy sim skeleton
-- [ ] CI: builds, tests, determinism test, RNG lint *(tests, cross-target determinism check and `tools/lint_rng.py` exist; GitHub Actions workflow to do)*
+- [ ] CI: builds, tests, determinism test, RNG lint *(tests, cross-target determinism check and `tools/lint_rng.py` exist, and the release workflow runs the tests; a workflow for every change to do)*
 - **Exit:** RTP sims match theory. The determinism test passes. 100% rules test coverage for T1 games.
 
 #### Phase 2: Vertical Slice
-- [ ] Entrance Hall + Rotunda (cage, bar, Pemberton) + Card Room + part of the Grand Salon, at near-final art quality
+- [ ] Entrance Hall + Ballroom Casino (cage, Pemberton) + Saloon (bar), at near-final art quality
 - [ ] Front desk clerk (Mr. Quill): check-in saving and loading via the Guest Register
 - [ ] Blackjack and Roulette fully playable seated (bets, dealing, choreographed wheel)
 - [ ] Hands HUD. Walk and sit transitions.
@@ -1472,7 +1505,7 @@ flowchart LR
 - [ ] Bug fixing, playtest iteration, UX polish
 - [ ] Steam page, achievements, cloud saves, trailer
 - [ ] Age-rating submissions (ESRB/PEGI/IARC)
-- [ ] Linux and macOS builds. Steam Deck verification.
+- [ ] Linux build, notarized macOS build, Steam Deck verification *(an Apple Silicon build and launcher exist, §13.12)*
 - **Exit:** ship.
 
 #### Phase 6: Post-Launch
@@ -1546,11 +1579,11 @@ flowchart LR
 | # | Question | Recommendation |
 |---|---|---|
 | Q1 | Era and aesthetic? | 1920s Art Deco party in a Victorian-gothic manor ("The Gilded Hour") |
-| Q2 | Internal resolution: 640×360 or 480×270? | 640×360 (the "HD" in HD pixel; clean integer scales to 1080p, 1440p and 4K) |
+| Q2 | Internal resolution: 640×360 or 480×270? | **Resolved 2026-12-26:** screens are laid out on a 640×360 grid and drawn at 480 lines, or 720 as a setting (§5.2). |
 | Q3 | Story weight: light mystery or pure sandbox? | Light, optional mystery (§2.5) |
 | Q4 | Save-scum policy? | Persist RNG state (§7.8) |
 | Q5 | Can the player cheat? | Post-launch "Could." Catching cheaters is in scope for v1. |
-| Q6 | Platforms? | PC (Steam) first, with a web build for playtests. Consoles later. |
+| Q6 | Platforms? | PC (Steam) first, with a web build for playtests. Windows and Apple Silicon Macs have native builds. Consoles later. |
 | Q7 | Team size and timeline? | Needed to put dates on the roadmap |
 | Q8 | Multiplayer ever? | **Resolved 2026-09-29: yes, multiplayer tables** (host + join code, shared-seed dealing, §13.13). No shared manor for now. |
 | Q9 | Voices: VO barks, gibberish or text only? | Short VO barks + subtitles |
@@ -1604,6 +1637,7 @@ flowchart LR
 | 2026-12-26 | **The first manor is removed** from the game, the launcher's MAP button and Haxen, which reverses keeping it as `manor-original` (2026-12-25). It stays in git history. Small custom maps keep its textures, stairs and card table (§4.3, §13.6). | David |
 | 2026-12-26 | **Keyboard:** Q turns the player counterclockwise and E clockwise, and **F replaces E** as the interact key (§4.6). F also chooses in menus and at the tables, so the prompts always show one key. In ghost mode, X goes down instead of F (§4.8). | David (request), menus and X proposed |
 | 2026-12-26 | The new manor is released as **0.26.012**, for Windows, before the features of 0.26.005 (its own game window, in-game menu, resolution setting, direct PlayStation and Switch controllers, Haxen's Floors panel, the Mac build) are merged into it (§13.12). The build number skips ahead; the next release continues from 012. | David |
+| 2026-12-26 | **0.26.005's features and the new manor are merged into one game.** One map model: storeys, with every height in world meters. The format moves to version 3, which still reads 0.26.005's maps with `floors`, and Haxen gets its Floors panel back (§13.6). The redesigned manor is the one built-in map; what 0.26.005 added to the first manor (bedrooms, basement, salon) can be placed in custom maps (§4.1, §5.9). The mouse is captured for looking and Esc opens a game menu, as in 0.26.005, while Q, E and F work as in 0.26.012 (§4.6, §11.4). Everything is drawn into one frame at 480 or 720 lines (§5.2). Both the native and the web build ship, and the launcher plays the native one first (§13.1, §13.12). | David (request), details proposed |
 
 ---
 

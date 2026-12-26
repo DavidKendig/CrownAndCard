@@ -16,7 +16,7 @@ The masked gentleman and the lady, walking. The game's own standing guests were 
 
 Each sheet has eight steps of one round of the walk, four across and two down, in 384 × 512 cells. The figure is 430 pixels tall, with the hips 192 pixels from the cell's left edge and the soles on line 474. The right heel lands in step 1 and the left heel in step 5, in all five views.
 
-`python tools/build_walk.py` turns them into `res/sprites/male_guest_walk.png` and `female_guest_walk.png`, and prints how well their sizes agree with the standing figures. `haxe tests-sprites.hxml` checks the result.
+`python tools/build_walk.py` turns them into `res/sprites/male_guest_walk.png` and `female_guest_walk.png`, with a sheet of each at twice the size (`_2x`) for a render resolution of 720 lines, and prints how well their sizes agree with the standing figures. `haxe tests-sprites.hxml` checks the result.
 
 ## Claude Van Darn
 
@@ -41,4 +41,4 @@ Each animation source has eight frames, four across and two down, in 384 × 512 
 | 7 | Tugs his tunic straight | | Twirls it |
 | 8 | At rest | | Nods |
 
-Run `python tools/build_legionnaire.py` from the project root to add the manor's chair, map the colors to the game palette and rebuild the three PNGs in `res/sprites/`. The builder derives both breathing frames from the resting poses. See [the row guide](../../res/sprites/POSES.md#claude-van-darn) for the in-game order.
+Run `python tools/build_legionnaire.py` from the project root to add the manor's chair, map the colors to the game palette and rebuild the three PNGs in `res/sprites/` and their `_2x` versions. The builder derives both breathing frames from the resting poses. See [the row guide](../../res/sprites/POSES.md#claude-van-darn) for the in-game order.

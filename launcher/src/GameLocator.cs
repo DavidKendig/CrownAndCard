@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+#if !MACOS
 using Microsoft.Win32;
+#endif
 
 namespace CrownAndCard.Launcher;
 
@@ -25,31 +27,92 @@ sealed class GamePlan
 	/** HashLink bytecode file, when running through hl.exe. **/
 	public string? Bytecode;
 
+	/** Why this isn't the kind of build the player asked for, or null. **/
+	public string? Fallback;
+
 	public string Describe() => Kind switch
 	{
-		GameKind.Native when Bytecode != null => $"HashLink build: {Bytecode}",
-		GameKind.Native => $"Desktop build: {Path}",
-		_ => $"Web build: {Path}",
-	};
+		GameKind.Native when Bytecode != null => $"Native window (HashLink): {Bytecode}",
+		GameKind.Native => $"Native window: {Path}",
+		_ => $"Browser window: {Path}",
+	} + (Fallback != null ? $"  ({Fallback})" : "");
 }
 
 /** Finds the game next to the launcher (or in the folder set in Settings) and a browser for the web build. **/
 static class GameLocator
 {
-	public static GamePlan? Find(string overridePath)
+	/**
+		The native build when `preferNative` and there is one, otherwise the web
+		build, otherwise whichever exists. Native: CrownAndCard.exe, or HashLink
+		bytecode (game.hl) with hl.exe beside it, in the folder or its native\
+		subfolder; a developer's hl.exe on PATH also runs a bare native\game.hl.
+	**/
+	public static GamePlan? Find(string overridePath, bool preferNative)
 	{
+		GamePlan? native = null, web = null;
 		foreach (var dir in CandidateDirs(overridePath))
 		{
-			var exe = Path.Combine(dir, "CrownAndCard.exe");
-			if (File.Exists(exe))
-				return new GamePlan { Kind = GameKind.Native, Path = exe };
-			var hl = Path.Combine(dir, "hl.exe");
-			var bytecode = Path.Combine(dir, "game.hl");
-			if (File.Exists(hl) && File.Exists(bytecode))
-				return new GamePlan { Kind = GameKind.Native, Path = hl, Bytecode = bytecode };
-			foreach (var web in new[] { Path.Combine(dir, "web"), dir })
-				if (File.Exists(Path.Combine(web, "index.html")) && File.Exists(Path.Combine(web, "game.js")))
-					return new GamePlan { Kind = GameKind.Web, Path = Path.GetFullPath(web) };
+			native ??= FindNative(dir);
+			web ??= FindWeb(dir);
+		}
+		var plan = preferNative ? native ?? web : web ?? native;
+		if (plan != null && plan.Kind != (preferNative ? GameKind.Native : GameKind.Web))
+			plan.Fallback = preferNative ? "no native build found" : "no web build found";
+		return plan;
+	}
+
+	static GamePlan? FindNative(string dir)
+	{
+#if MACOS
+		// The HL/C build for Apple Silicon (tools/build_mac.sh): native/mac/game, with libhl beside it.
+		foreach (var d in new[] { Path.Combine(dir, "native", "mac"), Path.Combine(dir, "mac") })
+		{
+			var game = Path.Combine(d, "game");
+			if (File.Exists(game) && File.Exists(Path.Combine(d, "libhl.dylib")))
+				return new GamePlan { Kind = GameKind.Native, Path = Path.GetFullPath(game) };
+		}
+		return null;
+#else
+		var exe = Path.Combine(dir, "CrownAndCard.exe");
+		if (File.Exists(exe))
+			return new GamePlan { Kind = GameKind.Native, Path = exe };
+		foreach (var d in new[] { dir, Path.Combine(dir, "native") })
+		{
+			var bytecode = Path.Combine(d, "game.hl");
+			if (!File.Exists(bytecode))
+				continue;
+			var hl = Path.Combine(d, "hl.exe");
+			if (!File.Exists(hl))
+				hl = OnPath("hl.exe") ?? "";
+			if (hl.Length > 0)
+				return new GamePlan { Kind = GameKind.Native, Path = Path.GetFullPath(hl), Bytecode = Path.GetFullPath(bytecode) };
+		}
+		return null;
+#endif
+	}
+
+	static GamePlan? FindWeb(string dir)
+	{
+		foreach (var web in new[] { Path.Combine(dir, "web"), dir })
+			if (File.Exists(Path.Combine(web, "index.html")) && File.Exists(Path.Combine(web, "game.js")))
+				return new GamePlan { Kind = GameKind.Web, Path = Path.GetFullPath(web) };
+		return null;
+	}
+
+	static string? OnPath(string exe)
+	{
+		foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+		{
+			try
+			{
+				var path = Path.Combine(dir.Trim().Trim('"'), exe);
+				if (dir.Trim().Length > 0 && File.Exists(path))
+					return path;
+			}
+			catch (ArgumentException)
+			{
+				// A malformed PATH entry.
+			}
 		}
 		return null;
 	}
@@ -72,6 +135,12 @@ static class GameLocator
 			yield return Path.GetFullPath(overridePath);
 			yield break;
 		}
+#if MACOS
+		// A packaged app keeps the game in Contents/Resources/game.
+		var resources = Path.GetFullPath(Path.Combine(Paths.ExeDir, "..", "Resources", "game"));
+		if (Directory.Exists(resources))
+			yield return resources;
+#endif
 		var d = new DirectoryInfo(Paths.ExeDir);
 		for (int i = 0; i < 5 && d != null; i++, d = d.Parent)
 		{
@@ -87,6 +156,24 @@ static class GameLocator
 		the game until the player picks "Use game controls" (§13.12).
 	**/
 	public static string? FindBrowser() => FindChrome() ?? FindEdge();
+
+#if MACOS
+	static string? FindChrome() => FindMacApp("Google Chrome");
+
+	static string? FindEdge() => FindMacApp("Microsoft Edge");
+
+	/** The executable inside /Applications/<name>.app (or ~/Applications). **/
+	static string? FindMacApp(string name)
+	{
+		foreach (var apps in new[] { "/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications") })
+		{
+			var path = Path.Combine(apps, name + ".app", "Contents", "MacOS", name);
+			if (File.Exists(path))
+				return path;
+		}
+		return null;
+	}
+#else
 
 	static string? FindChrome() =>
 		AppPath("chrome.exe") ?? FirstExisting(@"Google\Chrome\Application\chrome.exe",
@@ -117,4 +204,5 @@ static class GameLocator
 		}
 		return null;
 	}
+#endif
 }

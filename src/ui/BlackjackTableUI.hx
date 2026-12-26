@@ -88,6 +88,17 @@ class BlackjackTableUI extends h2d.Object {
 	/** Reveal step of the card dealt with sequence number `order` (the hole card's flip is a step too). **/
 	function stepOf(order:Int):Int return order + (game.holeRevealed && order >= game.holeRevealOrder ? 1 : 0);
 
+	/** No round is being played, or its cards are all down. **/
+	function betweenRounds():Bool return game.phase == Betting || (game.phase == RoundOver && !dealing);
+
+	/** What the player can choose now. **/
+	function offered():Array<String> {
+		if (dealing) return [];
+		if (betweenRounds()) return [game.purse < Blackjack.MIN_BET ? "Accept Pemberton's marker" : "Deal", "Leave table"];
+		if (game.phase == Insurance) return ["No insurance", 'Insurance (${game.hands[0].bet >> 1})'];
+		return [for (a in game.legal()) (a : String)];
+	}
+
 	public function update(w:Int, dt:Float, input:MenuInput):Void {
 		var cx = w / 2;
 		felt.x = Math.round(cx - FELT_W / 2);
@@ -104,19 +115,11 @@ class BlackjackTableUI extends h2d.Object {
 		shoeText.x = Math.round(Math.min(w - 6, cx + FELT_W / 2 - 44) - shoeText.textWidth);
 		shoeText.y = 3;
 
-		var phase = game.phase;
-		var betting = phase == Betting || (phase == RoundOver && settled);
+		var betting = betweenRounds();
 		var broke = betting && game.purse < Blackjack.MIN_BET;
-		var opts:Array<String>, usable:Array<Bool> = null;
-		if (!settled) opts = [];
-		else if (broke) opts = ["Accept Pemberton's marker", "Leave table"];
-		else if (betting) {
-			opts = ["Deal", "Leave table"];
-			usable = [game.canBet(bet), true];
-		} else if (phase == Insurance) opts = ["No insurance", 'Insurance (${game.hands[0].bet >> 1})'];
-		else opts = [for (a in game.legal()) (a : String)];
+		var opts = offered();
 		actions = opts;
-		choices.set(opts, usable);
+		choices.set(opts, betting && !broke ? [game.canBet(bet), true] : null);
 		choices.visible = opts.length > 0;
 		if (settled) {
 			if (betting && !broke && (input.up || input.down)) {
@@ -124,7 +127,8 @@ class BlackjackTableUI extends h2d.Object {
 				clampBet();
 			}
 			choices.handle(input);
-			if (input.back && betting) onLeave();
+			// Asked again: a deal in this same frame has to be played out first.
+			if (input.back && betweenRounds()) onLeave();
 		}
 		choices.layout(cx, 300);
 
@@ -193,6 +197,8 @@ class BlackjackTableUI extends h2d.Object {
 
 	function choose(i:Int):Void {
 		var label = actions[i];
+		// A second click in one frame can land on a choice that's already gone.
+		if (offered().indexOf(label) < 0) return;
 		switch label {
 			case "Deal":
 				if (game.canBet(bet)) {
@@ -272,10 +278,14 @@ class BlackjackTableUI extends h2d.Object {
 		b.y = Math.round(y);
 	}
 
-	/** The authored felt, reduced to the 360p grid with its chip rack cleared for the dealer's cards. **/
-	static function feltTile(palette:Palette):h2d.Tile {
+	/** The authored felt, reduced to the render resolution with its chip rack cleared for the dealer's cards. **/
+	static function feltTile(palette:Palette):h2d.Tile
+		return render.Resolution.tile(FELT_W, FELT_H, (pw, ph) -> feltPixels(palette, pw, ph));
+
+	/** The felt at `fw` × `fh` pixels (the render resolution). **/
+	static function feltPixels(palette:Palette, fw:Int, fh:Int):hxd.Pixels {
 		var src = hxd.Res.load("materials/blackjack-table.png").toImage().getPixels();
-		var px = hxd.Pixels.alloc(FELT_W, FELT_H, hxd.PixelFormat.RGBA);
+		var px = hxd.Pixels.alloc(fw, fh, hxd.PixelFormat.RGBA);
 		var snapped = new Map<Int, Int>();
 		function snap(c:Int):Int {
 			var key = c & 0xFCFCFC;
@@ -297,8 +307,8 @@ class BlackjackTableUI extends h2d.Object {
 				fn++;
 			}
 		var feltColor = snap((Std.int(fr / fn) << 16) | (Std.int(fg / fn) << 8) | Std.int(fb / fn));
-		var sx = src.width / FELT_W, sy = src.height / FELT_H;
-		for (y in 0...FELT_H) for (x in 0...FELT_W) {
+		var sx = src.width / fw, sy = src.height / fh;
+		for (y in 0...fh) for (x in 0...fw) {
 			var r = 0, g = 0, b = 0, n = 0;
 			for (yy in Std.int(y * sy)...Std.int((y + 1) * sy)) for (xx in Std.int(x * sx)...Std.int((x + 1) * sx)) {
 				var c = src.getPixel(xx, yy);
@@ -311,14 +321,12 @@ class BlackjackTableUI extends h2d.Object {
 		}
 		// Clear the chip rack for the dealer's cards: re-lay plain felt from the clear band
 		// to its left, mirrored back and forth so the weave has no seams.
-		var x0 = Std.int(FELT_W * .30), x1 = Std.int(FELT_W * .70), y0 = Std.int(FELT_H * .05), y1 = Std.int(FELT_H * .235);
-		var c0 = Std.int(FELT_W * .115), c1 = Std.int(FELT_W * .29), cw = c1 - c0;
+		var x0 = Std.int(fw * .30), x1 = Std.int(fw * .70), y0 = Std.int(fh * .05), y1 = Std.int(fh * .235);
+		var c0 = Std.int(fw * .115), c1 = Std.int(fw * .29), cw = c1 - c0;
 		for (y in y0...y1) for (x in x0...x1) {
 			var k = (x - x0) % (2 * cw);
 			px.setPixel(x, y, px.getPixel(k < cw ? c0 + k : c1 - 1 - (k - cw), y));
 		}
-		var tex = h3d.mat.Texture.fromPixels(px);
-		tex.filter = Nearest;
-		return h2d.Tile.fromTexture(tex);
+		return px;
 	}
 }

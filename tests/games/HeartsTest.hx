@@ -95,4 +95,20 @@ class HeartsTest extends utest.Test {
 		Assert.equals(Playing, g.phase);
 		for (c in toPass) Assert.isTrue(g.hands[1].indexOf(c) >= 0); // left neighbor
 	}
+
+	/** After a game that's over, "New game" deals again, with nothing on the score. **/
+	function testANewGameAfterOneIsOver() {
+		var g = dealWith(h("2c 3c 4c Kh")), dealt = [for (hand in g.hands) hand.copy()];
+		for (s in 0...4) g.scores[s] = Hearts.ENDING_SCORE - 1 - s * 30;
+		while (g.phase == Playing) g.play(g.turn, g.legalPlays(g.turn)[0]);
+		Assert.equals(GameOver, g.phase);
+		Assert.raises(() -> g.startHand(dealt));
+		g.newGame();
+		Assert.same([0, 0, 0, 0], g.scores);
+		Assert.equals(-1, g.winner);
+		g.startHand(dealt);
+		Assert.equals(1, g.handNumber);
+		Assert.equals(Passing, g.phase);
+		Assert.equals(Left, g.passDirection);
+	}
 }

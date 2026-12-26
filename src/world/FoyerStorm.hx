@@ -83,7 +83,7 @@ class FoyerStorm {
 		}
 		function finish(b:MeshBuilder, tex:h3d.mat.Texture, outside:Bool, cutout:Bool=false):BuildShader {
 			var m=mesh(b,tex,1,cutout), sh=m.material.mainPass.getShader(BuildShader);
-			if(outside) { sh.visibility=.12; exterior.push(sh); sh.shareStorm(light,1,true); } else frames.push(sh);
+			if(outside) { sh.visibility=.12; exterior.push(sh); sh.shareStorm(light,1); } else frames.push(sh);
 			return sh;
 		}
 		// Maps with baked light use the painted surfaces, each at its own scale.
@@ -141,24 +141,13 @@ class FoyerStorm {
 		glassMesh.material.mainPass.getShader(BuildShader).visibility=0;
 
 		function texture(name:String):h3d.mat.Texture
-			return painted ? textures.get(name) : FoyerArt.surface("materials/courtyard-"+name+".png",palette,256,256).toIndexTexture(false,true);
+			return painted ? textures.get(name) : FoyerArt.texture(false,true,"materials/courtyard-"+name+".png",palette,256,256);
 		var ground=new MeshBuilder(), fence=new MeshBuilder(), earth=painted?textures.span("gravel"):[1.,1.];
 		if(painted) {
 			spans.set(ground,earth);
 			spans.set(fence,textures.span("iron"));
 		}
-		if(map.hasCellar()) {
-			// Leave out the ground under the house, which would cut across stairs going down.
-			var w=map.width,h=map.height;
-			box(ground,west,-70,-.3,east,0,-.08,9);
-			box(ground,west,h,-.3,east,h+45,-.08,9);
-			box(ground,west,0,-.3,0,h,-.08,9);
-			box(ground,w,0,-.3,east,h,-.08,9);
-			for(cy in 0...h) for(cx in 0...w) if(map.stackAt(cx,cy).length==0)
-				ground.quad(new Point(cx,cy+1,-.08),new Point(cx+1,cy+1,-.08),new Point(cx+1,cy,-.08),new Point(cx,cy,-.08),
-					new UV(cx/earth[0],(-cy-1)/earth[1]),new UV((cx+1)/earth[0],(-cy-1)/earth[1]),new UV((cx+1)/earth[0],-cy/earth[1]),new UV(cx/earth[0],-cy/earth[1]),
-					new Point(0,0,1),9);
-		} else box(ground,Math.min(center-65,west+10),-70,-.3,Math.max(center+65,east-10),map.height+40,-.08,9);
+		layGround(ground,(x0,y0,x1,y1)->box(ground,x0,y0,-.3,x1,y1,GROUND,9),earth[0],earth[1],west,-70,east,map.height+45);
 		finish(ground,texture("gravel"),true);
 		// Wet slate paths and low hedges have real depth and parallax through every pane.
 		var path=new MeshBuilder(), hedge=new MeshBuilder(), puddles=new MeshBuilder(), planted:Array<Float>=[];
@@ -225,7 +214,7 @@ class FoyerStorm {
 			strip(path,6,8,-.075,-.045,5,1,0);
 		}
 		// Rooms open to the grounds look out over a garden of their own.
-		var gardens=StormLight.rooms(map,"open");
+		var gardens=[for(room in StormLight.openRooms(map)) if(onFirstStorey(room)) room];
 		for(g in gardens) {
 			var mid=(g.x0+g.x1)/2;
 			box(path,mid-2,g.y1,-.075,mid+2,g.y1+22,-.045,5);
@@ -273,34 +262,36 @@ class FoyerStorm {
 		}
 		finish(fence,texture("iron"),true);
 		// Transparent trees share the game's palette and upright face-sprite rendering.
-		var treeTextures=[for(name in ["cedar","cypress"])
-			FoyerArt.surface("sprites/tall-"+name+".png",palette,256,512,0,1,true).toIndexTexture(true,false)];
-		for(i in 0...36) {
-			// Staggered rows give the silhouettes real depth beyond each window.
-			var x=center-48+(i%12)*8+fx.nextFloat()*3, y=-18-Std.int(i/12)*12-fx.nextFloat()*5;
-			var height=12+fx.nextFloat()*7;
-			var tree=new render.BuildSprite(treeTextures[i%2],lut,1,height*.5,height,parent);
-			tree.setPosition(x,y,-.25); tree.shader.visibility=.16; tree.shader.shareStorm(light,1,true);
+		var treeTextures=[for(name in ["tall-cedar","tall-cypress"].concat(CourtyardTrees.SPECIALS))
+			name => FoyerArt.texture(true,false,"sprites/"+name+".png",palette,256,512,0,1,true)];
+		function plant(name:String,flipped:Bool,x:Float,y:Float,height:Float,visibility:Float):Void {
+			var tree=new render.BuildSprite(treeTextures.get(name),lut,1,height*.5,height,parent);
+			tree.mesh.scaleX=flipped ? -1 : 1;
+			tree.setPosition(x,y,-.25); tree.shader.visibility=visibility; tree.shader.shareStorm(light,1);
 			exterior.push(tree.shader); trees.push(tree);
 		}
-		for(i in 0...36) {
+		// The first ones are this visit's own mix; any more take turns.
+		function own(i:Int,x:Float,y:Float,height:Float,visibility:Float):Void
+			plant(CourtyardTrees.textureName(i),CourtyardTrees.flipped(i),x,y,height,visibility);
+		function more(i:Int,x:Float,y:Float,height:Float,visibility:Float):Void
+			plant(i%2==0 ? "tall-cedar" : "tall-cypress",CourtyardTrees.flipped(i%CourtyardTrees.TOTAL),x,y,height,visibility);
+		for(i in 0...CourtyardTrees.ROW_COUNT) {
+			// Staggered rows give the silhouettes real depth beyond each window.
+			var x=center-48+(i%12)*8+fx.nextFloat()*3, y=-18-Std.int(i/12)*12-fx.nextFloat()*5;
+			own(i,x,y,12+fx.nextFloat()*7,.16);
+		}
+		for(i in 0...CourtyardTrees.ROW_COUNT) {
 			var east=i<24;
 			var x=east?map.width+4+Std.int(i/12)*10+fx.nextFloat()*3:center-30+(i-24)*7;
 			var y=east?-5+(i%12)*5:map.height+7+fx.nextFloat()*8;
-			var height=12+fx.nextFloat()*7;
-			var tree=new render.BuildSprite(treeTextures[i%2],lut,1,height*.5,height,parent);
-			tree.setPosition(x,y,-.25); tree.shader.visibility=.12; tree.shader.shareStorm(light,1,true);
-			exterior.push(tree.shader); trees.push(tree);
+			own(i+CourtyardTrees.ROW_COUNT,x,y,12+fx.nextFloat()*7,.12);
 		}
 		for(g in gardens) for(i in 0...30) {
 			// Behind the garden fence, then down both sides of the lawns.
 			var mid=(g.x0+g.x1)/2, side=i%2==0?-1:1;
 			var x=i<14 ? mid-46+i*7+fx.nextFloat()*3 : mid+side*(16+Std.int((i-14)/2)*5+fx.nextFloat()*3);
 			var y=i<14 ? g.y1+27+fx.nextFloat()*7 : g.y1+17+fx.nextFloat()*4;
-			var height=11+fx.nextFloat()*8;
-			var tree=new render.BuildSprite(treeTextures[i%2],lut,1,height*.5,height,parent);
-			tree.setPosition(x,y,-.25); tree.shader.visibility=.12; tree.shader.shareStorm(light,1,true);
-			exterior.push(tree.shader); trees.push(tree);
+			more(i,x,y,11+fx.nextFloat()*8,.12);
 		}
 		if(westward) {
 			// Two staggered rows beyond the west railings, turning the corner to meet the ones in front.
@@ -310,12 +301,7 @@ class FoyerStorm {
 				for(i in 0...Std.int((map.height+40)/8)) spots.push({x:courtWest-3-row*11-wood.nextFloat()*5,y:-14+i*8+row*4+wood.nextFloat()*3});
 				for(i in 0...Std.int((center-48-courtWest+10)/8)) spots.push({x:courtWest-10+i*8+row*4+wood.nextFloat()*3,y:-18-row*12-wood.nextFloat()*5});
 			}
-			for(i in 0...spots.length) {
-				var height=12+wood.nextFloat()*7;
-				var tree=new render.BuildSprite(treeTextures[i%2],lut,1,height*.5,height,parent);
-				tree.setPosition(spots[i].x,spots[i].y,-.25); tree.shader.visibility=.16; tree.shader.shareStorm(light,1,true);
-				exterior.push(tree.shader); trees.push(tree);
-			}
+			for(i in 0...spots.length) more(i,spots[i].x,spots[i].y,12+wood.nextFloat()*7,.16);
 		}
 		var dome=new MeshBuilder();
 		// A sky enclosure must not put an opaque front face across the windows.
@@ -359,19 +345,33 @@ class FoyerStorm {
 					new UV(0,0),new UV((y1-y0)*.2,0),new UV((y1-y0)*.2,5),new UV(0,5),new Point(1,0,0),2);
 			}
 			var m=mesh(b,rainTex,1,true),sh=m.material.mainPass.getShader(BuildShader);
-			sh.visibility=.15; sh.shareStorm(light,WET,true); rain.push(sh);
+			sh.visibility=.15; sh.shareStorm(light,WET); rain.push(sh);
+		}
+		// Over a glass roof, leaving out whatever part of the house rises above it.
+		function overhead(b:MeshBuilder,x0:Float,x1:Float,y:Float,base:Float):Void {
+			var from=-1.;
+			for(x in Std.int(x0)...Std.int(x1)+1) {
+				var open=x<x1 && RainShelter.base(map,x+.5,y)<=base+.01;
+				if(open && from<0) from=x;
+				if(open || from<0) continue;
+				var u0=(from-x0)/(x1-x0)*4,u1=(x-x0)/(x1-x0)*4;
+				b.quad(new Point(from,y,24),new Point(x,y,24),new Point(x,y,base),new Point(from,y,base),
+					new UV(u0,0),new UV(u1,0),new UV(u1,4),new UV(u0,4),new Point(0,1,0),2);
+				from=-1;
+			}
 		}
 		// Rain sheets sit outside glazed rooms, including above their roofs.
-		for(room in StormLight.rooms(map,"glass")) {
+		for(room in StormLight.glassRooms(map)) {
 			var x0=room.x0,y0=room.y0,x1=room.x1,y1=room.y1;
 			for(i in 0...6) {
 				var b=new MeshBuilder(),gap=1+i*2;
 				shelteredSheet(b,x0-6,y0-gap,x1+6,y0-gap);
 				shelteredSheet(b,x0-6,y1+gap,x1+6,y1+gap);
 				shelteredSheet(b,x1+gap,y0-6,x1+gap,y1+6);
-				panel(b,x0,x1,y0+(y1-y0)*i/6,room.top+.2,24,2,4,4);
+				shelteredSheet(b,x0-gap,y0-6,x0-gap,y1+6);
+				overhead(b,x0,x1,y0+(y1-y0)*i/6,room.top+.2);
 				var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-				sh.visibility=.1;sh.shareStorm(light,WET,true);rain.push(sh);
+				sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
 			}
 		}
 		// And outside the windows that don't look south or west from the edge of the map.
@@ -382,27 +382,27 @@ class FoyerStorm {
 				if(r.axis==0) shelteredSheet(b,out,a0,out,a1) else shelteredSheet(b,a0,out,a1,out);
 			}
 			var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-			sh.visibility=.1;sh.shareStorm(light,WET,true);rain.push(sh);
+			sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
 		}
 		// Under an open roof the rain starts at the eaves, on every side that isn't house.
-		for(room in gardens) for(i in 0...7) {
+		for(room in StormLight.openRooms(map)) for(i in 0...7) {
 			var b=new MeshBuilder(),gap=.6+i*2.5;
 			shelteredSheet(b,room.x0-22,room.y1+gap,room.x1+22,room.y1+gap);
 			shelteredSheet(b,room.x0-gap,room.y0+.02,room.x0-gap,room.y1+18);
 			shelteredSheet(b,room.x1+gap,room.y0+.02,room.x1+gap,room.y1+18);
 			var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-			sh.visibility=.1;sh.shareStorm(light,WET,true);rain.push(sh);
+			sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
 		}
 	}
 
-	/** Lets lightning into everything built so far. Rooms it can't reach are marked in their own geometry when lights are baked. **/
-	public function lightWorld(shaders:Array<BuildShader>, baked:Bool):Void
-		for(sh in shaders) sh.shareStorm(light,baked?1:0);
+	/** Lets lightning into everything built so far, wherever it can reach. **/
+	public function lightWorld(shaders:Array<BuildShader>):Void
+		for(sh in shaders) sh.shareStorm(light);
 
 	function shareOpenings():Void {
+		light.mapCells(map.width,map.height,StormLight.cells(map),StormLight.roofs(map));
 		for(i in 0...openings.length) {
 			var o=openings[i];
-			light.rooms[i].set(o.x0,o.y0,o.x1,o.y1);
 			light.panes[i].set(o.a0,o.a1,o.b0,o.b1);
 			light.grids[i].set(o.axis,o.at,o.barsA,o.barsB);
 			light.bars[i].set(o.fromA,o.fromB,o.barHalf,o.reach);
@@ -410,6 +410,15 @@ class FoyerStorm {
 		}
 		var posts=StormLight.posts(map);
 		for(i in 0...posts.length) light.posts[i].set(posts[i].x,posts[i].y,posts[i].radius,posts[i].top);
+	}
+
+	/** Whether an open room is on the first storey, where it has a garden outside. **/
+	function onFirstStorey(room:StormLight.AiryRoom):Bool {
+		for(cy in Std.int(room.y0)...Std.int(room.y1)) for(cx in Std.int(room.x0)...Std.int(room.x1)) {
+			var s=map.sectorAt(cx,cy);
+			if(s!=null && s.wallTex=="open" && s.floorZ<room.top && s.ceilZ>room.floor) return true;
+		}
+		return false;
 	}
 
 	/** Whether a cell is clear of the house and its walls. **/
@@ -439,7 +448,7 @@ class FoyerStorm {
 			var a=i==0?yaw+(fx.nextFloat()-.5)*.5:yaw+(fx.nextFloat()-.5)*(.6+i*.3);
 			for(rise in [.12,.45,.9]) {
 				var level=Math.cos(rise);
-				for(o in openings) if(StormLight.reaches(o,x,y,z+1.6,Math.cos(a)*level,Math.sin(a)*level,Math.sin(rise))) return a;
+				if(StormLight.reaches(map,x,y,z+1.6,Math.cos(a)*level,Math.sin(a)*level,Math.sin(rise))) return a;
 			}
 		}
 		return first;
@@ -472,7 +481,7 @@ class FoyerStorm {
 	}
 
 	public function update(dt:Float,x:Float,y:Float,z:Float,yaw:Float):Void {
-		for(tree in trees) tree.update(x,y);
+		for(tree in trees) tree.turnTo(x,y);
 		elapsed+=dt; strikeAge=frozen==null?strikeAge+dt:frozen;
 		var due=frozen==null?clock.update(dt):null;
 		if(due!=null) start(new Strike(due,aim(x,y,z,yaw),fx));
@@ -509,5 +518,35 @@ class FoyerStorm {
 	function onWindowEvent(event:hxd.Event):Void {
 		// Stop immediately even if the browser suspends the next animation frame.
 		if(event.kind==EFocusLost && settings.muteInBackground) audio.stop();
+	}
+
+	/** Just under the floors, so nothing shows through them. **/
+	static inline var GROUND=-.08;
+
+	/**
+		The courtyard gravel: a `slab` just under ground level, out to the edges.
+		Under the manor itself it stops wherever any storey has a room below
+		ground (a stairwell, a cellar), so looking down the stairs or up in a
+		cellar never meets it. Under the rest of the building only its top is
+		laid, which the floors above hide anyway. One repeat of its texture is
+		`wide` × `deep` meters.
+	**/
+	function layGround(b:MeshBuilder,slab:(x0:Float,y0:Float,x1:Float,y1:Float)->Void,wide:Float,deep:Float,x0:Float,y0:Float,x1:Float,y1:Float):Void {
+		var w=map.width,h=map.height;
+		slab(x0,y0,x1,0);
+		slab(x0,h,x1,y1);
+		slab(x0,0,0,h);
+		slab(w,0,x1,h);
+		for(cy in 0...h) {
+			var run=-1;
+			for(cx in 0...w+1) {
+				var laid=cx<w && !Lambda.exists(map.stackAt(cx,cy),s->s.floorZ<-.01);
+				if(laid && run<0) run=cx;
+				if(laid || run<0) continue;
+				b.quad(new Point(run,cy,GROUND),new Point(cx,cy,GROUND),new Point(cx,cy+1,GROUND),new Point(run,cy+1,GROUND),
+					new UV(run/wide,-cy/deep),new UV(cx/wide,-cy/deep),new UV(cx/wide,(-cy-1)/deep),new UV(run/wide,(-cy-1)/deep),new Point(0,0,1),9);
+				run=-1;
+			}
+		}
 	}
 }

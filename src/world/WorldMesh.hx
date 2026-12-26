@@ -2,8 +2,11 @@
 package world;
 
 import art.WorldTextures;
+import h3d.col.Point;
+import h3d.prim.UV;
 import render.BuildShader;
 import render.MeshBuilder;
+import world.GridMap.Prop;
 import world.GridMap.Sector;
 
 /**
@@ -13,6 +16,9 @@ import world.GridMap.Sector;
 **/
 class WorldMesh {
 	final builders = new Map<String, MeshBuilder>();
+
+	/** Art that isn't among the world's textures (see `picture`). **/
+	final pictures = new Map<String, {texture:h3d.mat.Texture, cutOut:Bool}>();
 	final textures:WorldTextures;
 	final shadeLut:h3d.mat.Texture;
 	final defaultVisibility:Float;
@@ -43,13 +49,41 @@ class WorldMesh {
 		sheltered = baked && !StormLight.reachesRoom(map, room) ? 1 : 0;
 	}
 
+	/** The next surfaces stand in the open, where lightning always reaches. They fade with distance the way `room` does. **/
+	public function enterOutdoors(room:Null<Sector>):Void {
+		visibility = room == null || room.visibility == null ? 1 : room.visibility / defaultVisibility;
+		sheltered = 0;
+	}
+
+	/** Sets the room to the one a prop stands or hangs in, and returns it. **/
+	public function enterProp(map:GridMap, p:Prop):Null<Sector> {
+		var x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2, s = map.roomAt(x, y, (p.baseZ == null ? 0. : p.baseZ) + .05);
+		if (s == null) s = map.sectorAtWorld(x, y);
+		enter(map, s);
+		return s;
+	}
+
 	/** Meters one repeat of a texture covers in this map. **/
 	public inline function span(key:String):Array<Float> return textures.span(key);
 
 	public function get(key:String):MeshBuilder {
+		if (!builders.exists(key)) textures.get(key); // an unknown name should fail here, next to whatever used it
+		return batch(key);
+	}
+
+	/**
+		The mesh for a picture that a fixture or prop brings along. `name` tells
+		it from the others, and `texture` makes it the first time. A cut-out one
+		shows what's behind its clear pixels.
+	**/
+	public function picture(name:String, texture:() -> h3d.mat.Texture, cutOut = false):MeshBuilder {
+		if (!pictures.exists(name)) pictures.set(name, {texture: texture(), cutOut: cutOut});
+		return batch(name);
+	}
+
+	function batch(key:String):MeshBuilder {
 		var b = builders.get(key);
 		if (b == null) {
-			textures.get(key); // an unknown name should fail here, next to whatever used it
 			b = new MeshBuilder();
 			b.light = light;
 			builders.set(key, b);
@@ -57,6 +91,16 @@ class WorldMesh {
 		b.visibility = visibility;
 		b.sheltered = sheltered;
 		return b;
+	}
+
+	/** A quad with light read at each corner, a little way along its normal. **/
+	public static function face(to:MeshBuilder, a:Point, b:Point, c:Point, d:Point, ua:UV, ub:UV, uc:UV, ud:UV, n:Point, shade:Float):Void {
+		if (to.light == null) {
+			to.quad(a, b, c, d, ua, ub, uc, ud, n, shade);
+			return;
+		}
+		inline function lit(p:Point) return shade - to.light(p.x + n.x * .15, p.y + n.y * .15, p.z + n.z * .15);
+		to.quadLit(a, b, c, d, ua, ub, uc, ud, n, lit(a), lit(b), lit(c), lit(d));
 	}
 
 	/** A box in the current room, with each painted texture at its own scale. **/
@@ -85,7 +129,8 @@ class WorldMesh {
 			mat.mainPass.enableLights = false;
 			mat.shadows = false;
 			mat.mainPass.culling = None;
-			var shader = new BuildShader(textures.get(key), shadeLut, false);
+			var picture = pictures.get(key);
+			var shader = picture == null ? new BuildShader(textures.get(key), shadeLut, false) : new BuildShader(picture.texture, shadeLut, picture.cutOut);
 			if (key == "glass") {
 				mat.blendMode = Alpha;
 				mat.mainPass.depthWrite = false;

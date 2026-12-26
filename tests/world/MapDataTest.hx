@@ -63,6 +63,111 @@ class MapDataTest extends utest.Test {
 		Assert.isFalse(level.atTable(32, 24, Math.PI / 2));
 	}
 
+	/** Rooms like release 0.26.005's: a kitchen, a salon, a bathroom, a library and bedrooms, over a basement. **/
+	static function annex():MapFile {
+		var m = MapData.blank("Annex", 40, 24);
+		m.sectors[0].ceilZ = 4;
+		m.sectors[0].floorTex = "kitchenTile";
+		for (key in ["s", "d"]) {
+			var room:SectorDef = Reflect.copy(m.sectors[0]);
+			room.key = key;
+			room.name = key == "s" ? "Stairwell" : "Basement";
+			room.floorZ = -3.6;
+			if (key == "d") room.ceilZ = -.2;
+			room.floorTex = "basementFloor";
+			room.ceilTex = "basementCeiling";
+			room.wallTex = room.upperTex = "basementWall";
+			m.sectors.push(room);
+		}
+		// The stairs (x 30-32) go down north to a basement with a boiler against its north wall.
+		m.rows = [for (i => r in m.rows) i == 0 || i == 23 ? r : r.substr(0, 28) + (i >= 17 ? "aaaaaaaaaaa#" : i >= 11 ? "##sss#######" : i >= 3 ? "#ddddddddd##" : "############")];
+		m.start = {x: 30, y: 3, facing: 90};
+		m.fixtures = [{type: "basementStairs", x: 31.5, y: 7}, {type: "fourPosterBed", x: 6, y: 5}, {type: "frontDesk", x: 15, y: 5}];
+		function add(kind:String, x0:Float, y0:Float, x1:Float, y1:Float, height:Float, tex:String, base = 0., ?round:Float) {
+			var p:Prop = {x0: x0, y0: y0, x1: x1, y1: y1, baseZ: base, height: height, topTex: tex, sideTex: tex, solid: true, kind: kind};
+			if (round != null) {
+				p.collisionRadius = round;
+				p.hidden = true;
+			}
+			m.props.push(p);
+		}
+		add("kitchenRange", 2, 10, 2.93, 13.65, 1.02, "grateMetal");
+		add("kitchenFreezer", 2, 14, 3, 15, 2.2, "ivory");
+		add("kitchenSink", 5, 14, 7.25, 14.65, .98, "tableWood");
+		add("kitchenCounter", 8, 14, 9.8, 14.7, 1.02, "tableWood");
+		add("kitchenShelves", 8, 14.7, 9.8, 15, 3.6, "tableWood", 1.65);
+		add("salonTable", 14, 12, 15.3, 13.3, .86, "brass", 0, .63);
+		add("libraryShelf", 18, 14, 20.1, 14.7, 3.2, "banisterWood");
+		add("libraryShelfDouble", 18, 11, 20.1, 11.8, 3.2, "banisterWood");
+		add("securityVhs", 22, 14, 23.6, 14.6, 1.42, "grateMetal", .96);
+		add("securityMonitors", 22, 16, 26, 16.6, 3.45, "grateMetal", 1.3);
+		add("bathroomSink", 22, 10, 22.8, 10.6, 1.05, "ivory", 0, .4);
+		add("bathroomToilet", 24, 10, 24.7, 10.9, 1.1, "ivory", 0, .4);
+		add("bathroomRoll", 25.5, 10, 25.85, 10.35, .75, "ivory", 0, .175);
+		add("basementBoiler", 29, 20, 34, 20.85, -1.15, "basementMetal", -3.6);
+		m.guests = [for (i => art in ["chef", "bartender", "salon-singer"]) {name: art, x: 4. + 9 * i, y: 12.5, facing: 180., art: art}];
+		return m;
+	}
+
+	function testTheRoomsOfAnEarlierManorStillWork() {
+		var m = annex(), level = new Level(m), map = level.map;
+		Assert.same([], [for (p in MapData.check(m)) p.message]);
+		var text = MapData.stringify(MapData.copy(m));
+		Assert.equals(text, MapData.stringify(MapData.parse(text)));
+		// Everything is in the way where it stands, and has room to walk up to its front.
+		for (p in m.props) {
+			var x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2, floor = p.kind == "basementBoiler" ? -3.6 : 0.;
+			Assert.isTrue(map.blocked(x, y, .25, floor), p.kind);
+			var east = p.kind == "kitchenRange" || p.kind == "kitchenFreezer";
+			// The sink is wider than it's deep, so its round footprint starts before its box.
+			var front = p.collisionRadius == null ? p.y0 : Math.min(p.y0, y - p.collisionRadius);
+			if (p.kind != "kitchenShelves") Assert.isFalse(east ? map.blocked(p.x1 + .3, y, .25, floor) : map.blocked(x, front - .3, .25, floor), p.kind);
+			var kind = Lambda.find(MapData.KINDS, k -> k.kind == p.kind);
+			Assert.notNull(kind, p.kind);
+			// A round table leaves its corners open.
+			if (p.kind == "salonTable") Assert.isFalse(map.blocked(p.x1 + .15, p.y0 - .15, .25, floor));
+		}
+	}
+
+	function testBedsAreSolidWithRoomAllRound() {
+		var level = new Level(annex()), map = level.map, bed = level.fixtures("fourPosterBed")[0];
+		for (dx in [-1.1, 0, 1.1]) for (dy in [-1.16, 0, 1.16]) Assert.isTrue(map.blocked(bed.x + dx, bed.y + dy, .25));
+		// All the way round it.
+		var at = {x: bed.x, y: bed.y - 1.8, z: 0.};
+		for (to in [[-2.4, -1.8], [-2.4, 1.65], [2.4, 1.65], [2.4, -1.8], [0, -1.8]]) {
+			at = map.slide(at.x, at.y, bed.x + to[0] - at.x, bed.y + to[1] - at.y, .25, at.z);
+			Assert.floatEquals(bed.x + to[0], at.x, .001);
+			Assert.floatEquals(bed.y + to[1], at.y, .001);
+		}
+	}
+
+	function testBasementStairsDescendAndReturn() {
+		var map = new Level(annex()).map;
+		var down = map.slide(31.5, 5, 0, 10, .25, 0);
+		Assert.floatEquals(15, down.y, .001);
+		Assert.floatEquals(-3.6, down.z, .001);
+		Assert.equals("Basement", map.roomAt(down.x, down.y, down.z).name);
+		Assert.isTrue(map.blocked(31.5, 20.4, .25, down.z)); // boiler
+		var up = map.slide(down.x, down.y, 0, -10, .25, down.z);
+		Assert.floatEquals(5, up.y, .001);
+		Assert.floatEquals(0, up.z, .001);
+	}
+
+	/** Rain starts over the highest roof a sheet of it touches, and falls to the ground outside. **/
+	function testRainStartsOverTheRoofs() {
+		var m = MapData.blank("Roofs");
+		var tall:SectorDef = Reflect.copy(m.sectors[0]);
+		tall.key = "t";
+		tall.ceilZ = 7;
+		m.sectors.push(tall);
+		m.rows = [for (i => r in m.rows) i > 0 && i < 11 ? "#aaaaaa" + "ttttttt" + "##" : r];
+		var map = new Level(m).map;
+		Assert.floatEquals(3.7, RainShelter.base(map, 3, 5));
+		Assert.floatEquals(7.2, RainShelter.base(map, 9.5, 5));
+		Assert.floatEquals(7.2, RainShelter.base(map, 7, 5)); // on the line between them
+		Assert.floatEquals(0, RainShelter.base(map, 15.5, 5));
+	}
+
 	function testBlankMapIsPlayable() {
 		var m = MapData.blank("Test Parlour");
 		var problems = MapData.check(m);
@@ -88,6 +193,34 @@ class MapDataTest extends utest.Test {
 	}
 
 	/** Windows need a tall room and an outside wall, and Haxen draws them across that wall. **/
+	/** Beside a raised room or steps the player can start and walk away, whether the map has storeys or not. Inside something they can't. **/
+	function testStartingBesideARaisedRoom() {
+		var m = MapData.blank("Dais"), dais:SectorDef = Reflect.copy(m.sectors[0]);
+		dais.key = "d";
+		dais.floorZ = .5;
+		m.sectors.push(dais);
+		m.rows = [for (r in m.rows) r.charAt(1) == "#" ? r : r.substr(0, 7) + StringTools.rpad("", "d", r.length - 8) + "#"];
+		m.start = {x: 6.8, y: 5, facing: 180};
+		var empty = [for (r in m.rows) StringTools.rpad("", "#", r.length)];
+		function errors() return [for (p in MapData.check(m)) if (p.error) p.message].length;
+		for (storeys in [null, [{name: "Upper", rows: empty}]]) {
+			if (storeys != null) m.storeys = storeys;
+			Assert.equals(0, errors());
+			m.props = [box(6, 4.5, 6.6, 5.5, 0, .4)];
+			m.props[0].walkable = true;
+			Assert.equals(0, errors());
+			m.props[0].walkable = false;
+			Assert.equals(1, errors());
+			m.props = [];
+		}
+		// Upstairs, only the height of the feet tells what's in the way.
+		m.start.z = 0.5;
+		m.start.x = 8;
+		Assert.equals(0, errors());
+		m.props = [box(7.5, 4.5, 8.5, 5.5, 0, 1.4)];
+		Assert.equals(1, errors());
+	}
+
 	function testWindows() {
 		var m = MapData.blank("Windows");
 		function warnings() return [for (p in MapData.check(m)) if (p.message.indexOf("window") >= 0) p.message].length;
@@ -469,9 +602,7 @@ class MapDataTest extends utest.Test {
 		Assert.raises(() -> MapData.parse("{}"));
 		Assert.raises(() -> MapData.parse("not json"));
 		Assert.raises(() -> MapData.parse('{"format":"crown-and-card-map","version":99}'));
-		// Floors from another version aren't dropped without a word.
-		Assert.raises(() -> MapData.parse('{"format":"crown-and-card-map","version":2,"floors":[{"level":1,"rows":["#"]}]}'));
-		Assert.notNull(MapData.parse('{"format":"crown-and-card-map","version":2,"floors":[]}'));
+		Assert.raises(() -> MapData.parse('{"format":"crown-and-card-map"}'));
 	}
 
 	function testNames() {

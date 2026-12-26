@@ -13,7 +13,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 | slapjack.png | Slapjack: oxblood felt, lightning corners |
 | war.png | War: plum felt, opposed crowns |
 | solitaire.png | Klondike: forest felt, ivy |
-| mahjong.png | Future Mahjong table: jade felt, bamboo inlay |
+| mahjong.png | Classic and Riichi Mahjong: jade felt, bamboo inlay |
 | bridge.png | Bridge: spruce felt, a suit in each corner |
 | hearts.png | Hearts: claret felt, a heart in each corner |
 | euchre.png | Euchre: indigo felt, plum leather rail |
@@ -29,11 +29,11 @@ Bridge to Slots come from `python tools/manor/compose_felts.py [name ...]` (Pill
 
 For a new table:
 
-- Store it at 640 × 360 on the game's palette. It is shown pixel for pixel down the screen and stretched across it, to about 480–853 pixels.
+- Store it at 640 × 360 on the game's palette. That is one pixel to a unit of the 360-line layout grid (GAME_DESIGN.md §5.2). The game resizes it for the render resolution and stretches it across the screen, to about 480–853 units.
 - Print nothing where the screen puts cards, chips, numbers, buttons or text, and no zones the screen doesn't use.
 - Keep the cloth dark and quiet. The gray labels (`TableKit.DIM`) need a contrast above 4.5 on it, which the script checks.
 - Keep the rail plain behind the score at the top and the button hints at the bottom.
 
-Roulette's complete 640 × 360 PNG is built from the generated felt and wheel art in `art-source/roulette/` and `res/roulette/`. Export the game's exact geometry with `haxe -cp src -cp tools -main ExportRouletteArt --interp`, then run `node tools/build_roulette_art.cjs` (Sharp required). The seated UI places the animated wheel, chips, and feedback above this artwork, with one shared transform for the texture and hit regions. The `rouletteTable` world/Haxen fixture uses the same PNG at 2.4 × 1.35 m; the manor includes one beside the card table.
+Roulette's complete 640 × 360 PNG is built from the generated felt and wheel art in `art-source/roulette/` and `res/roulette/`. Export the game's exact geometry with `haxe -cp src -cp tools -main ExportRouletteArt --interp`, then run `node tools/build_roulette_art.cjs` (Sharp required). The seated UI places the animated wheel, chips, and feedback above this artwork, with one shared transform for the texture and hit regions. The `rouletteTable` Haxen fixture uses the same PNG at 2.4 × 1.35 m, for custom maps; the manor's roulette table is a game table with its own top.
 
-The seated games show these through `ui.TableSurface`, which imports RGBA, snaps to the master palette once, caches textures, and uses nearest-neighbor sampling. The art sits below cards, pile outlines, labels and controls. The current variable-width 360p view fits each surface to its viewport. Blackjack retains its existing authored layout in `res/materials/blackjack-table.png`. Mahjong is an asset kit only; it is not added as a playable menu entry.
+The seated games show these through `ui.TableSurface`, which averages each picture to the frame's own pixels (480 or 720 lines, across the width the screen has) and snaps it to the master palette, so the lettering stays even. It keeps the result until the width or the resolution changes. The art sits below cards, pile outlines, labels and controls. Blackjack retains its existing authored layout in `res/materials/blackjack-table.png`. The mahjong tiles are in `res/mahjong/`.

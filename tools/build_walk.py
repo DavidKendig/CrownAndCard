@@ -6,7 +6,8 @@
 Reads art-source/characters/<who>/walk-<view>.png: eight steps of a walk in 384 x 512
 cells, the figure 430 pixels tall with its hips 192 pixels across and its soles on
 line 474. Writes res/sprites/<sheet>.png, five views across and eight steps down, in
-the game's colors. All eight steps of a view are reduced by the same amount about the
+the game's colors, and <sheet>_2x.png at twice that size for finer textures
+(render.Resolution.textureScale). All eight steps of a view are reduced by the same amount about the
 same point, so nobody grows, shrinks or shifts mid-step. Each view takes its width
 and its colors from the standing figure seen from the same side, and wears that
 figure's own head: a face is so few pixels that eight painted ones flicker. Prints how
@@ -30,12 +31,18 @@ WALKERS = {
 VIEWS = ("front", "front-three-quarter", "side", "back-three-quarter", "back")
 STEPS = 8
 CELL_W, CELL_H, HIPS, SOLES, TALL = 384, 512, 192, 474, 430
-W, H = 72, 120  # one frame of the sheet: art.SpriteArt.frameWidth and frameHeight
-STANDING = 110  # how tall art.SpriteArt draws the standing figures
-SCALE = STANDING / TALL
+SIZES = ((1, ""), (2, "_2x"))  # how many times the game's texel size, and what the file's name ends in
 SHARES = 1 / 200  # a palette ramp the standing figure uses less than this is kept out of the walk
-HEAD = 15  # rows from the top of the hair to the chin
 GREENS = np.isin(np.arange(256) // 16, [RAMPS.index(r) for r in ('felt', 'teal', 'olive')])
+
+
+def size(times):
+    """Sets how big the figures are drawn."""
+    global W, H, STANDING, SCALE, HEAD
+    W, H = 72 * times, 120 * times  # one frame of the sheet: art.SpriteArt.frameWidth and frameHeight
+    STANDING = 112 * times - 2  # how tall art.SpriteArt draws the standing figures
+    SCALE = STANDING / TALL
+    HEAD = 15 * times  # rows from the top of the hair to the chin
 
 
 def lum(rgb):
@@ -87,7 +94,7 @@ def standing(art):
 
 def heads(figures, art):
     """The standing heads exactly as art.SpriteArt draws them, and where the middle of each is."""
-    scale = min(min(46 / f.shape[1], STANDING / f.shape[0]) for f in figures)
+    scale = min(min((48 * W // 72 - 2) / f.shape[1], STANDING / f.shape[0]) for f in figures)
     for v, f in enumerate(figures):
         h, w = (max(1, int(n * scale + .5)) for n in f.shape[:2])
         small = f[((np.arange(h) + .5) * f.shape[0] / h).astype(int)][:HEAD, ((np.arange(w) + .5) * f.shape[1] / w).astype(int)]
@@ -135,6 +142,12 @@ def widths(solid):
 
 
 def main():
+    for times, ending in SIZES:
+        size(times)
+        build(ending)
+
+
+def build(ending):
     for who, (sheet, art) in WALKERS.items():
         out = np.zeros((STEPS * H, 5 * W, 4), np.uint8)
         figures = standing(art)
@@ -179,7 +192,7 @@ def main():
                 who, view, min(tall), max(tall), STANDING, wider, np.round(walked * wider, 1), np.round(stood, 1)))
         edge = out[..., 3].reshape(STEPS, H, 5, W)
         assert not (edge[:, (0, -1)].any() or edge[..., (0, -1)].any()), "a figure reaches the edge of its frame"
-        Image.fromarray(out, "RGBA").save(ROOT / "res" / "sprites" / (sheet + ".png"), optimize=True)
+        Image.fromarray(out, "RGBA").save(ROOT / "res" / "sprites" / (sheet + ending + ".png"), optimize=True)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ class SurfaceColors {
 		// Painted by the game's code, or from res/materials.
 		"dome" => "10,15,34", "deco" => "48,38,38", "decoUpper" => "37,37,50", "felt" => "25,91,50", "glass" => "52,59,99", "ropeBraid" => "69,13,19",
 		"grateMetal" => "65,61,53",
+		"bedroomCarpet" => "101,55,36", "basementMetal" => "54,46,36", "basementStair" => "67,62,53", "clubPurple" => "182,134,208", "clubTeal" => "113,204,200",
 		// Nothing is drawn: the night sky.
 		"open" => "18,28,64",
 		// Old names, colored like the surfaces that replaced them.

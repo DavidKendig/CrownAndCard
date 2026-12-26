@@ -72,14 +72,16 @@ class BuildSprite {
 
 	/**
 		Turns to face the camera and picks the view angle. Call once per frame.
-		With the camera's `yaw`, sprites behind it are skipped.
+		Sprites behind the camera, which looks along `yaw`, are skipped.
 	**/
-	public function update(camX:Float, camY:Float, ?yaw:Float):Void {
-		if (yaw != null) {
-			var dx = mesh.x - camX, dy = mesh.y - camY, ahead = dx * Math.cos(yaw) + dy * Math.sin(yaw);
-			mesh.visible = shown && ahead > -3 && dx * dx + dy * dy < FAR * FAR;
-			if (!mesh.visible) return;
-		}
+	public function update(camX:Float, camY:Float, yaw:Float):Void {
+		var dx = mesh.x - camX, dy = mesh.y - camY, ahead = dx * Math.cos(yaw) + dy * Math.sin(yaw);
+		mesh.visible = shown && ahead > -3 && dx * dx + dy * dy < FAR * FAR;
+		if (mesh.visible) turnTo(camX, camY);
+	}
+
+	/** The same for one that's always drawn. **/
+	public function turnTo(camX:Float, camY:Float):Void {
 		var toCam = Math.atan2(camY - mesh.y, camX - mesh.x);
 		mesh.setRotation(0, 0, toCam - Math.PI / 2);
 		if (frames == 1) {

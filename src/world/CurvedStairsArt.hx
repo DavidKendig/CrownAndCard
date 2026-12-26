@@ -21,36 +21,33 @@ class CurvedStairsArt {
 	final mesh:WorldMesh;
 	final cx:Float;
 	final cy:Float;
+
+	/** The hall's floor; the heights below are over it. **/
+	final base:Float;
+
 	final top:Float;
 	final shade:Float;
 
-	public static function build(map:GridMap, mesh:WorldMesh, x:Float, y:Float):Void {
-		var hall = map.sectorAtWorld(x, y);
+	/** The stairs in a hall, on a floor at height `base`. **/
+	public static function build(map:GridMap, mesh:WorldMesh, hall:Null<GridMap.Sector>, x:Float, y:Float, base = 0.):Void {
 		if (hall == null) return;
 		mesh.enter(map, hall);
-		new CurvedStairsArt(mesh, x, y, hall.ceilZ, hall.shade).draw();
+		new CurvedStairsArt(mesh, x, y, base, hall.ceilZ - base, hall.shade).draw();
 	}
 
-	function new(mesh:WorldMesh, cx:Float, cy:Float, top:Float, shade:Float) {
+	function new(mesh:WorldMesh, cx:Float, cy:Float, base:Float, top:Float, shade:Float) {
 		this.mesh = mesh;
 		this.cx = cx;
 		this.cy = cy;
+		this.base = base;
 		this.top = top;
 		this.shade = shade;
 	}
 
-	inline function at(r:Float, a:Float, z:Float):Point return new Point(cx + r * Math.cos(a), cy + r * Math.sin(a), z);
+	inline function at(r:Float, a:Float, z:Float):Point return new Point(cx + r * Math.cos(a), cy + r * Math.sin(a), base + z);
 
-	/** A quad with light read at each corner, a little way along its normal. **/
-	function face(tex:String, a:Point, b:Point, c:Point, d:Point, ua:UV, ub:UV, uc:UV, ud:UV, n:Point, bias = 0.0):Void {
-		var b0 = mesh.get(tex), s = shade + bias;
-		if (b0.light == null) {
-			b0.quad(a, b, c, d, ua, ub, uc, ud, n, s);
-			return;
-		}
-		inline function lit(p:Point) return s - b0.light(p.x + n.x * .15, p.y + n.y * .15, p.z + n.z * .15);
-		b0.quadLit(a, b, c, d, ua, ub, uc, ud, n, lit(a), lit(b), lit(c), lit(d));
-	}
+	inline function face(tex:String, a:Point, b:Point, c:Point, d:Point, ua:UV, ub:UV, uc:UV, ud:UV, n:Point, bias = 0.0):Void
+		WorldMesh.face(mesh.get(tex), a, b, c, d, ua, ub, uc, ud, n, shade + bias);
 
 	/** A horizontal piece of ring. **/
 	function deck(tex:String, r0:Float, r1:Float, a0:Float, a1:Float, z:Float, up = true, bias = 0.0):Void {
@@ -197,8 +194,8 @@ class CurvedStairsArt {
 		// Posts where the balustrade starts and where it meets the landing.
 		for (a in [.012, Math.PI - .012, east, west]) {
 			var z = a == east || a == west ? rise : 0., p = at(inner + .12, a, z);
-			mesh.box("banisterWood", "banisterWood", p.x - .2, p.y - .2, z, p.x + .2, p.y + .2, z + 1.16, shade - 1);
-			mesh.box("banisterWood", "banisterWood", p.x - .25, p.y - .25, z + 1.16, p.x + .25, p.y + .25, z + 1.24, shade - 1);
+			mesh.box("banisterWood", "banisterWood", p.x - .2, p.y - .2, p.z, p.x + .2, p.y + .2, p.z + 1.16, shade - 1);
+			mesh.box("banisterWood", "banisterWood", p.x - .25, p.y - .25, p.z + 1.16, p.x + .25, p.y + .25, p.z + 1.24, shade - 1);
 		}
 	}
 }

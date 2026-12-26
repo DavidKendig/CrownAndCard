@@ -51,11 +51,19 @@ private enum Drag {
 	Corner(i:Int, cx:Int, cy:Int);
 }
 
+/** The map as it was before a change, for undo: the file's text, the floors' heights (one without rooms isn't in the text) and the storey in view. **/
+private typedef Moment = {map:String, heights:Array<Float>, storey:Int};
+
 /**
 	Haxen: the Crown & Card map editor (§13.6). Opens the manor or a custom
 	map, edits rooms, walls, props, pictures, fixtures, guests, lights and the
 	start point on a top-down plan, checks the map with the game's own rules,
 	and saves maps the game can play.
+
+	A map can have any number of floors above and below the ground floor
+	(`storeys` in the file). The plan shows one at a time (PageUp and PageDown
+	move between them), and painting and placing work on that floor. Where it has
+	no room, the plan shows what's there of other floors.
 **/
 class Haxen {
 	static final TOOLS:Array<{tool:Tool, label:String, key:String, help:String}> = [
@@ -73,7 +81,6 @@ class Haxen {
 	];
 
 	static final ROOM_COLORS = ["#8c3a44", "#2f7a4a", "#3a4a8a", "#a8842c", "#6a3a88", "#2a7a80", "#a85a78", "#6a7030", "#8a5a30", "#4a6aa0", "#9a4a2a", "#3a8a6a"];
-	static final KEY_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 	static inline var PICTURE_COLOR = "#ff8ccc";
 	static final SNAPS = [0.0, 0.05, 0.1, 0.25, 0.5, 1.0];
 	static inline var WALL = Plan.WALL;
@@ -86,10 +93,17 @@ class Haxen {
 	var map:MapFile;
 	var savedAs:Null<String> = null;
 	var dirty = false;
-	final undoStack:Array<String> = [];
-	final redoStack:Array<String> = [];
+	final undoStack:Array<Moment> = [];
+	final redoStack:Array<Moment> = [];
 	var tool = Select;
 	var paintKey = WALL;
+
+	/** What a stroke really paints: the picked room, or its copy for the storey in view. Null until the stroke begins. **/
+	var brush:Null<String> = null;
+
+	/** The storey in view when a room that isn't painted anywhere yet was made, or its height was set. **/
+	final madeOn = new Map<String, Int>();
+
 	var fixtureType = "frontDesk";
 
 	/** The game a new `gameTable` fixture is for. **/
@@ -98,7 +112,7 @@ class Haxen {
 	/** The picture a new one shows. **/
 	var pictureArt = "portrait-1";
 
-	/** The storey shown on the plan: 0 is `map.rows`, then `map.storeys` in order. **/
+	/** The storey shown on the plan: 0 is `map.rows` (the ground floor), then `map.storeys` in order. **/
 	var storey = 0;
 
 	var sel:Null<Sel> = null;
@@ -108,7 +122,7 @@ class Haxen {
 	var snap = 0.1;
 	var problems:Array<Problem> = [];
 	var drag:Null<Drag> = null;
-	var dragStart = "";
+	var dragStart:Null<Moment> = null;
 
 	/** The pictures on the prop being dragged: they go where it goes. **/
 	var carried:Array<Int> = [];
@@ -169,6 +183,8 @@ class Haxen {
 		map = m;
 		savedAs = name;
 		dirty = false;
+		Floors.edit(map);
+		madeOn.clear();
 		undoStack.resize(0);
 		redoStack.resize(0);
 		sel = null;
@@ -180,13 +196,15 @@ class Haxen {
 
 	/** Records the map before a change, for undo. **/
 	function change(apply:Void->Void):Void {
-		pushUndo(MapData.stringify(map));
+		pushUndo(moment());
 		apply();
 		changed();
 	}
 
-	function pushUndo(snapshot:String):Void {
-		undoStack.push(snapshot);
+	function moment():Moment return {map: MapData.stringify(map), heights: Floors.heights(map).copy(), storey: storey};
+
+	function pushUndo(before:Moment):Void {
+		undoStack.push(before);
 		if (undoStack.length > UNDO_LIMIT) undoStack.shift();
 		redoStack.resize(0);
 	}
@@ -195,33 +213,43 @@ class Haxen {
 		dirty = true;
 		scheduleCheck();
 		refreshDoc();
+		refreshFloors();
+		refreshRoomList();
 		refreshMapPanel();
 		invalidate();
 	}
 
 	function undo():Void {
 		if (undoStack.length == 0) return;
-		redoStack.push(MapData.stringify(map));
-		map = MapData.parse(undoStack.pop());
-		afterHistory();
+		redoStack.push(moment());
+		goTo(undoStack.pop());
 	}
 
 	function redo():Void {
 		if (redoStack.length == 0) return;
-		undoStack.push(MapData.stringify(map));
-		map = MapData.parse(redoStack.pop());
-		afterHistory();
+		undoStack.push(moment());
+		goTo(redoStack.pop());
 	}
 
-	function afterHistory():Void {
+	function goTo(m:Moment):Void {
+		var had = storeys();
+		map = MapData.parse(m.map);
+		Floors.edit(map, m.heights);
+		madeOn.clear();
+		// Floors came or went: the numbers may mean others now.
+		if (storeys() != had) {
+			storey = m.storey;
+			sel = null;
+		}
 		if (!selectionValid()) sel = null;
-		if (storey >= storeys()) storey = 0;
+		if (paintKey != WALL && !Lambda.exists(map.sectors, s -> s.key == paintKey)) paintKey = WALL;
 		dirty = true;
 		refreshAll();
 	}
 
 	function refreshAll():Void {
 		refreshDoc();
+		refreshFloors();
 		refreshRooms();
 		refreshMapPanel();
 		refreshSelection();
@@ -297,7 +325,7 @@ class Haxen {
 		store.list((names, _) -> {
 			if (name != savedAs && names.indexOf(name) >= 0 && !Browser.window.confirm('A map called "$name" already exists. Replace it?')) return;
 			if (map.name != name) change(() -> map.name = name);
-			store.save(name, MapData.stringify(map), error -> {
+			store.save(name, fileText(), error -> {
 				if (error != null) {
 					message('Couldn\'t save: $error.', true);
 					return;
@@ -313,8 +341,14 @@ class Haxen {
 		});
 	}
 
+	/** The map as a file. **/
+	function fileText():String {
+		Floors.record(map);
+		return MapData.stringify(map);
+	}
+
 	function exportFile():Void {
-		var blob = new js.html.Blob([MapData.stringify(map)], {type: "application/json"});
+		var blob = new js.html.Blob([fileText()], {type: "application/json"});
 		var a:js.html.AnchorElement = cast doc.createElement("a");
 		a.href = js.html.URL.createObjectURL(blob);
 		a.download = map.name + ".json";
@@ -468,7 +502,8 @@ class Haxen {
 			return;
 		}
 		if (e.button != 0) return;
-		dragStart = MapData.stringify(map);
+		dragStart = moment();
+		brush = null;
 		var cx = Math.floor(x), cy = Math.floor(y);
 		switch tool {
 			case Select:
@@ -505,14 +540,14 @@ class Haxen {
 				drag = NewProp(sx, sy, sx, sy);
 			case PictureTool:
 				var d = Pictures.place(map, storey, pictureArt, usualPicture(pictureArt), x, y, snap);
-				if (!showsPicture(d)) message("This storey has no floor, wall or prop there to put it on.", true) else place(() -> {
+				if (!showsPicture(d)) message("This floor has no room, wall or prop there to put it on.", true) else place(() -> {
 					if (map.decals == null) map.decals = [];
 					SPicture(map.decals.push(d) - 1);
 				});
 			case GuestTool:
 				place(() -> {
 					var g:GuestDef = {name: 'Guest ${map.guests.length + 1}', x: snapped(x), y: snapped(y), facing: 90, art: "masked_guest"};
-					if (floorHere(x, y) != 0) g.z = floorHere(x, y);
+					Floors.stand(g, floorHere(x, y));
 					map.guests.push(g);
 					SGuest(map.guests.length - 1);
 				});
@@ -530,7 +565,8 @@ class Haxen {
 				// Windows go in the nearest outside wall.
 				var level = try new Level(map) catch (_:Dynamic) null;
 				var spot = level == null ? null : HouseWindows.nearest(level.map, x, y, 3, level.takes);
-				if (level == null) message("Fix the problems listed on the right first.", true);
+				if (storey > 0) message("Windows only go into the walls of the ground floor.", true);
+				else if (level == null) message("Fix the problems listed on the right first.", true);
 				else if (spot == null) message("There's no space near there: a window needs a free stretch of outside wall and a room at least 6 m high.", true);
 				else place(() -> {
 					map.fixtures.push({type: "window", x: spot.x, y: spot.y, facing: spot.facing});
@@ -540,6 +576,7 @@ class Haxen {
 				place(() -> {
 					var f:FixtureDef = {type: fixtureType, x: snapped(x), y: snapped(y)};
 					if (fixtureType == "gameTable") f.game = fixtureGame;
+					Floors.stand(f, Plan.footing(map, storey, fixtureType, x, y));
 					map.fixtures.push(f);
 					SFixture(map.fixtures.length - 1);
 				});
@@ -547,6 +584,7 @@ class Haxen {
 				place(() -> {
 					map.start.x = snapped(x);
 					map.start.y = snapped(y);
+					Floors.stand(map.start, floorHere(x, y));
 					SStart;
 				});
 		}
@@ -556,6 +594,12 @@ class Haxen {
 		sel = add();
 		commitDrag();
 		refreshSelection();
+		strayed();
+	}
+
+	/** Says where something went that the storey in view doesn't show, because the room there is another floor's. **/
+	function strayed():Void {
+		if (sel != null && !showsSel(sel)) message('This floor has no room there, so it\'s with the ${Floors.name(map, storeyOf(sel))}.');
 	}
 
 	function onMove(e:MouseEvent):Void {
@@ -600,16 +644,17 @@ class Haxen {
 				return;
 			case CellRect(x0, y0, x1, y1):
 				for (cy in Std.int(Math.min(y0, y1))...Std.int(Math.max(y0, y1)) + 1)
-					for (cx in Std.int(Math.min(x0, x1))...Std.int(Math.max(x0, x1)) + 1) setCell(cx, cy, paintKey);
+					for (cx in Std.int(Math.min(x0, x1))...Std.int(Math.max(x0, x1)) + 1) stroke(cx, cy);
 			case NewProp(x0, y0, x1, y1):
 				var ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
 				if (bx - ax >= .05 && by - ay >= .05) {
 					var floor = floorHere((ax + bx) / 2, (ay + by) / 2);
 					map.props.push({x0: ax, y0: ay, x1: bx, y1: by, height: round(floor + .9), baseZ: floor, topTex: "tableWood", sideTex: "tableWood", solid: true});
 					sel = SProp(map.props.length - 1);
+					strayed();
 				}
 			case Move(_, _):
-				if (grabbed.moved && sel != null) settle(sel) else if (nextPick != null) sel = nextPick;
+				if (grabbed.moved && sel != null) settle(sel, grabbed.x, grabbed.y) else if (nextPick != null) sel = nextPick;
 			default:
 		}
 		drag = null;
@@ -620,12 +665,12 @@ class Haxen {
 	/** Ends a drag: records the pre-drag map for undo if anything changed. **/
 	function commitDrag():Void {
 		drag = null;
-		if (dragStart != "" && MapData.stringify(map) != dragStart) {
+		if (dragStart != null && MapData.stringify(map) != dragStart.map) {
 			pushUndo(dragStart);
 			changed();
 			refreshRooms();
 		}
-		dragStart = "";
+		dragStart = null;
 		invalidate();
 	}
 
@@ -677,6 +722,11 @@ class Haxen {
 				invalidate();
 				return;
 			}
+			if (e.key == "PageUp" || e.key == "PageDown") {
+				stepFloor(e.key == "PageUp" ? 1 : -1);
+				e.preventDefault();
+				return;
+			}
 			if (e.key == "+" || e.key == "=") zoomBy(1.25);
 			if (e.key == "-") zoomBy(1 / 1.25);
 			if (StringTools.startsWith(e.key, "Arrow") && sel != null) {
@@ -688,7 +738,7 @@ class Haxen {
 				var s = sel;
 				change(() -> {
 					moveTo(s, round(p.x + dx), round(p.y + dy), picturesOn(s));
-					settle(s);
+					settle(s, p.x, p.y);
 				});
 				refreshSelection();
 				e.preventDefault();
@@ -723,10 +773,7 @@ class Haxen {
 	}
 
 	/** The floor under a point on the storey in view. **/
-	function floorHere(x:Float, y:Float):Float {
-		var room = Plan.room(map, storey, x, y);
-		return room == null ? 0 : room.floorZ;
-	}
+	function floorHere(x:Float, y:Float):Float return Plan.floor(map, storey, x, y);
 
 	/** Whether something at this height belongs to the storey in view. **/
 	function shows(x:Float, y:Float, z:Float):Bool return Plan.shows(map, storey, x, y, z);
@@ -735,31 +782,52 @@ class Haxen {
 
 	function showsPicture(d:DecalDef):Bool return Pictures.shows(map, storey, d);
 
-	function showsFixture(f:FixtureDef):Bool return Plan.showsFixture(storey, f);
+	function showsFixture(f:FixtureDef):Bool return Plan.showsFixture(map, storey, f);
 
-	function showsGuest(g:GuestDef):Bool return shows(g.x, g.y, g.z == null ? 0 : g.z);
+	function showsGuest(g:GuestDef):Bool return Plan.showsGuest(map, storey, g);
 
 	function setCell(cx:Int, cy:Int, key:String):Void {
-		if (cx < 0 || cy < 0 || cx >= width() || cy >= height()) return;
-		var r = height() - 1 - cy;
-		var rows = Plan.rows(map, storey), row = rows[r];
+		var r = height() - 1 - cy, rows = Plan.rows(map, storey), row = rows[r];
 		if (row.charAt(cx) == key) return;
 		rows[r] = row.substr(0, cx) + key + row.substr(cx + 1);
 	}
 
+	inline function onMap(cx:Int, cy:Int):Bool return cx >= 0 && cy >= 0 && cx < width() && cy < height();
+
+	/** Paints one cell of a stroke with the picked room. **/
+	function stroke(cx:Int, cy:Int):Void {
+		if (!onMap(cx, cy) || cellKey(cx, cy) == paintKey) return;
+		if (brush == null) dip();
+		setCell(cx, cy, brush);
+	}
+
+	/** Works out what a stroke paints. Rooms have their own height, so one from another floor becomes a copy at this one's. **/
+	function dip():Void {
+		var room = roomOf(paintKey), was = room == null ? 0 : room.floorZ;
+		brush = Floors.roomFor(map, paintKey, storey, madeOn.get(paintKey));
+		if (brush != paintKey) {
+			message('"${room.name}" is another floor\'s room. This floor uses a copy at its own height (key ${brush}).');
+			paintKey = brush;
+		} else if (room != null && room.floorZ != was) message('Moved "${room.name}" to this floor\'s height.');
+	}
+
+	function roomOf(key:String):Null<SectorDef> return Lambda.find(map.sectors, s -> s.key == key);
+
 	function paintCell(cx:Int, cy:Int):Void {
-		setCell(cx, cy, paintKey);
+		stroke(cx, cy);
 		invalidate();
 	}
 
 	function flood(cx:Int, cy:Int):Void {
 		var from = cellKey(cx, cy);
-		if (from == paintKey || cx < 0 || cy < 0 || cx >= width() || cy >= height()) return;
+		if (from == paintKey || !onMap(cx, cy)) return;
+		dip();
+		if (from == brush) return;
 		var stack = [[cx, cy]];
 		while (stack.length > 0) {
 			var c = stack.pop();
-			if (cellKey(c[0], c[1]) != from || c[0] < 0 || c[1] < 0 || c[0] >= width() || c[1] >= height()) continue;
-			setCell(c[0], c[1], paintKey);
+			if (!onMap(c[0], c[1]) || cellKey(c[0], c[1]) != from) continue;
+			setCell(c[0], c[1], brush);
 			stack.push([c[0] + 1, c[1]]);
 			stack.push([c[0] - 1, c[1]]);
 			stack.push([c[0], c[1] + 1]);
@@ -794,6 +862,54 @@ class Haxen {
 		}
 	}
 
+	/** The storey something is on. **/
+	function storeyOf(s:Sel):Int {
+		return switch s {
+			case SProp(i): Plan.storeyOf(map, map.props[i]);
+			case SPicture(i): Pictures.storeyOf(map, map.decals[i]);
+			case SFixture(i): Plan.storeyOfFixture(map, map.fixtures[i]);
+			case SGuest(i): Plan.storeyUnder(map, map.guests[i].x, map.guests[i].y, Floors.foot(map.guests[i]));
+			case SLight(i): Plan.storeyAt(map, map.lights[i].x, map.lights[i].y, map.lights[i].z);
+			case SLamp(i): Plan.storeyAt(map, map.chandeliers[i].x, map.chandeliers[i].y, map.chandeliers[i].z);
+			case SStart: Plan.storeyUnder(map, map.start.x, map.start.y, Floors.foot(map.start));
+		}
+	}
+
+	/** Whether the storey in view shows something: some things show on more than their own. **/
+	function showsSel(s:Sel):Bool {
+		return switch s {
+			case SPicture(i): showsPicture(map.decals[i]);
+			case SFixture(i): showsFixture(map.fixtures[i]);
+			default: storeyOf(s) == storey;
+		}
+	}
+
+	/** Takes something to the same place on another storey, as far over the floor as it is here. **/
+	function moveToStorey(s:Sel, to:Int):Void {
+		var t = Floors.nothing(), p = position(s), from = storeyOf(s);
+		switch s {
+			case SProp(i):
+				var prop = map.props[i];
+				t.props.push(prop);
+				t.pictures = [for (j in picturesOn(s)) map.decals[j]];
+				p = {x: (prop.x0 + prop.x1) / 2, y: (prop.y0 + prop.y1) / 2};
+			case SPicture(i): t.pictures.push(map.decals[i]);
+			case SFixture(i): t.fixtures.push(map.fixtures[i]);
+			case SGuest(i): t.guests.push(map.guests[i]);
+			case SLight(i): t.lights.push(map.lights[i]);
+			case SLamp(i): t.chandeliers.push(map.chandeliers[i]);
+			case SStart: t.start = true;
+		}
+		inline function floor(on:Int) return switch s {
+			case SFixture(i): Plan.footing(map, on, map.fixtures[i].type, p.x, p.y);
+			default: Plan.floor(map, on, p.x, p.y);
+		}
+		Floors.raise(map, t, floor(to) - floor(from));
+		var now = storeyOf(s);
+		message(now == to ? 'Moved to the ${Floors.name(map, to)}.' : 'The ${Floors.name(map, to)} has no room there, so it\'s with the ${Floors.name(map, now)}.');
+		if (!showsSel(s)) sel = null;
+	}
+
 	/** The pictures that go where something goes: those on a prop. **/
 	function picturesOn(s:Sel):Array<Int> {
 		return switch s {
@@ -802,12 +918,18 @@ class Haxen {
 		}
 	}
 
-	/** Lifts a flat picture that was moved over another, and puts a window on whole meters. **/
-	function settle(s:Sel):Void switch s {
+	/**
+		Ends a move from (x, y): lifts a flat picture that was moved over another, puts a window on whole meters, and
+		keeps who stood on the floor there standing on it where it's higher or lower.
+	**/
+	function settle(s:Sel, x:Float, y:Float):Void switch s {
 		case SPicture(i): Pictures.settle(map, map.decals[i]);
 		case SFixture(i) if (windowPicked(s)):
 			map.fixtures[i].x = Math.round(map.fixtures[i].x);
 			map.fixtures[i].y = Math.round(map.fixtures[i].y);
+		case SFixture(i): Plan.restand(map, storey, map.fixtures[i], x, y, map.fixtures[i].type);
+		case SGuest(i): Plan.restand(map, storey, map.guests[i], x, y);
+		case SStart: Plan.restand(map, storey, map.start, x, y);
 		default:
 	}
 
@@ -861,7 +983,7 @@ class Haxen {
 	function hitTest(x:Float, y:Float):Null<Sel> {
 		var r = Math.max(.35, 8 / zoom);
 		inline function near(px:Float, py:Float) return (px - x) * (px - x) + (py - y) * (py - y) <= r * r;
-		if (storey == 0 && near(map.start.x, map.start.y)) return SStart;
+		if (near(map.start.x, map.start.y) && Plan.showsStart(map, storey)) return SStart;
 		var i = map.guests.length;
 		while (i-- > 0) if (near(map.guests[i].x, map.guests[i].y) && showsGuest(map.guests[i])) return SGuest(i);
 		i = map.chandeliers.length;
@@ -1054,6 +1176,7 @@ class Haxen {
 				num(box, "North y", p.y1, v -> p.y1 = v);
 				num(box, "Base (m)", p.baseZ == null ? 0 : p.baseZ, v -> p.baseZ = v);
 				num(box, "Top (m)", p.height, v -> p.height = v);
+				floorPick(box, sel);
 				surface(box, shape == null || shape.top == null ? "Top texture" : shape.top, p.topTex, v -> p.topTex = v);
 				surface(box, shape == null || shape.side == null ? "Side texture" : shape.side, p.sideTex, v -> p.sideTex = v);
 				check(box, "Solid", p.solid != false, v -> p.solid = v);
@@ -1085,6 +1208,7 @@ class Haxen {
 				num(box, "Width (m)", d.w, v -> d.w = v);
 				num(box, d.flat == true ? "Length (m)" : "Tall (m)", d.h, v -> d.h = v);
 				num(box, "Facing (°)", d.facing, v -> d.facing = v, 15);
+				floorPick(box, sel);
 				check(box, "Lies flat", d.flat == true, v -> if (v) d.flat = true else Reflect.deleteField(d, "flat"));
 				hint(box, "Facing: 0° east, 90° north, 180° west, 270° south. " + (d.flat == true ? "It's the way the picture's top points." : "It's the way the picture looks."));
 				hint(box, "A negative width mirrors the picture. Keep it 0.01 m or more off what it's on, or the two will flicker.");
@@ -1109,6 +1233,10 @@ class Haxen {
 					v -> f.facing = Std.parseFloat(v), ["North", "East", "South", "West"]);
 				num(box, "Anchor x", f.x, v -> f.x = v);
 				num(box, "Anchor y", f.y, v -> f.y = v);
+				if (f.type != "window") {
+					num(box, "Height (m)", Floors.foot(f), v -> Floors.stand(f, v));
+					floorPick(box, sel);
+				}
 				if (k != null) hint(box, k.description);
 			case SGuest(i):
 				var g = map.guests[i];
@@ -1116,7 +1244,8 @@ class Haxen {
 				pick(box, "Art", MapData.ARTS, g.art, v -> g.art = v);
 				num(box, "x", g.x, v -> g.x = v);
 				num(box, "y", g.y, v -> g.y = v);
-				num(box, "Height (m)", g.z == null ? 0 : g.z, v -> if (v == 0) Reflect.deleteField(g, "z") else g.z = v);
+				num(box, "Height (m)", Floors.foot(g), v -> Floors.stand(g, v));
+				floorPick(box, sel);
 				num(box, "Facing (°)", g.facing, v -> g.facing = v, 15);
 				check(box, "Turns", g.turns == true, v -> {
 					g.turns = v ? true : null;
@@ -1141,18 +1270,22 @@ class Haxen {
 				num(box, "Height (m)", l.z, v -> l.z = v);
 				num(box, "Radius (m)", l.radius, v -> l.radius = v, .5);
 				num(box, "Power", l.power, v -> l.power = v, .5);
+				floorPick(box, sel);
 			case SLamp(i):
 				var c = map.chandeliers[i];
 				num(box, "x", c.x, v -> c.x = v);
 				num(box, "y", c.y, v -> c.y = v);
 				num(box, "Height (m)", c.z, v -> c.z = v);
 				num(box, "Width (m)", c.width, v -> c.width = v);
+				floorPick(box, sel);
 				hint(box, "A decorative candle chandelier. Add a Light near it to light the room.");
 			case SStart:
 				hint(box, "Where the player begins.");
 				num(box, "x", map.start.x, v -> map.start.x = v);
 				num(box, "y", map.start.y, v -> map.start.y = v);
+				num(box, "Height (m)", Floors.foot(map.start), v -> Floors.stand(map.start, v));
 				num(box, "Facing (°)", map.start.facing, v -> map.start.facing = v, 15);
+				floorPick(box, sel);
 		}
 	}
 
@@ -1210,15 +1343,17 @@ class Haxen {
 		box.appendChild(d);
 	}
 
-	function num(box:Element, label:String, value:Float, set:Float->Void, step = 0.05):Void {
+	function num(box:Element, label:String, value:Float, set:Float->Void, step = 0.05):Void number(box, label, value, v -> change(() -> set(v)), step);
+
+	/** A number to type. `go` makes its own undo step. **/
+	function number(box:Element, label:String, value:Float, go:Float->Void, step:Float):Void {
 		var input = doc.createInputElement();
 		input.type = "number";
 		input.step = Std.string(step);
 		input.value = Std.string(round(value));
 		input.onchange = _ -> {
 			var v = Std.parseFloat(input.value);
-			if (Math.isNaN(v)) return;
-			change(() -> set(v));
+			if (!Math.isNaN(v)) go(v);
 		};
 		row(box, label, input);
 	}
@@ -1288,6 +1423,103 @@ class Haxen {
 		s.appendChild(o);
 	}
 
+	// --- Side panel: floors ---
+
+	function showStorey(i:Int):Void {
+		if (i != storey) sel = null;
+		storey = i;
+		refreshFloors();
+		refreshRooms();
+		refreshSelection();
+		refreshProblems();
+		updateStatus(worldX(mouseX), worldY(mouseY));
+		invalidate();
+	}
+
+	/** Moves to the next floor up (1) or down (-1), if there is one. **/
+	function stepFloor(way:Int):Void {
+		var to = Floors.next(map, storey, way);
+		if (to < 0) {
+			message(way > 0 ? "This is the top floor. Add a floor above to build higher." : "This is the lowest floor. Add a floor below to dig deeper.");
+			return;
+		}
+		showStorey(to);
+		message('${Floors.name(map, storey)}.');
+	}
+
+	static function elevation(z:Float):String return (z > 0 ? "+" : z < 0 ? "−" : "") + Math.abs(round(z)) + " m";
+
+	function refreshFloors():Void {
+		var box = doc.getElementById("floors"), heights = Floors.heights(map);
+		box.innerHTML = "";
+		for (i in Floors.order(map)) {
+			var r = doc.createDivElement();
+			r.className = "room" + (i == storey ? " on" : "");
+			r.innerHTML = '<span class="key">${Floors.number(map, i)}</span><span class="name">${StringTools.htmlEscape(Floors.name(map, i))}</span><small>${elevation(heights[i])}</small>';
+			r.title = "Edit this floor (PageUp and PageDown move between floors)";
+			r.onclick = _ -> showStorey(i);
+			box.appendChild(r);
+		}
+		var buttons = doc.createDivElement();
+		buttons.className = "row";
+		for (b in [{label: "+ Floor above", f: () -> addFloor(true)}, {label: "+ Floor below", f: () -> addFloor(false)}, {label: "Delete floor", f: deleteFloor}]) {
+			var e = doc.createButtonElement();
+			e.textContent = b.label;
+			e.onclick = _ -> b.f();
+			if (b.label == "Delete floor") e.disabled = storey == 0;
+			buttons.appendChild(e);
+		}
+		box.appendChild(buttons);
+		if (storey > 0) {
+			var s = map.storeys[storey - 1];
+			text(box, "Name", s.name, v -> if (StringTools.trim(v) != "") s.name = StringTools.trim(v));
+			number(box, "Elevation (m)", heights[storey], moveFloor, .1);
+		}
+		hint(box, storey == 0
+			? "Floors stack over the same grid, as many as you like above and below, and share the room list. New ones start empty."
+			: "A new elevation moves this floor's rooms and everything on it. Where the floor has no room it's wall, or open to a taller room of another floor (hatched).");
+	}
+
+	/** Adds a floor above the top one or below the lowest and switches to it. **/
+	function addFloor(above:Bool):Void {
+		var at = 0;
+		change(() -> at = Floors.add(map, above));
+		showStorey(at);
+		message('Added ${Floors.name(map, at)} at ${elevation(Floors.height(map, at))}. Paint its rooms. Where it has none, taller rooms below stay open up to it.');
+	}
+
+	/** Deletes the floor in view and everything on it. **/
+	function deleteFloor():Void {
+		if (storey == 0) return;
+		var gone = storey, name = Floors.name(map, gone), n = Floors.count(Floors.things(map, gone));
+		if (!Browser.window.confirm('Delete $name' + (n > 0 ? ' and the ${plural(n, "thing")} on it' : "") + "? Its rooms stay in the room list. This can be undone.")) return;
+		var next = Floors.next(map, gone, Floors.order(map).indexOf(gone) < Floors.order(map).indexOf(0) ? -1 : 1);
+		change(() -> {
+			Floors.remove(map, gone);
+			madeOn.clear();
+			sel = null;
+			// The next one toward the ground floor.
+			storey = next > gone ? next - 1 : next;
+		});
+		showStorey(storey);
+		message('Deleted $name.');
+	}
+
+	function moveFloor(to:Float):Void {
+		change(() -> Floors.move(map, storey, to));
+		refreshRooms();
+		refreshSelection();
+		message('${Floors.name(map, storey)} is at ${elevation(Floors.height(map, storey))} now, with everything on it.');
+	}
+
+	/** A "Floor" choice for something placed, to move it to another floor. **/
+	function floorPick(box:Element, s:Sel):Void {
+		if (storeys() == 1) return;
+		var all = Floors.order(map);
+		pick(box, "Floor", [for (i in all) Std.string(i)], Std.string(storeyOf(s)), v -> moveToStorey(s, Std.parseInt(v)), [for (i in all) Floors.name(map, i)]);
+		if (storey > 0) hint(box, "Heights are measured from the ground floor.");
+	}
+
 	// --- Side panel: rooms ---
 
 	function roomColor(key:String):String {
@@ -1297,13 +1529,23 @@ class Haxen {
 	}
 
 	function refreshRooms():Void {
-		var box = doc.getElementById("rooms");
+		refreshRoomList();
+		refreshRoomEditor();
+		click("addroom", addRoom);
+		click("delroom", deleteRoom);
+	}
+
+	function refreshRoomList():Void {
+		var box = doc.getElementById("rooms"), uses = Floors.uses(map);
 		box.innerHTML = "";
-		var entries = [{key: WALL, name: "Wall (solid)"}].concat([for (s in map.sectors) {key: s.key, name: s.name}]);
+		var entries = [{key: WALL, name: storey == 0 ? "Wall (solid)" : "No room (wall, or open)"}].concat([for (s in map.sectors) {key: s.key, name: s.name}]);
 		for (e in entries) {
+			// Rooms of other floors say which.
+			var on = uses.get(e.key), away = storeys() > 1 && e.key != WALL && (on == null || on.indexOf(storey) < 0);
 			var r = doc.createDivElement();
-			r.className = "room" + (e.key == paintKey ? " on" : "");
-			r.innerHTML = '<span class="swatch" style="background:${roomColor(e.key)}"></span><span class="key">${StringTools.htmlEscape(e.key)}</span><span>${StringTools.htmlEscape(e.name)}</span>';
+			r.className = "room" + (e.key == paintKey ? " on" : "") + (away ? " away" : "");
+			r.innerHTML = '<span class="swatch" style="background:${roomColor(e.key)}"></span><span class="key">${StringTools.htmlEscape(e.key)}</span><span class="name">${StringTools.htmlEscape(e.name)}</span>'
+				+ (away ? '<small>${on == null ? "not used" : StringTools.htmlEscape(floorNames(on))}</small>' : "");
 			r.onclick = _ -> {
 				paintKey = e.key;
 				if (tool != Brush && tool != Rect && tool != Fill) setTool(Brush);
@@ -1311,28 +1553,45 @@ class Haxen {
 			};
 			box.appendChild(r);
 		}
-		refreshRoomEditor();
-		click("addroom", addRoom);
-		click("delroom", deleteRoom);
 	}
+
+	function floorNames(on:Array<Int>):String return [for (i in Floors.order(map)) if (on.indexOf(i) >= 0) Floors.name(map, i)].join(", ");
 
 	function refreshRoomEditor():Void {
 		var box = doc.getElementById("roomedit");
 		box.innerHTML = "";
-		var s = null;
-		for (x in map.sectors) if (x.key == paintKey) s = x;
-		if (s == null) return;
-		var room:SectorDef = s;
+		var room = roomOf(paintKey);
+		if (room == null) return;
+		var others = Floors.uses(map).get(room.key), here = false;
+		others = others == null ? [] : others;
+		if (others.indexOf(storey) >= 0) {
+			here = true;
+			others = others.filter(i -> i != storey);
+		}
+		// Changes the room for the floor in view. One it shares with other floors becomes its own first.
+		function set(how:SectorDef->Void) {
+			var mine = Floors.own(map, room.key, storey);
+			how(mine);
+			if (mine == room) return;
+			paintKey = mine.key;
+			message('This floor has its own "${mine.name}" now (key ${mine.key}). The one on ${floorNames(others)} stays as it was.');
+			Browser.window.setTimeout(refreshRooms, 0);
+		}
 		text(box, "Key", room.key, v -> renameKey(room, v));
-		text(box, "Name", room.name, v -> room.name = v);
-		num(box, "Floor (m)", room.floorZ, v -> room.floorZ = v, .1);
-		num(box, "Ceiling (m)", room.ceilZ, v -> room.ceilZ = v, .1);
-		surface(box, "Floor", room.floorTex, v -> room.floorTex = v);
-		surface(box, "Ceiling", room.ceilTex, v -> room.ceilTex = v);
-		surface(box, "Walls", room.wallTex, v -> room.wallTex = v, true);
-		surface(box, "Upper walls", room.upperTex, v -> room.upperTex = v, true);
-		num(box, "Shade (0-31)", room.shade, v -> room.shade = Math.max(0, Math.min(31, v)), 1);
-		hint(box, "Shade darkens the whole room: 0 is brightest. Walls above 3 m use the upper texture.");
+		text(box, "Name", room.name, v -> set(s -> s.name = v));
+		num(box, "Floor (m)", room.floorZ, v -> set(s -> {
+			s.floorZ = v;
+			if (!here && others.length == 0) madeOn.set(s.key, storey);
+		}), .1);
+		num(box, "Ceiling (m)", room.ceilZ, v -> set(s -> s.ceilZ = v), .1);
+		surface(box, "Floor", room.floorTex, v -> set(s -> s.floorTex = v));
+		surface(box, "Ceiling", room.ceilTex, v -> set(s -> s.ceilTex = v));
+		surface(box, "Walls", room.wallTex, v -> set(s -> s.wallTex = v), true);
+		surface(box, "Upper walls", room.upperTex, v -> set(s -> s.upperTex = v), true);
+		num(box, "Shade (0-31)", room.shade, v -> set(s -> s.shade = Math.max(0, Math.min(31, v))), 1);
+		hint(box, "Shade darkens the whole room: 0 is brightest. Walls above 3 m use the upper texture. Heights are measured from the ground floor.");
+		if (others.length > 0) hint(box, here ? 'Also on ${floorNames(others)}. Changing it here gives this floor a room of its own.'
+			: 'On ${floorNames(others)}. Painting with it here makes a copy at this floor\'s height.');
 	}
 
 	function renameKey(room:SectorDef, v:String):Void {
@@ -1346,25 +1605,19 @@ class Haxen {
 		}
 		var old = room.key;
 		eachPlan(rows -> [for (r in rows) r.split(old).join(v)]);
+		if (madeOn.exists(old)) madeOn.set(v, madeOn.get(old));
+		madeOn.remove(old);
 		room.key = v;
 		paintKey = v;
 		refreshRooms();
 	}
 
+	/** Adds a room at the height of the floor in view. **/
 	function addRoom():Void {
-		var used = [for (s in map.sectors) s.key];
-		var key = null;
-		for (i in 0...KEY_CHARS.length) if (used.indexOf(KEY_CHARS.charAt(i)) < 0) {
-			key = KEY_CHARS.charAt(i);
-			break;
-		}
-		if (key == null) {
-			message("That's every key character in use.", true);
-			return;
-		}
-		var k:String = key;
-		change(() -> map.sectors.push({key: k, name: 'Room ${map.sectors.length + 1}', floorZ: 0, ceilZ: 3.5, floorTex: "parquet", ceilTex: "coffer", wallTex: "damask",
-			upperTex: "damaskUpper", shade: 8}));
+		var k = Floors.freeKey(map), z = Floors.height(map, storey);
+		change(() -> map.sectors.push({key: k, name: 'Room ${map.sectors.length + 1}', floorZ: z, ceilZ: round(z + 3.5), floorTex: "parquet", ceilTex: "coffer",
+			wallTex: "damask", upperTex: "damaskUpper", shade: 8}));
+		madeOn.set(k, storey);
 		paintKey = k;
 		setTool(Brush);
 		refreshRooms();
@@ -1375,7 +1628,7 @@ class Haxen {
 		for (i in 0...map.sectors.length) if (map.sectors[i].key == paintKey) idx = i;
 		if (idx < 0) return;
 		var s = map.sectors[idx];
-		if (!Browser.window.confirm('Delete the room "${s.name}"? Its cells become wall.')) return;
+		if (!Browser.window.confirm('Delete the room "${s.name}"? Its cells become wall' + (storeys() > 1 ? ", on every floor." : "."))) return;
 		change(() -> {
 			eachPlan(rows -> [for (r in rows) r.split(s.key).join(WALL)]);
 			map.sectors.splice(idx, 1);
@@ -1411,59 +1664,8 @@ class Haxen {
 		b.onclick = _ -> resize(Std.parseInt(w.value), Std.parseInt(h.value));
 		size.appendChild(b);
 		box.appendChild(size);
-		hint(box, "The map grows and shrinks at its north and east edges, so nothing already placed moves.");
-		var s:SelectElement = cast doc.createElement("select");
-		for (i in 0...storeys()) addOption(s, i == 0 ? "Main floor" : map.storeys[i - 1].name, Std.string(i));
-		s.value = Std.string(storey);
-		s.onchange = _ -> showStorey(Std.parseInt(s.value));
-		row(box, "Show storey", s);
-		if (storey > 0) text(box, "Its name", map.storeys[storey - 1].name, v -> map.storeys[storey - 1].name = v);
-		var buttons = doc.createDivElement();
-		buttons.className = "row";
-		var add = doc.createButtonElement();
-		add.textContent = "+ Storey";
-		add.onclick = _ -> addStorey();
-		buttons.appendChild(add);
-		if (storey > 0) {
-			var remove = doc.createButtonElement();
-			remove.textContent = "Delete storey";
-			remove.onclick = _ -> deleteStorey();
-			buttons.appendChild(remove);
-		}
-		box.appendChild(buttons);
-		hint(box, "Storeys share the room list. A room's floor height sets how high it sits; wall on an upper or lower storey means no room there.");
-		hint(box, '${map.sectors.length} rooms · ${map.props.length} props · ${map.decals == null ? 0 : map.decals.length} pictures · ${map.fixtures.length} fixtures · ${map.guests.length} guests · ${map.lights.length} lights');
-	}
-
-	function showStorey(i:Int):Void {
-		storey = i;
-		sel = null;
-		refreshSelection();
-		refreshMapPanel();
-		invalidate();
-	}
-
-	function addStorey():Void {
-		var blank = [for (_ in 0...height()) StringTools.rpad("", WALL, width())];
-		change(() -> {
-			if (map.storeys == null) map.storeys = [];
-			map.storeys.push({name: 'Storey ${map.storeys.length + 2}', rows: blank});
-		});
-		showStorey(storeys() - 1);
-		message("Added a storey. Give its rooms floor heights above (or below) the rooms they sit over.");
-	}
-
-	function deleteStorey():Void {
-		if (storey == 0) return;
-		var i = storey - 1;
-		if (!Browser.window.confirm('Delete the storey "${map.storeys[i].name}"? Its rooms stay in the room list; what stands in them stays in place.')) return;
-		// Back to the main floor first: `change` redraws the panel, which reads the storey in view.
-		storey = 0;
-		change(() -> {
-			map.storeys.splice(i, 1);
-			if (map.storeys.length == 0) Reflect.deleteField(map, "storeys");
-		});
-		showStorey(0);
+		hint(box, "The map grows and shrinks at its north and east edges, on every floor, so nothing already placed moves.");
+		hint(box, '${plural(storeys(), "floor")} · ${map.sectors.length} rooms · ${map.props.length} props · ${map.decals == null ? 0 : map.decals.length} pictures · ${map.fixtures.length} fixtures · ${map.guests.length} guests · ${map.lights.length} lights');
 	}
 
 	function resize(w:Null<Int>, h:Null<Int>):Void {
@@ -1510,10 +1712,12 @@ class Haxen {
 		for (p in problems) {
 			var d = doc.createDivElement();
 			d.className = "problem" + (p.error ? "" : " warn");
-			d.textContent = (p.error ? "" : "Warning: ") + p.message;
+			var on = storeyOfProblem(p);
+			d.textContent = (p.error ? "" : "Warning: ") + p.message + (on != storey ? '  (${Floors.name(map, on)})' : "");
 			if (p.x != null) {
 				d.title = "Show on the plan";
 				d.onclick = _ -> {
+					showStorey(on);
 					viewX = p.x;
 					viewY = p.y;
 					zoom = Math.max(zoom, 24);
@@ -1522,6 +1726,18 @@ class Haxen {
 			}
 			box.appendChild(d);
 		}
+	}
+
+	/** The floor a problem is on. One without a place counts as here. **/
+	function storeyOfProblem(p:Problem):Int {
+		if (p.x == null) return storey;
+		if (p.storey != null) return p.storey < storeys() ? p.storey : 0;
+		if (storeys() == 1) return 0;
+		// The check only knows floors by their rooms. What stands in a wall is on the floor the plan shows it on.
+		var all = [SStart].concat([for (i in 0...map.guests.length) SGuest(i)]).concat([for (i in 0...map.fixtures.length) SFixture(i)])
+			.concat([for (i in 0...map.props.length) SProp(i)]);
+		var on = [for (s in all) if (position(s).x == p.x && position(s).y == p.y) storeyOf(s)];
+		return on.length == 0 || on.indexOf(0) >= 0 ? 0 : on[0];
 	}
 
 	// --- View ---
@@ -1548,10 +1764,23 @@ class Haxen {
 	function updateStatus(x:Float, y:Float):Void {
 		var cx = Math.floor(x), cy = Math.floor(y);
 		var key = cellKey(cx, cy);
-		var room = key == WALL ? "wall" : "?";
-		for (s in map.sectors) if (s.key == key) room = s.name;
-		doc.getElementById("cursor").textContent = 'x ${Math.round(x * 100) / 100}  y ${Math.round(y * 100) / 100}  ·  cell ${cx}, ${cy}  ·  $room';
+		var room = roomOf(key), through = opening(cx, cy, Floors.height(map, storey));
+		var place = room != null ? room.name : key != WALL ? "?" : through == null ? "wall" : 'open to ${through.name}';
+		doc.getElementById("cursor").textContent = '${Floors.name(map, storey)}  ·  x ${Math.round(x * 100) / 100}  y ${Math.round(y * 100) / 100}  ·  cell ${cx}, ${cy}  ·  $place';
 		doc.getElementById("zoom").textContent = '${Math.round(zoom)} px/m';
+	}
+
+	/** The room of another floor that fills a cell where the storey in view has none: a hall that rises past it, or a stairwell. **/
+	function opening(cx:Int, cy:Int, floor:Float):Null<SectorDef> {
+		if (storeys() == 1 || cellKey(cx, cy) != WALL) return null;
+		var on = Plan.holding(map, cx + .5, cy + .5, floor + .3);
+		return on < 0 ? null : Plan.room(map, on, cx + .5, cy + .5);
+	}
+
+	/** The floor to line the one in view up with: the next one down, or up from the lowest. **/
+	function guide():Int {
+		var below = Floors.next(map, storey, -1);
+		return below < 0 ? Floors.next(map, storey, 1) : below;
 	}
 
 	function invalidate():Void {
@@ -1578,15 +1807,36 @@ class Haxen {
 		ctx.fillStyle = "#0a0d18";
 		ctx.fillRect(0, 0, cw, ch);
 
-		// Cells.
+		// Cells. The next floor shows faintly, to line this one up with.
+		var guide = guide(), floor = Floors.height(map, storey);
 		var x0 = Std.int(Math.max(0, Math.floor(worldX(0)))), x1 = Std.int(Math.min(width() - 1, Math.floor(worldX(cw))));
 		var y0 = Std.int(Math.max(0, Math.floor(worldY(ch)))), y1 = Std.int(Math.min(height() - 1, Math.floor(worldY(0))));
 		for (cy in y0...y1 + 1) for (cx in x0...x1 + 1) {
-			var key = cellKey(cx, cy);
-			// Under another storey, the main floor shows faintly to line things up with.
-			var under = storey > 0 && key == WALL && keyOn(0, cx, cy) != WALL;
-			ctx.fillStyle = under ? "#3a322c" : roomColor(key);
-			ctx.fillRect(Math.floor(screenX(cx)), Math.floor(screenY(cy + 1)), Math.ceil(zoom) + 1, Math.ceil(zoom) + 1);
+			var key = cellKey(cx, cy), through = opening(cx, cy, floor);
+			var sx = Math.floor(screenX(cx)), sy = Math.floor(screenY(cy + 1)), size = Math.ceil(zoom) + 1;
+			ctx.fillStyle = through != null ? "#0e1830" : key == WALL && guide >= 0 && keyOn(guide, cx, cy) != WALL ? "#3a322c" : roomColor(key);
+			ctx.fillRect(sx, sy, size, size);
+			if (through == null) continue;
+			// Open to another floor's room: show it through, dimmed and hatched.
+			ctx.globalAlpha = .38;
+			ctx.fillStyle = roomColor(through.key);
+			ctx.fillRect(sx, sy, size, size);
+			ctx.globalAlpha = 1;
+			if (zoom < 7) continue;
+			ctx.strokeStyle = "rgba(160,190,255,.22)";
+			ctx.lineWidth = 1;
+			line(sx, sy + size, sx + size, sy);
+		}
+		if (guide >= 0 && zoom >= 5) {
+			ctx.strokeStyle = "rgba(160,190,255,.28)";
+			ctx.lineWidth = 1;
+			ctx.setLineDash([3, 3]);
+			for (cy in y0...y1 + 1) for (cx in x0...x1 + 1) {
+				var k = keyOn(guide, cx, cy);
+				if (k != keyOn(guide, cx + 1, cy)) line(screenX(cx + 1), screenY(cy), screenX(cx + 1), screenY(cy + 1));
+				if (k != keyOn(guide, cx, cy + 1)) line(screenX(cx), screenY(cy + 1), screenX(cx + 1), screenY(cy + 1));
+			}
+			ctx.setLineDash([]);
 		}
 		// Room edges and the grid.
 		if (zoom >= 7) {
@@ -1705,10 +1955,10 @@ class Haxen {
 			arrow(g.x, g.y, g.facing, g.art == "hooded_keeper" ? "#b0a0e0" : "#a8e0a0");
 			if (zoom >= 26) label(g.name, g.x, g.y - .55, "rgba(239,230,210,.8)");
 		}
-		if (storey == 0) arrow(map.start.x, map.start.y, map.start.facing, "#f4dba5", true);
+		if (Plan.showsStart(map, storey)) arrow(map.start.x, map.start.y, map.start.facing, "#f4dba5", true);
 
 		// Problems with a place.
-		for (p in problems) if (p.x != null) {
+		for (p in problems) if (p.x != null && storeyOfProblem(p) == storey) {
 			ctx.strokeStyle = p.error ? "#f09080" : "#e8c070";
 			ctx.lineWidth = 2;
 			var sx = screenX(p.x), sy = screenY(p.y);
@@ -1759,7 +2009,7 @@ class Haxen {
 		ctx.fillStyle = "rgba(239,230,210,.6)";
 		ctx.font = "11px Segoe UI, sans-serif";
 		ctx.textAlign = "left";
-		ctx.fillText("N ↑", 10, 18);
+		ctx.fillText("N ↑   " + Floors.name(map, storey) + (storey == 0 ? "" : '  ·  ${elevation(Floors.height(map, storey))}'), 10, 18);
 	}
 
 	function line(ax:Float, ay:Float, bx:Float, by:Float):Void {

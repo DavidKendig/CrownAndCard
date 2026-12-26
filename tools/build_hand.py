@@ -3,8 +3,9 @@
 
     python tools/build_hand.py
 
-Reads art-source/player-hand/hand.png and writes res/sprites/player_hands.png at
-the size it has on screen, on the game's palette. Prints the numbers that
+Reads art-source/player-hand/hand.png and writes res/sprites/player_hands_<lines>.png
+at the size it has on screen at each render resolution (render.Resolution.CHOICES),
+on the game's palette. Prints the numbers, in units of the 360-line layout grid, that
 ui.PlayerHand needs to pour a drink into the painted bowl: they only change when
 the painting or its size does. Needs Pillow and NumPy.
 """
@@ -17,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "manor"))
 from art_tools import crop, load, on_palette, reduce  # noqa: E402
 
-RIM = 41  # half the glass's width on screen: 9 cm, held 35 cm from the eye
+RIM = 41  # half the glass's width on the 360-line grid: 9 cm, held 35 cm from the eye
+LINES = (480, 720)  # the resolutions a player can choose
 
 
 def runs(row):
@@ -41,8 +43,10 @@ def main():
     middle, tall = (sum(back) + sum(front)) / 4, (sum(front) - sum(back)) / 4
     k = RIM / half
     w, h = round((im.width - left) * k), round((im.height - top) * k)
-    out = on_palette(reduce(crop(im, (left, top, im.width, im.height)), w, h), ("skin", "rose", "flame"))
-    out.save(ROOT / "res" / "sprites" / "player_hands.png", optimize=True)
+    for lines in LINES:
+        size = [int(n * lines / 360 + .5) for n in (w, h)]
+        out = on_palette(reduce(crop(im, (left, top, im.width, im.height)), *size), ("skin", "rose", "flame"))
+        out.save(ROOT / "res" / "sprites" / ("player_hands_%d.png" % lines), optimize=True)
     # The bowl's outline, row by row, in rim radii from the rim's middle: from where it parts from
     # the rim's front line down to the stem, and a little wider, to reach under the painted glass.
     sin = tall / half

@@ -42,12 +42,9 @@ class PrivateTableUI {
 	final control:Null<SessionControl>;
 	var stage:Stage = Menu;
 	var table:Null<NetPokerUI>;
-	var typed = "";
+	final typed = new TypedLine();
 	var skipInput = false;
 	var clicked:Null<String> = null;
-
-	/** Enter ("submit") or Escape ("back") while typing, from the key events. **/
-	var keyAction = "";
 
 	static final MENU = [
 		{name: "Host a table", detail: "Texas Hold'em with friends on the same version of the game.\nYou deal; friends on your network join with the code you're given."},
@@ -70,27 +67,52 @@ class PrivateTableUI {
 		choices.onChoose = i -> clicked = currentOptions[i];
 		hints = new HintBar(menu);
 		root.visible = false;
-		#if js
 		// Typing a code: characters from the keyboard, or a whole code pasted with Ctrl+V.
-		// Key events rather than per-frame key checks, so no key press is lost between frames.
+		#if js
 		js.Browser.window.addEventListener("keydown", (e:js.html.KeyboardEvent) -> {
-			if (!open || !stage.match(Typing(_)) || e.key == null) return;
-			switch e.key {
-				case "Enter": keyAction = "submit";
-				case "Escape": keyAction = "back";
-				case "Backspace": if (typed.length > 0) typed = typed.substr(0, typed.length - 1);
-				default: if (e.key.length == 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typeChar(e.key);
-			}
+			if (!typing() || e.key == null || e.altKey) return; // Alt+Enter is the fullscreen toggle
+			if (e.key.length > 1 || !e.ctrlKey && !e.metaKey) typed.key(e.key, e.repeat);
 		});
 		js.Browser.window.addEventListener("paste", (e:Dynamic) -> {
-			if (!open || !stage.match(Typing(_))) return;
-			var text:String = e.clipboardData == null ? "" : e.clipboardData.getData("text");
-			for (i in 0...text.length) typeChar(text.charAt(i));
+			if (typing() && e.clipboardData != null) typed.paste(e.clipboardData.getData("text"));
 		});
 		// Closing the window ends the session (the table itself says goodbye first).
 		js.Browser.window.addEventListener("pagehide", _ -> if (table != null && control != null) control.leave());
+		#else
+		hxd.Window.getInstance().addEventTarget(onWindowEvent);
 		#end
 	}
+
+	inline function typing():Bool return open && stage.match(Typing(_));
+
+	#if !js
+	/** The keys that are down, by code, and whether the last one pressed was already. **/
+	final held = new Map<Int, Bool>();
+
+	var repeating = false;
+
+	/** The native window sends a key, then the character it types. It repeats both while the key is held, without saying so. **/
+	function onWindowEvent(e:hxd.Event):Void {
+		var K = hxd.Key;
+		switch e.kind {
+			case EKeyDown:
+				repeating = held.exists(e.keyCode);
+				held.set(e.keyCode, true);
+				if (!typing() || K.isDown(K.ALT)) return; // Alt+Enter is the fullscreen toggle
+				if (e.keyCode == K.ENTER || e.keyCode == K.NUMPAD_ENTER) typed.key("Enter", repeating);
+				else if (e.keyCode == K.ESCAPE) typed.key("Escape", repeating);
+				else if (e.keyCode == K.BACKSPACE) typed.key("Backspace", repeating);
+				else if (e.keyCode == K.V && K.isDown(K.CTRL) && !repeating) {
+					var copied = hxd.System.getClipboardText();
+					if (copied != null) typed.paste(copied);
+				}
+			case EKeyUp: held.remove(e.keyCode);
+			case ETextInput: if (typing()) typed.key(String.fromCharCode(e.charCode), repeating);
+			case EFocusLost: held.clear();
+			default:
+		}
+	}
+	#end
 
 	function get_status():String {
 		if (!open) return "";
@@ -111,15 +133,6 @@ class PrivateTableUI {
 	}
 
 	var currentOptions:Array<String> = [];
-
-	function typeChar(c:String):Void {
-		var forHost = switch stage {
-			case Typing(h): h;
-			default: false;
-		}
-		var ok = forHost ? "0123456789.".indexOf(c) >= 0 : ~/^[0-9A-Za-z\- ]$/.match(c);
-		if (ok && typed.length < 24) typed += forHost ? c : c.toUpperCase();
-	}
 
 	public function update(w:Int, dt:Float, pad:hxd.Pad):Void {
 		if (!open) return;
@@ -155,14 +168,13 @@ class PrivateTableUI {
 				else if (p == "Join a table") startTyping(false);
 			case Typing(forHost):
 				var what = forHost ? "Your public IPv4 address (search \"what is my IP\"), like 203.0.113.7" : "The join code, like ABCD-EFGH-JKMN-PQRS";
-				var shown = typed + (Std.int(haxe.Timer.stamp() * 2) % 2 == 0 ? "_" : " ");
+				var shown = typed.text + (Std.int(haxe.Timer.stamp() * 2) % 2 == 0 ? "_" : " ");
 				var go = forHost ? "Host" : "Join";
 				var p = draw(w, forHost ? "HOST OVER THE INTERNET" : "JOIN A TABLE", '$what\n\n$shown\n\nType or paste it (Ctrl+V). Enter to ${go.toLowerCase()}, Esc to go back.', [go, "Back"], input, picked, false);
-				var key = keyAction;
-				keyAction = "";
-				if (key == "back" || p == "Back" || (pad.connected && pad.isPressed(pad.config.B))) stage = Menu;
-				else if (key == "submit" || p == go) {
-					if (forHost) host(StringTools.trim(typed)) else join(StringTools.trim(typed));
+				var key = typed.take();
+				if (key == "Escape" || p == "Back" || (pad.connected && pad.isPressed(pad.config.B))) stage = Menu;
+				else if (key == "Enter" || p == go) {
+					if (forHost) host(StringTools.trim(typed.text)) else join(StringTools.trim(typed.text));
 				}
 			case Busy(message):
 				draw(w, "THE PRIVATE TABLE", message, [], input, picked, false);
@@ -174,8 +186,7 @@ class PrivateTableUI {
 	}
 
 	function startTyping(forHost:Bool):Void {
-		typed = "";
-		keyAction = "";
+		typed.start(forHost);
 		stage = Typing(forHost);
 	}
 

@@ -133,14 +133,14 @@ class GameTables {
 		}
 	}
 
-	/** Adds a station's collision and woodwork. **/
-	public static function furnish(map:GridMap, s:Station, ax:Float, ay:Float, facing:Null<Float>):Void {
+	/** Adds a station's collision and woodwork, on a floor at height `z`. **/
+	public static function furnish(map:GridMap, s:Station, ax:Float, ay:Float, facing:Null<Float>, z:Float = 0):Void {
 		var t = turns(facing);
 		function box(x0:Float, y0:Float, x1:Float, y1:Float, base:Float, top:Float, topTex:String, sideTex:String, solid = true, hidden = false) {
 			var a = turn(x0, y0, t), b = turn(x1, y1, t);
 			map.props.push({
 				x0: ax + Math.min(a.x, b.x), y0: ay + Math.min(a.y, b.y), x1: ax + Math.max(a.x, b.x), y1: ay + Math.max(a.y, b.y),
-				baseZ: base, height: top, topTex: topTex, sideTex: sideTex, solid: solid, hidden: hidden,
+				baseZ: base + z, height: top + z, topTex: topTex, sideTex: sideTex, solid: solid, hidden: hidden,
 			});
 		}
 		var w = s.w / 2, d = s.d / 2;
@@ -166,7 +166,7 @@ class GameTables {
 				rail(lining - w, d - RAIL, w - lining, d - lining, "crapsRubber");
 				rail(w - RAIL, RAIL - d, w - lining, d - RAIL, "crapsRubber");
 			case Round:
-				map.props.push({x0: ax - w, y0: ay - w, x1: ax + w, y1: ay + w, height: .78, topTex: "banisterWood", sideTex: "banisterWood",
+				map.props.push({x0: ax - w, y0: ay - w, x1: ax + w, y1: ay + w, baseZ: z, height: .78 + z, topTex: "banisterWood", sideTex: "banisterWood",
 					kind: "roundTable", collisionRadius: w});
 			case Wheel:
 				// Betting counter in front; the wheel stands on a post behind it.

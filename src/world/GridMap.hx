@@ -183,6 +183,20 @@ class GridMap {
 		return stack.length == 0 ? null : Lambda.fold(stack, (s, z:Float) -> Math.max(z, s.ceilZ), stack[0].ceilZ);
 	}
 
+	/**
+		How high the house stands in a cell, seen from outdoors: the top of its highest room that isn't glass or open to
+		the grounds. Null when there's none, or one of those is the lowest room.
+	**/
+	public function houseAt(cx:Int, cy:Int):Null<Float> {
+		var stack = stackAt(cx, cy), top:Null<Float> = null;
+		if (stack.length == 0 || airy(stack[0])) return null;
+		for (s in stack) if (!airy(s) && (top == null || s.ceilZ > top)) top = s.ceilZ;
+		return top;
+	}
+
+	/** Whether a room has glass walls, or none toward the grounds. **/
+	public static inline function airy(s:Sector):Bool return s.wallTex == "glass" || s.wallTex == "open";
+
 	/** Whether any room lies below ground level. **/
 	public function hasCellar():Bool {
 		for (stack in stacks) if (stack.length > 0 && stack[0].floorZ < 0) return true;
@@ -198,6 +212,23 @@ class GridMap {
 			y += dy;
 		}
 		return true;
+	}
+
+	/**
+		How high up a cell looks out over the grounds in one direction, for light that climbs `rise` for each meter it
+		has come: `bottom` with nothing but wall in between, more behind other rooms, up to `top` or past it.
+	**/
+	public function clearFrom(cx:Int, cy:Int, dx:Int, dy:Int, bottom:Float, top:Float, rise:Float):Float {
+		var x = cx + dx, y = cy + dy, away = 0;
+		while (x >= 0 && y >= 0 && x < width && y < height) {
+			for (s in stackAt(x, y))
+				if (s.floorZ < top)
+					bottom = Math.max(bottom, s.ceilZ - away * rise);
+			x += dx;
+			y += dy;
+			away++;
+		}
+		return bottom;
 	}
 
 	/** Whether someone whose feet are at `feetZ` fits in a cell. Without a height, any first-storey room will do. **/
@@ -224,8 +255,10 @@ class GridMap {
 			indexed = props.length;
 			propCells = [for (_ in 0...width * height) NO_PROPS];
 			for (p in props) {
-				var r = p.collisionRadius == null ? 0. : Math.max(0, p.collisionRadius - (p.x1 - p.x0) / 2);
-				for (y in clampY(p.y0 - r)...clampY(p.y1 + r) + 1) for (x in clampX(p.x0 - r)...clampX(p.x1 + r) + 1) {
+				// A round footprint can be wider or deeper than the box.
+				var round = p.collisionRadius == null ? 0. : p.collisionRadius;
+				var rx = Math.max(0, round - (p.x1 - p.x0) / 2), ry = Math.max(0, round - (p.y1 - p.y0) / 2);
+				for (y in clampY(p.y0 - ry)...clampY(p.y1 + ry) + 1) for (x in clampX(p.x0 - rx)...clampX(p.x1 + rx) + 1) {
 					var i = y * width + x;
 					if (propCells[i] == NO_PROPS) propCells[i] = [];
 					propCells[i].push(p);
@@ -298,7 +331,7 @@ class GridMap {
 
 	function canStep(x0:Float, y0:Float, x1:Float, y1:Float, radius:Float, ?feetZ:Float):Bool {
 		var from=feetZ==null?floorAt(x0,y0):feetZ, to=floorAt(x1,y1,feetZ);
-		if (Math.abs(to-from) > 0.26) return false;
+		if (Math.abs(to-from) > STEP) return false;
 		var targetZ=feetZ==null?null:to;
 		return !blocked(x1,y1,radius,targetZ) || penetration(x1,y1,radius,targetZ)<=penetration(x0,y0,radius,feetZ);
 	}

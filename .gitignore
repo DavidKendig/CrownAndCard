@@ -4,6 +4,7 @@ dump/
 bin/
 web/game.js
 web/game.js.map
+/native/
 launcher/bin/
 dist/
 web/haxen.js
@@ -11,6 +12,9 @@ web/haxen.js.map
 /CrownAndCardLauncher.exe
 /CrownAndCardLauncher.exe.config
 /cc_vorbis.dll
+/Crown & Card.app/
+launcher/mac/bin/
+launcher/mac/obj/
 
 # Binary files stay out of this repository from now on: pictures, sounds, video,
 # models, fonts, archives and built programs. The ones already here stay tracked.

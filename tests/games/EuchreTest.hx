@@ -106,4 +106,23 @@ class EuchreTest extends utest.Test {
 		Assert.equals(2, g.lastPoints);
 		Assert.equals(2, g.scores[1]);
 	}
+
+	/** After a game that's over, "New game" deals again, with nothing on the score. **/
+	function testANewGameAfterOneIsOver() {
+		var g = new Euchre(), order = euchre24("9c Tc Qc Kc Ac", "Js Jc As Ks Qs", "9d Td Qd Kd Ad", "9h Th Qh Kh Ah", "Ts 9s Jd Jh");
+		g.scores[1] = Euchre.WINNING_SCORE - 1;
+		g.startHand(order.copy());
+		g.orderUp(false);
+		g.dealerDiscard(Card.parse("9c"));
+		while (g.phase == Playing) g.play(g.turn, g.legalPlays(g.turn)[0]);
+		Assert.equals(GameOver, g.phase);
+		Assert.equals(1, g.winner);
+		Assert.raises(() -> g.startHand(order.copy()));
+		g.newGame();
+		Assert.same([0, 0], g.scores);
+		Assert.equals(-1, g.winner);
+		g.startHand(order.copy());
+		Assert.equals(1, g.handNumber);
+		Assert.equals(1, g.dealer);
+	}
 }

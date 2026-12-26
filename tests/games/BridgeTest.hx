@@ -130,4 +130,23 @@ class BridgeTest extends utest.Test {
 		Assert.equals(g.lastPoints, g.scores[1]);
 		Assert.equals(0, g.scores[0]);
 	}
+
+	/** After a game that's over, "New game" deals again, with nothing on the score. **/
+	function testANewGameAfterOneIsOver() {
+		var g = new Bridge(), hands = [for (suit in ["d", "c", "h", "s"]) h([for (rank in "23456789TJQKA".split("")) rank + suit].join(" "))];
+		g.scores[1] = Bridge.WINNING_SCORE;
+		g.startHand([for (hand in hands) hand.copy()]);
+		openFromSeat0(g, 1, ClubsStrain);
+		closeAuction(g);
+		while (g.phase == Playing) g.play(g.turn, g.legalPlays(g.turn)[0]);
+		Assert.equals(GameOver, g.phase);
+		Assert.equals(1, g.winner);
+		Assert.raises(() -> g.startHand(hands));
+		g.newGame();
+		Assert.same([0, 0], g.scores);
+		Assert.equals(-1, g.winner);
+		g.startHand(hands);
+		Assert.equals(1, g.handNumber);
+		Assert.equals(Bidding, g.phase);
+	}
 }
