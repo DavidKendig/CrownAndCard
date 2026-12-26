@@ -2,6 +2,7 @@
 package world;
 
 import world.GridMap.Sector;
+import world.MapData.DecalDef;
 import world.MapData.FixtureDef;
 
 /**
@@ -23,6 +24,21 @@ typedef HouseWindow = {
 	var depth:Float;
 }
 
+/**
+	A window that's only a picture on an outside wall. The wall behind it stays
+	whole, but the storm gets in by it like by any other window. Measured like a
+	`HouseWindow`, round the glass between its curtains.
+**/
+typedef PaintedWindow = {
+	var axis:Int;
+	var at:Float;
+	var inward:Int;
+	var a0:Float;
+	var a1:Float;
+	var bottom:Float;
+	var top:Float;
+}
+
 /** Windows in the house's outside walls. Rendering opens the wall; collision stays solid. **/
 class HouseWindows {
 	/** The room's height a window needs. **/
@@ -31,7 +47,7 @@ class HouseWindows {
 	static inline var BOTTOM = 1.15;
 	static inline var TOP = 5.7;
 
-	/** Floors lower than this would have the window looking under the ground. **/
+	/** Floors lower than this would have a window looking under the ground. **/
 	static inline var DEEPEST = -1.;
 
 	/** The four windows beside the front doors at (x, y), overlooking the courtyard. **/
@@ -64,6 +80,36 @@ class HouseWindows {
 			floor = room.floorZ;
 		}
 		return {axis: axis, at: at, inward: inward, a0: middle - 1, a1: middle + 1, bottom: floor + BOTTOM, top: floor + TOP, depth: 0};
+	}
+
+	/** The picture (res/manor/window.png) that counts as a window. **/
+	static inline var PICTURE = "window";
+
+	/** The window a picture shows, or null: only the `window` picture, on a first-storey wall with open ground or an open-sided room behind it. **/
+	public static function painted(map:GridMap, d:DecalDef):Null<PaintedWindow> {
+		var quarters = d.facing / 90;
+		if (d.art != PICTURE || d.flat == true || Math.abs(quarters - Math.round(quarters)) > .01) return null;
+		var turn = ((Math.round(quarters) % 4) + 4) % 4, axis = turn & 1, inward = turn < 2 ? 1 : -1;
+		var dx = axis == 0 ? inward : 0, dy = axis == 0 ? 0 : inward;
+		var x = d.x + dx * .3, y = d.y + dy * .3, room = map.roomAt(x, y, d.z + .05);
+		if (room == null || room != map.sectorAtWorld(x, y) || room.wallTex == "glass" || room.wallTex == "open" || room.floorZ < DEEPEST) return null;
+		if (!looksOut(map, Math.floor(x), Math.floor(y), -dx, -dy)) return null;
+		// The storm comes in just behind the picture, so light from across the house never counts as coming through it.
+		var middle = axis == 0 ? d.y : d.x, half = Math.abs(d.w) * .34;
+		if (half < .1 || d.h < .2) return null;
+		return {axis: axis, at: (axis == 0 ? d.x : d.y) - inward * .1, inward: inward, a0: middle - half, a1: middle + half, bottom: d.z + d.h * .06, top: d.z + d.h * .92};
+	}
+
+	/** Whether there's a wall next to a cell with the grounds behind it, or a room that's open to them. **/
+	static function looksOut(map:GridMap, cx:Int, cy:Int, dx:Int, dy:Int):Bool {
+		if (map.stackAt(cx + dx, cy + dy).length > 0) return false;
+		if (map.facesOutside(cx, cy, dx, dy)) return true;
+		var x = cx + dx, y = cy + dy;
+		while (map.stackAt(x, y).length == 0) {
+			x += dx;
+			y += dy;
+		}
+		return map.stackAt(x, y)[0].wallTex == "open";
 	}
 
 	/** Whether a cell is part of some other wall, seen from outdoors. **/
@@ -121,9 +167,12 @@ class HouseWindows {
 	}
 
 	/** The room a window belongs to. **/
-	public static function room(map:GridMap, w:HouseWindow):Null<Sector> {
-		var row = w.at + w.inward * .5, along = w.a0 + .5;
-		return w.axis == 0 ? map.sectorAtWorld(row, along) : map.sectorAtWorld(along, row);
+	public static function room(map:GridMap, w:HouseWindow):Null<Sector> return behind(map, w.axis, w.at, w.inward, w.a0);
+
+	/** The room on the inner side of a stretch of wall that starts at `a0`. **/
+	public static function behind(map:GridMap, axis:Int, at:Float, inward:Int, a0:Float):Null<Sector> {
+		var row = at + inward * .5, along = a0 + .5;
+		return axis == 0 ? map.sectorAtWorld(row, along) : map.sectorAtWorld(along, row);
 	}
 
 	/** Whether two windows would overlap. **/

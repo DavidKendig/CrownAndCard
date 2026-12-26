@@ -107,7 +107,7 @@ class WorldBuilder {
 		Walls along one cell edge from `a` to `b` (as seen from inside the cell):
 		whatever part of the room's height isn't open to a room next door.
 		`along` is the edge's starting coordinate, so textures line up across cells
-		and read left to right from inside the room (the first manor's are mirrored).
+		and read left to right from inside the room (on maps without baked light, they're mirrored).
 		`shadeBias` darkens east/west faces slightly to give rooms some form.
 	**/
 	static function addEdge(map:GridMap, mesh:WorldMesh, s:Sector, cx:Int, cy:Int, dx:Int, dy:Int, a:Point, b:Point, along:Int, shadeBias:Float):Void {
@@ -174,7 +174,7 @@ class WorldBuilder {
 			}
 		}
 		var low = mesh.span(s.wallTex), high = mesh.span(s.upperTex);
-		// Maps without baked light keep the first manor's rule: everything over damask is as wide as the damask.
+		// On maps without baked light, everything over damask is as wide as the damask.
 		var wide = !mesh.baked && s.wallTex == "damask" ? low[0] : high[0];
 		var u0 = ua / low[0], u1 = ub / low[0], v0 = ua / wide, v1 = ub / wide;
 		if (opening != null) {
@@ -238,7 +238,7 @@ class WorldBuilder {
 			case "ironRail": PropArt.ironRail(mesh, p, base, shade);
 			case "roundTable": PropArt.roundTable(mesh, x, y, base, p.height, (p.x1 - p.x0) / 2, p.topTex, p.sideTex, shade);
 			case "globe": PropArt.globe(mesh, x, y, base, p.height, shade);
-			// The first manor's candles are plain boxes.
+			// Without baked light, candles are plain boxes.
 			case "flame" if (mesh.baked): PropArt.flame(mesh, x, y, base, p.height, (p.x1 - p.x0) / 2);
 			case "candle" if (mesh.baked): PropArt.candle(mesh, x, y, base, p.height, (p.x1 - p.x0) / 2, p.sideTex, shade);
 			case "dish" if (mesh.baked): PropArt.dish(mesh, x, y, base, p.height, (p.x1 - p.x0) / 2, p.sideTex, shade);

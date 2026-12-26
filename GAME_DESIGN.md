@@ -248,7 +248,6 @@ flowchart TB
 | Garden Pavilion | 20 × 10 m | 62 m |
 
 - **Room to move:** casino stations stand at least 3 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so the far end of the house is about 30 seconds from the front desk.
-- **The first manor** is kept unchanged as `res/maps/manor-original.json` and still plays (§13.6).
 - **Rooms from the first design** (the Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory and Inner Sanctum) aren't on this plan. Their games moved as §4.3 shows. The suit keys, rank unlocks, music and Game Master's table that refer to them (§2.4, §3.3, §4.4, §12.1) still need new homes: open question Q16.
 
 ### 4.2 The Entrance Hall (Hub)
@@ -263,7 +262,7 @@ flowchart TB
 - **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away.
 - **Current check-in implementation:** interact with Quill using E / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
 - **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
-- **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The Card Room table uses an authored blackjack layout.
+- **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The blackjack table uses an authored layout.
 - **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War, Solitaire, Hearts, Euchre, Bridge, Canasta, Durak, Gin Rummy, Egyptian Rat Screw, Craps and Slots (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
 
 - **The Front Desk:** Mr. Ambrose Quill, the front desk clerk, keeps the **Guest Register**. **Checking in with him is the only way to save** (§13.7). Loading a save puts you back at the front desk.
@@ -288,7 +287,7 @@ flowchart TB
 | **Conservatory** | A 9 m glasshouse with a balcony, palms and rain on the glass | Garden games\*: croquet, giant chess, boules, shuffleboard, skittles and quoits |
 | **Target Range** | A 40 m brick gallery with sand underfoot | Practice at five targets with an M16A4, M60, M9 or P90 (§5.6), Archery\* |
 | **Private Party** | Behind two guards, off the ballroom | The multiplayer table (§13.13) |
-| **Dining Hall** | Green silk, two long tables | None: dinner and conversation |
+| **Dining Hall** | Green silk, two long tables, and curtained windows that flash with the storm | None: dinner and conversation |
 | **Garden Pavilion** | An open shelter at the back of the house, in the rain | None |
 | **Two spare rooms** | Finished, off the Main Corridor. Claude Van Darn (§8.1) and his chair have the west one to themselves; the east one is empty | Unassigned |
 
@@ -296,7 +295,7 @@ flowchart TB
 
 **One table per game type in the whole house** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
 
-**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **E** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. In the first manor, the Card Room's single table still opens a menu of every game.
+**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **E** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
 
 ### 4.4 Suit Keys (homage to Build's colored keycards) (DRAFT)
 
@@ -387,7 +386,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 - **Shade tables ("palookups"):** a LUT texture of **256 palette indices × 32 shade levels**. The shader resolves `color = shadeLUT[index, shade]`, which gives Build's characteristic banded falloff, including the "shade to black through hue shifts" look. Maps with painted surfaces use a steadier table, where a color changes ramp only when the new one is clearly closer, so dim wood and tile don't break into olive and lavender patches.
 - **Per-area shade and visibility:** each room or area has a base shade and a *visibility* value (how fast things darken with distance). Candlelit library: dark and short. Chandeliered salon: bright and long.
 - **Light sprites:** light sources lower the shade value in their radius. Flicker is animated by shade offsets.
-- **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction. It falls through windows, glass walls and roofs in the shape of their panes, throws the pavilion's columns across its floor, and leaves things standing against it in silhouette (`world.StormLight`).
+- **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction. It falls through windows, glass walls and roofs in the shape of their panes, throws the pavilion's columns across its floor, and leaves things standing against it in silhouette (`world.StormLight`). A window that's only a picture on an outside wall, like the Dining Hall's, lets it in too: its glass lights up with the sky, and the panes fall across the tables.
 - **Palette variants per room:** warm-candle, cool-moonlight and green-felt tints, applied as alternate LUT sets (like Build's per-sector palettes).
 - **Optional ordered dithering** between shade steps (a setting). Off by default.
 - **Modern touches, applied at internal resolution to protect the pixel grid:** soft bloom on flames and chandeliers, depth-of-field blur on the room behind you when seated (the HD-2D nod).
@@ -522,33 +521,33 @@ Every game sits on a common framework:
 
 | Game | Room | Family | Players | AI load | Tier |
 |---|---|---|---|---|---|
-| Blackjack | Card Room | Banking | 1–7 vs dealer | Low | **T1 (slice)** |
-| Roulette | Card Room table *(current build)* | Wheels | 1 vs house | None | Added 2026-09-28 |
-| Texas Hold'em | Smoking Room | Poker | 2–9 | **High** | T2 (alpha) |
-| Craps | Card Room table *(current build)* | Dice | 1 vs house | None | Added 2026-09-28 |
+| Blackjack | Ballroom Casino | Banking | 1–7 vs dealer | Low | **T1 (slice)** |
+| Roulette | Ballroom Casino | Wheels | 1 vs house | None | Added 2026-09-28 |
+| Texas Hold'em | Ballroom Casino | Poker | 2–9 | **High** | T2 (alpha) |
+| Craps | Ballroom Casino | Dice | 1 vs house | None | Added 2026-09-28 |
 | Euchre | Library | Tricks | 4 (partners) | Med–High | T2 |
-| Baccarat | Card Room | Banking | 1–14 vs house | None | T2 |
+| Baccarat | Ballroom Casino | Banking | 1–14 vs house | None | T2 |
 | Hearts | Library | Tricks | 4 | Med | T3 (launch) |
 | Spades | Library | Tricks | 4 (partners) | Med | T3 |
-| Seven-Card Stud | Smoking Room | Poker | 2–8 | High | T3 |
-| Five-Card Draw | Tavern Cellar | Poker | 2–6 | Med | T3 |
-| Three Card Poker | Card Room | Banking | 1–6 vs dealer | None | T3 |
-| Chemin de Fer | Observatory | Banking | 2–12 | Low–Med | T3 |
-| Video Poker | Clockwork Gallery | Machines | 1 | None | T3 |
-| Slots | Card Room table *(current build)* | Machines | 1 | None | Added 2026-09-28 |
-| Liar's Dice | Tavern Cellar | Dice | 2–6 | Med | T3 |
-| Big Six Wheel | Grand Salon | Wheels | 1–8 | None | T3 |
-| Chuck-a-luck | Tavern Cellar | Dice | 1–6 | None | T3 |
+| Seven-Card Stud | Ballroom Casino | Poker | 2–8 | High | T3 |
+| Five-Card Draw | Ballroom Casino | Poker | 2–6 | Med | T3 |
+| Three Card Poker | Ballroom Casino | Banking | 1–6 vs dealer | None | T3 |
+| Chemin de Fer | Ballroom Casino | Banking | 2–12 | Low–Med | T3 |
+| Video Poker | Ballroom Casino | Machines | 1 | None | T3 |
+| Slots | Ballroom Casino | Machines | 1 | None | Added 2026-09-28 |
+| Liar's Dice | Ballroom Casino | Dice | 2–6 | Med | T3 |
+| Big Six Wheel | Ballroom Casino | Wheels | 1–8 | None | T3 |
+| Chuck-a-luck | Ballroom Casino | Dice | 1–6 | None | T3 |
 | *Crown & Card* | Inner Sanctum | Signature | 4 | Med–High | T3 |
-| Go Fish | Card Room table *(current build)* | Parlour | 4 | Low | Added 2026-09-28 |
-| Slapjack | Card Room table *(current build)* | Parlour | 4 | Low (reaction times) | Added 2026-09-28 |
-| War | Card Room table *(current build)* | Parlour | 2 | None | Added 2026-09-28 |
-| Solitaire (Klondike) | Card Room table *(current build)* | Parlour | 1 | None | Added 2026-09-28 |
-| Gin Rummy | Card Room table *(current build)* | Rummy | 2 | Med | Added 2026-09-28 |
-| Canasta | Card Room table *(current build)* | Rummy | 4 (partners) | Med | Added 2026-09-28 |
-| Bridge | Card Room table *(current build)* | Tricks | 4 (partners) | High | Added 2026-09-28 |
-| Egyptian Rat Screw | Card Room table *(current build)* | Parlour | 4 | Low (reaction times) | Added 2026-09-28 |
-| Durak | Card Room table *(current build)* | Beating | 2 | Med | Added 2026-09-28 |
+| Go Fish | Saloon | Parlour | 4 | Low | Added 2026-09-28 |
+| Slapjack | Saloon | Parlour | 4 | Low (reaction times) | Added 2026-09-28 |
+| War | Saloon | Parlour | 2 | None | Added 2026-09-28 |
+| Solitaire (Klondike) | Saloon | Parlour | 1 | None | Added 2026-09-28 |
+| Gin Rummy | Library | Rummy | 2 | Med | Added 2026-09-28 |
+| Canasta | Library | Rummy | 4 (partners) | Med | Added 2026-09-28 |
+| Bridge | Library | Tricks | 4 (partners) | High | Added 2026-09-28 |
+| Egyptian Rat Screw | Saloon | Parlour | 4 | Low (reaction times) | Added 2026-09-28 |
+| Durak | Saloon | Beating | 2 | Med | Added 2026-09-28 |
 | Omaha, Whist, Cribbage, Sic Bo, Pai Gow, Caribbean Stud, Let It Ride, Spanish 21, Bagatelle | various | various | | | T4 (post-launch) |
 
 > **Scope guard:** 18 launch games is ambitious. The **minimum viable launch** is T1 + T2 + Hearts, Spades, Video Poker, Chemin de Fer and *Crown & Card* (11 games). Every room keeps at least one table. The rest can slip to post-launch.
@@ -574,7 +573,7 @@ Every game sits on a common framework:
 - **Shooter rotation:** when the dice reach you, you throw them. The flick gesture controls only the animation; the RNG decides the outcome.
 - The stickman calls the game ("Yo-leven!"). Hot rolls draw a crowd.
 - **Dice etiquette:** don't say "seven", keep hands clear, the dice must hit the back wall. "Dark side" (Don't Pass) bettors get side-eye.
-- *Implemented (`games.craps`):* Pass/Don't Pass and Come/Don't Come with 3-4-5x odds, Field, Place (4, 5, 6, 8, 9, 10), Hardways (4, 6, 8, 10), and the props Any Seven, Any Craps, Yo and Hi-Lo, all covered by `CrapsTest`. Big 6/8 and Horn aren't modeled: Place already covers 6 and 8 on better terms, and Horn is just Any Craps plus Yo bet separately. The seated table (still at the Card Room, pending the Grand Salon) walks the bet menu one family at a time rather than a mouse-driven layout; the dice are shown resolved, not tumbling.
+- *Implemented (`games.craps`):* Pass/Don't Pass and Come/Don't Come with 3-4-5x odds, Field, Place (4, 5, 6, 8, 9, 10), Hardways (4, 6, 8, 10), and the props Any Seven, Any Craps, Yo and Hi-Lo, all covered by `CrapsTest`. Big 6/8 and Horn aren't modeled: Place already covers 6 and 8 on better terms, and Horn is just Any Craps plus Yo bet separately. The seated table (in the Ballroom Casino) walks the bet menu one family at a time rather than a mouse-driven layout; the dice are shown resolved, not tumbling.
 
 **Baccarat (Punto Banco)**
 - Full automatic third-card tableau, 5% Banker commission tracking.
@@ -613,10 +612,10 @@ Every game sits on a common framework:
 - Table rules: stick the dealer.
 - The NPC partner follows standard conventions ("next", leading trump to a partner who called).
 - **The Twins cheat by signaling.** The player can spot and report them (§2.5).
-- *Implemented (`games.euchre`):* the player (South) partners Colonel Blythe (North) against the Vasquez twins. Bower-aware `effectiveSuit`/`power` drive both following suit and trick strength; stick-the-dealer is enforced (`passBid2` throws if the dealer tries to pass with no bid up). Signal-spotting (§2.5) isn't wired in yet. Seated at the Card Room table pending the Library.
+- *Implemented (`games.euchre`):* the player (South) partners Colonel Blythe (North) against the Vasquez twins. Bower-aware `effectiveSuit`/`power` drive both following suit and trick strength; stick-the-dealer is enforced (`passBid2` throws if the dealer tries to pass with no bid up). Signal-spotting (§2.5) isn't wired in yet. Seated in the Library.
 
 **Hearts:** passing rotates left, right, across, then hold. Shoot the moon.
-- *Implemented (`games.hearts`):* four-hand, no partnerships. Passing cycles Left/Right/Across/Hold by hand number; the held hand skips passing entirely. Must open the first trick with the two of clubs, must follow suit, and hearts can't be led until broken (or led because nothing else is held). Shooting the moon (all 26 points in one hand) swings 26 points onto everyone else instead of scoring the shooter. Seated at the Card Room table pending the Library.
+- *Implemented (`games.hearts`):* four-hand, no partnerships. Passing cycles Left/Right/Across/Hold by hand number; the held hand skips passing entirely. Must open the first trick with the two of clubs, must follow suit, and hearts can't be led until broken (or led because nothing else is held). Shooting the moon (all 26 points in one hand) swings 26 points onto everyone else instead of scoring the shooter. Seated in the Library.
 
 **Gin Rummy**
 - *Implemented (`games.rummy.GinRummy`):* heads-up against the Colonel. `evaluate()` finds the highest-value melding of a hand (3–4 of a rank, or a same-suit run of 3+, ace low with no wrap past king) by bounded backtracking over candidate sets and runs, then sums the rest as deadwood. Knocking needs 10 deadwood points or less; gin (0 deadwood) blocks the opponent from laying off and adds a 25-point bonus. An undercut (the opponent's deadwood is equal to or lower than the knocker's) flips the score to the opponent, +25. First to 100 wins.
@@ -648,7 +647,7 @@ Every game sits on a common framework:
 **Video Poker:** one machine, Jacks or Better (9/6). Optional optimal-hold hint.
 
 **Mechanical Slots:** one Victorian three-reel one-armed bandit. Authored reel strips with virtual-reel weighting to a target RTP. **Its RTP is engraved on a brass plaque** (the Honest Games pillar).
-- *Implemented (`games.slots`):* a single machine, three identical 33-stop reel strips (Crown, Seven, Bell, Bar, the four suits, Cherry and Blank), one payline. The RTP is exact (94.47%), not sampled: the strip is short enough that `SlotsTest` brute-forces every one of its 33³ equally likely stops. Seated at the Card Room table pending the Clockwork Gallery.
+- *Implemented (`games.slots`):* a single machine, three identical 33-stop reel strips (Crown, Seven, Bell, Bar, the four suits, Cherry and Blank), one payline. The RTP is exact (94.47%), not sampled: the strip is short enough that `SlotsTest` brute-forces every one of its 33³ equally likely stops. The machine stands in the Ballroom Casino.
 
 **Liar's Dice:** cups, hidden dice, bidding and challenges. Heavy on bluffing and reactions.
 
@@ -1138,7 +1137,7 @@ Card foley (riffle, bridge, deal snap, pitch, squeeze bend), chips (stack clack,
 
 **The storm** (`world.Lightning`, `world.StormAudio`):
 
-- **Rain** is three recordings mixed for where the player stands: falling in the open (the pavilion), drumming on glass (the conservatory), and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar.
+- **Rain** is three recordings mixed for where the player stands: falling in the open (the pavilion), drumming on glass, with a little of the rain outside behind it (the conservatory), and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar. In a browser with no working sound, the game plays on in silence.
 - **Strikes** come 10–28 seconds apart in four kinds: *near*, just past the grounds; *middle*; *crawlers*, which run along under the clouds; and distant *sheet* lightning with no bolt to see. A bolt feels its way down, lands, and most flicker once or twice more. Three in four fall where the player can see them.
 - **Thunder** follows at the speed of sound: under 1.3 seconds for a near strike, up to 10 for the farthest. Each distance has its own recordings, muffled by the room the player is in.
 
@@ -1288,11 +1287,11 @@ enum GameEvent {
   - **Storeys:** one plan per storey, sharing the room list. A room's floor height sets how high it sits, and `#` on an upper or lower storey means no room there.
   - **Everything else:** guests (art, facing, and a walk route or rounds with stops and chairs), point lights, chandelier sprites and the player start.
   - **Tools:** undo and redo, snapping, and a problems list that runs the same checks the game uses (`world.MapData.check`), with each problem locatable on the plan.
-- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 2`; version 1 files still load). Version 2 added storeys, wall and floor pictures (decals), turned game tables and guest heights. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. The first manor is `res/maps/manor-original.json`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
+- **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 2`; version 1 files still load). Version 2 added storeys, wall and floor pictures (decals), turned game tables and guest heights. Release 0.26.005 has a version 2 of its own, with `floors` instead of `storeys`; the game won't open those here, so that no floor is lost. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
 - **Playing a map:**
   - **Launcher:** the MAP button picks the manor or any custom map for PLAY. Haxen's Play test starts a real launcher session on the map it's editing (`api/playtest`).
   - **Loading:** the game takes the `map` option and falls back to the manor, with a notice, if a custom map is missing or fails its checks.
-  - **Reserved names:** "manor" and "manor-original" are the built-in maps. `map=manor-original` plays the first manor.
+  - **Reserved name:** "manor" is the built-in map.
 - **Light:** maps with more than 8 lights have their light baked when they load, from every light in reach with line of sight. Smaller maps keep the shader's 8 live lights.
 - **Later:** diagonal cells for 45° walls, floor-height zones, doors and sector movers, secrets, triggers, sound emitters, NPC schedule points and fixture rotation. These are all planned Haxen additions.
 - **Bake step:** generate wall quads from grid edges, floor and ceiling quads with heights, and step and stair geometry. Batch by texture.
@@ -1364,7 +1363,7 @@ A small Windows launcher, `CrownAndCardLauncher.exe` (`launcher/`), sits in fron
 | **Updates** | Checks https://github.com/DavidKendig/CrownAndCard for the latest release (tag `v0.YY.BBB`) at startup (a setting turns this off) and offers anything newer. Installing always needs the player's click: the launcher downloads that release's Setup exe, verifies the SHA-256 digest GitHub publishes, runs it and exits. A development copy inside a git checkout only reports the new version. Releases are published with `tools/release.ps1`. |
 | **Antivirus** | Behavior-based antivirus (Bitdefender's Advanced Threat Control flagged 0.26.001) reacts to malware-like patterns. So the launcher never unpacks and loads code at run time, never rewrites or relaunches its own exe, and never scans or kills other processes; updates go through the installer. Signing the exe and installer (for example Azure Trusted Signing, or SignPath's free open-source program) is the remaining step to stop unsigned-file warnings. |
 | **Versioning** | `version.json` holds **0.YY.BBB**: 0, the two-digit year, then a build number from 001 (`python tools/version.py bump`; a new year resets it to 001). The game, the launcher and the release tag all read it. |
-| **Maps & Haxen** | The **MAP** button picks what PLAY starts: Dodriec Manor, the original manor or a custom map from `%LOCALAPPDATA%\CrownAndCard\maps`. It can also start the chosen map in walkthrough mode (§4.8) and open that folder. **HAXEN** opens the map editor as its own app window, served by the launcher, which saves maps and runs play tests through the local API (§13.6). Starting the launcher a second time brings the open one forward. |
+| **Maps & Haxen** | The **MAP** button picks what PLAY starts: Dodriec Manor or a custom map from `%LOCALAPPDATA%\CrownAndCard\maps`. It can also start the chosen map in walkthrough mode (§4.8) and open that folder. **HAXEN** opens the map editor as its own app window, served by the launcher, which saves maps and runs play tests through the local API (§13.6). Starting the launcher a second time brings the open one forward. |
 | **Controller** | The launcher reads XInput: A or Start plays, LB/RB switch tabs, Y toggles the music. In the game, the left stick (or d-pad) moves, the right stick looks, LB or L3 runs, and R3 or Y re-centers the view. |
 
 The web-build route is a stopgap until the HashLink desktop build exists; the launcher switches to the native build automatically once it's present.
@@ -1601,6 +1600,7 @@ flowchart LR
 | 2026-12-25 | The M16A4's sprites come from a **rigged, realistic Blender model** instead of hand-painted layers. Its HD renders are reduced to the game's pixels and palette, with animated firing and reloading (§5.6). | David |
 | 2026-12-25 | The M16A4's reload will end with the left hand **smacking the bolt catch with an open palm**. The HD key poses are done (`art-source/weapons/reload-stills`), and the sprite frames come later (§5.6). | David |
 | 2026-12-26 | The Target Range's rack also lends an **M60**, an **M9** and an **FN P90**, made like the M16A4: a rigged, realistic Blender model for each, reduced to sprites. The M60 and P90 fire automatically, and every reload has its own open-palm smack (§5.6). | David (request), details proposed |
+| 2026-12-26 | **The first manor is removed** from the game, the launcher's MAP button and Haxen, which reverses keeping it as `manor-original` (2026-12-25). It stays in git history. Small custom maps keep its textures, stairs and card table (§4.3, §13.6). | David |
 
 ---
 

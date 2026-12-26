@@ -176,8 +176,8 @@ class MapData {
 	/** 2 added storeys, decals, turned game tables and guest heights. Version 1 files still load. **/
 	public static inline var VERSION = 2;
 
-	/** Built-in maps: `manor` is the game's, `manor-original` the first manor, kept as it was. **/
-	public static final BUILT_IN = ["manor", "manor-original"];
+	/** The maps that ship with the game. Custom maps can't use their names. **/
+	public static final BUILT_IN = ["manor"];
 
 	/** The wall "texture" of open-air rooms: nothing is drawn. **/
 	public static inline var OPEN = "open";
@@ -259,6 +259,8 @@ class MapData {
 		if (raw == null || Reflect.field(raw, "format") != FORMAT) throw 'Not a Crown & Card map file';
 		var version:Dynamic = Reflect.field(raw, "version");
 		if (!Std.isOfType(version, Int) || version > VERSION) throw 'Map format version $version is newer than this game understands';
+		// Release 0.26.005 keeps a map's other floors in a list this format doesn't have; opening one here and saving it would lose them.
+		if (list(raw, "floors").length > 0) throw "This map has floors made in version 0.26.005, which this version can't read";
 		var map:MapFile = {
 			format: FORMAT,
 			version: VERSION,

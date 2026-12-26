@@ -324,7 +324,7 @@ sealed class LauncherForm : Form
 		play.Enabled = plan != null && session == null && !updating;
 	}
 
-	/** Chooses which map PLAY starts: the manor, the original manor, or a custom map saved from Haxen (§13.6). **/
+	/** Chooses which map PLAY starts: the manor, or a custom map saved from Haxen (§13.6). **/
 	void ShowMapMenu()
 	{
 		var menu = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false, Font = Theme.Body };
@@ -337,9 +337,6 @@ sealed class LauncherForm : Form
 		var manor = new ToolStripMenuItem("Dodriec Manor (the game's map)") { Checked = settings.Map.Length == 0 };
 		manor.Click += (_, _) => Choose("");
 		menu.Items.Add(manor);
-		var original = new ToolStripMenuItem("Original manor (the first one, kept as it was)") { Checked = settings.Map == MapStore.OriginalManor };
-		original.Click += (_, _) => Choose(MapStore.OriginalManor);
-		menu.Items.Add(original);
 		var custom = maps.List();
 		if (custom.Count > 0)
 			menu.Items.Add(new ToolStripSeparator());
@@ -369,14 +366,13 @@ sealed class LauncherForm : Form
 
 	void UpdateMapButton()
 	{
-		bool original = settings.Map == MapStore.OriginalManor;
 		// A chosen map that's since been deleted falls back to the manor.
-		if (settings.Map.Length > 0 && !original && maps.Read(settings.Map) == null)
+		if (settings.Map.Length > 0 && maps.Read(settings.Map) == null)
 		{
 			settings.Map = "";
 			settings.Save();
 		}
-		mapButton.Text = "  MAP:  " + (settings.Map.Length == 0 ? "Dodriec Manor" : original ? "Original manor" : settings.Map) + "  ▾";
+		mapButton.Text = "  MAP:  " + (settings.Map.Length == 0 ? "Dodriec Manor" : settings.Map) + "  ▾";
 	}
 
 	void OpenHaxen()

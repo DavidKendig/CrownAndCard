@@ -113,8 +113,9 @@ class StormTest extends utest.Test {
 
 	function testWhereLightningShinesInTheManor() {
 		var o = StormLight.openings(manor("manor"));
-		// The hall's windows in two pairs, the ballroom's in three rows, two glass walls and a roof, three open sides of the pavilion.
-		Assert.equals(11, o.length);
+		// The hall's windows in two pairs, the ballroom's in three rows, two glass walls and a roof, three open sides of the pavilion, and the Dining Hall's row.
+		Assert.equals(12, o.length);
+		Assert.equals(0, StormLight.leftOut(manor("manor")).length);
 		Assert.isTrue(o.length <= StormLight.MAX_OPENINGS);
 		// The hall: just inside a window with the strike to the south, but not from the north or beside the window.
 		Assert.isTrue(lit(o, 49, 4, 0, -90, 40));
@@ -135,8 +136,95 @@ class StormTest extends utest.Test {
 		for (y in [4, 10, 21]) Assert.isTrue(lit(o, 4, y, 0, 180, 40));
 		for (y in [7, 15.5, 18]) Assert.isFalse(lit(o, 4, y, 0, 180, 40));
 		Assert.isFalse(lit(o, 20, 10, 0, 0, 40));
+		// The Dining Hall: from the north through the glass of all six painted windows, but not the wall between two or from across the house.
+		for (i in 0...6) Assert.isTrue(lit(o, 17.3 + i * 6, 59, 0, 90, 40));
+		for (i in 0...5) Assert.isFalse(lit(o, 20 + i * 6, 59, 0, 90, 40));
+		Assert.isFalse(lit(o, 17.3, 61.94, 2, -90, 30));
 		// Rooms with no view of the sky.
 		Assert.isFalse(lit(o, 30, 40, 0, -90, 30));
+	}
+
+	/** A room 16 m by 12 m with a picture on a wall: on its north side unless told otherwise. **/
+	static function hung(art:String, x = 8., y = 10.95, facing = 270., flat = false, beyond = "#"):Level {
+		var m = MapData.blank("Hall", 16, 20);
+		m.sectors[0].ceilZ = 8;
+		// The first row is the north edge: grounds, or a room beyond the wall, then the wall and the hall.
+		var garden = Reflect.copy(m.sectors[0]);
+		garden.key = "g";
+		garden.name = "Garden";
+		garden.wallTex = beyond == "glass" || beyond == "open" ? beyond : m.sectors[0].wallTex;
+		m.sectors.push(garden);
+		var inside = m.sectors[0].key;
+		m.rows = [for (row in 0...20) [for (x in 0...16) {
+			var y = 19 - row;
+			x == 0 || x == 15 || y == 0 || y == 19 ? "#" : y < 11 ? inside : y > 12 && beyond != "#" ? "g" : "#";
+		}].join("")];
+		m.decals = [{art: art, x: x, y: y, z: 1.2, w: 1.8, h: 3.6, facing: facing, flat: flat}];
+		return new Level(m);
+	}
+
+	function testPaintedWindows() {
+		var w = hung("window").map.paintedWindows;
+		Assert.equals(1, w.length);
+		Assert.isTrue(w[0].axis == 1 && w[0].inward == -1);
+		// It's the glass that counts, not the curtains, and it lies just behind the picture.
+		Assert.isTrue(w[0].a0 > 7.2 && w[0].a1 < 8.8 && w[0].bottom > 1.2 && w[0].top < 4.8);
+		Assert.isTrue(w[0].at > 10.95 && w[0].at < 11.2);
+		// Other pictures, pictures lying down and ones at an angle aren't windows.
+		Assert.equals(0, hung("portrait-1").map.paintedWindows.length);
+		Assert.equals(0, hung("window", 8, 10.95, 270, true).map.paintedWindows.length);
+		Assert.equals(0, hung("window", 8, 10.95, 250).map.paintedWindows.length);
+		// Behind the wall: open ground or an open-sided room, but not a room of the house.
+		Assert.equals(1, hung("window", 8, 10.95, 270, false, "open").map.paintedWindows.length);
+		Assert.equals(0, hung("window", 8, 10.95, 270, false, "house").map.paintedWindows.length);
+		// Not in the middle of the room either.
+		Assert.equals(0, hung("window", 8, 6).map.paintedWindows.length);
+		// Nor one that's too small to let anything in, or in a room under the ground.
+		var buried = hung("window").data;
+		buried.sectors[0].floorZ = -4;
+		buried.sectors[0].ceilZ = -.5;
+		buried.decals[0].z = -3.5;
+		buried.decals[0].h = 2.5;
+		Assert.equals(0, new Level(buried).map.paintedWindows.length);
+		var thin = hung("window").data;
+		thin.decals[0].w = 0;
+		Assert.equals(0, new Level(thin).map.paintedWindows.length);
+		// Even with no other window, there's a storm to see.
+		Assert.isTrue(hung("window").hasStorm());
+		Assert.isFalse(hung("portrait-1").hasStorm());
+		// On the other walls, each looks into the room.
+		var west = hung("window", 1.05, 5, 0).map.paintedWindows[0], east = hung("window", 14.95, 5, 180).map.paintedWindows[0], south = hung("window", 8, 1.05, 90).map.paintedWindows[0];
+		Assert.isTrue(west.axis == 0 && west.inward == 1 && east.axis == 0 && east.inward == -1 && south.axis == 1 && south.inward == 1);
+		// A wide one beside a narrow one lets in light across all its glass, and the same one twice changes nothing.
+		var pair = hung("window", 4).data;
+		pair.decals.push({art: "window", x: 10, y: 10.95, z: 1.2, w: 3.6, h: 3.6, facing: 270});
+		for (_ in 0...2) {
+			var o = StormLight.openings(new Level(pair).map);
+			Assert.equals(2, o.length);
+			for (x in [3.6, 4.4, 9., 11.]) Assert.isTrue(lit(o, x, 8, 0, 90, 40));
+			for (x in [3.2, 4.8, 6., 8.6, 11.4]) Assert.isFalse(lit(o, x, 8, 0, 90, 40));
+			pair.decals = pair.decals.concat([for (d in pair.decals) Reflect.copy(d)]);
+		}
+		// With too many windows, the painted ones go dark first.
+		var m = MapData.blank("Hall", 200, 12);
+		m.sectors[0].ceilZ = 8;
+		for (i in 0...StormLight.MAX_OPENINGS) m.fixtures.push({type: "window", x: 4 + i * 11, y: 1, facing: 90});
+		m.decals = [for (i in 0...3) {art: "window", x: 20. + i * 5, y: 10.95, z: 1.2, w: 1.8, h: 3.6, facing: 270.}];
+		var many = new Level(m).map;
+		Assert.equals(3, many.paintedWindows.length);
+		Assert.equals(1, StormLight.leftOut(many).length);
+		Assert.equals(0, StormLight.openings(many).filter(o -> o.at > 10).length);
+	}
+
+	function testRainStopsAtEveryRoof() {
+		var map = manor("manor");
+		for (y in 0...map.height) for (x in 0...map.width) {
+			var roof = 0.;
+			for (room in map.stackAt(x, y)) roof = Math.max(roof, room.ceilZ);
+			if (roof > 0) Assert.isTrue(RainShelter.base(map, x + .5, y + .5) > roof, 'rain in $x, $y');
+		}
+		// Out in the garden it falls to the ground.
+		Assert.equals(0., RainShelter.base(map, 20.5, 70.5));
 	}
 
 	/** A hall with windows in one wall, by the middles of them. **/
@@ -167,7 +255,7 @@ class StormTest extends utest.Test {
 		Assert.isTrue(StormLight.reachesRoom(map, null));
 		Assert.isTrue(at(53, 10, .1) && at(80, 12, .1) && at(53, 68, .1));
 		Assert.isTrue(at(82, 22, .1) && at(82, 22, 4.6)); // under the balcony and on it
-		Assert.isTrue(at(20, 10, .1));
+		Assert.isTrue(at(20, 10, .1) && at(30, 55, .1));
 		Assert.isFalse(at(30, 40, .1) || at(47, 35, .1) || at(12, 40, -3.9));
 	}
 
@@ -197,7 +285,17 @@ class StormTest extends utest.Test {
 		Assert.isTrue(window.open == 0 || window.open < .1);
 		Assert.isTrue(window.indoors > stairs.indoors && stairs.indoors >= saloon.indoors && saloon.indoors > cellar.indoors);
 		Assert.isTrue(cellar.indoors > 0);
+		// Beside the Dining Hall's painted windows it's as loud as by a real one.
+		var dining = StormMix.at(map, o, 29, 61, 0);
+		Assert.isTrue(dining.indoors > saloon.indoors + .4 && dining.clarity > saloon.clarity);
 		Assert.isTrue(garden.clarity > glass.clarity && glass.clarity > window.clarity && window.clarity > saloon.clarity && saloon.clarity > cellar.clarity);
+	}
+
+	function testGlassRoofsSoundLikeGlass() {
+		var m = MapData.blank("Atrium", 16, 12);
+		m.sectors[0].ceilTex = "glass";
+		var map = new Level(m).map;
+		Assert.equals(1., StormMix.at(map, StormLight.openings(map), 8, 6, 0).glass);
 	}
 
 	function testMixFollowsThePlayerSmoothly() {

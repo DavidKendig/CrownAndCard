@@ -48,9 +48,11 @@ class StormAudio {
 		// A gust every so often, so the rain never sits still.
 		time += dt;
 		var gust = 1 + .13 * Math.sin(time * .23) + .08 * Math.sin(time * .61 + 1.7);
-		open.update(dt, gain * mix.open * gust, 1);
-		glass.update(dt, gain * mix.glass * gust, 1);
-		indoors.update(dt, gain * mix.indoors * (1 + (gust - 1) * .6), .72 + .28 * mix.clarity);
+		// Rain that starts because the player changed rooms has to be there as soon as the old room's is gone.
+		var raining = open.playing || glass.playing || indoors.playing;
+		open.update(dt, gain * mix.open * gust, 1, raining);
+		glass.update(dt, gain * mix.glass * gust, 1, raining);
+		indoors.update(dt, gain * mix.indoors * (1 + (gust - 1) * .6), .72 + .28 * mix.clarity, raining);
 		for (t in coming.copy()) {
 			t.wait -= dt;
 			if (t.wait > 0) continue;
@@ -84,12 +86,20 @@ class StormAudio {
 private class RainBed {
 	static inline var FADE = 3.0;
 
+	/** The fade when it takes over from another bed. The mix does most of it. **/
+	static inline var TAKE_OVER = .15;
+
 	final path:String;
 	final level:Float;
 	final muffle = new LowPass();
 	var current:Null<Channel>;
 	var ending:Null<Channel>;
 	var fade = 0.0;
+	var over = FADE;
+
+	public var playing(get, never):Bool;
+
+	inline function get_playing():Bool return current != null;
 
 	public function new(path:String, level:Float) {
 		this.path = path;
@@ -97,7 +107,8 @@ private class RainBed {
 		OggSound.get(path).getData();
 	}
 
-	public function update(dt:Float, volume:Float, clarity:Float):Void {
+	/** `raining`: another bed is playing already, or was a moment ago. **/
+	public function update(dt:Float, volume:Float, clarity:Float, raining:Bool):Void {
 		if (volume < .002) {
 			if (current != null) stop();
 			return;
@@ -105,15 +116,17 @@ private class RainBed {
 		if (current == null) {
 			current = begin();
 			fade = 0;
+			over = raining ? TAKE_OVER : FADE;
 		}
 		if (current.isReleased() || (current.duration > FADE * 2 && current.position > current.duration - FADE)) {
 			if (ending != null) ending.stop();
 			ending = current.isReleased() ? null : current;
 			current = begin();
 			fade = 0;
+			over = FADE;
 		}
 		// Equal power, so the rain doesn't dip in the middle of a crossfade.
-		if (current.position > 0) fade = Math.min(1, fade + dt / FADE);
+		if (current.position > 0) fade = Math.min(1, fade + dt / over);
 		muffle.gainHF = clarity;
 		current.volume = volume * level * Math.sin(fade * Math.PI / 2);
 		if (ending != null) {

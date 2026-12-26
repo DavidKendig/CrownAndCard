@@ -60,7 +60,7 @@ static class VerifyLocalApi
 		const string good = "{\"format\":\"crown-and-card-map\",\"version\":1,\"name\":\"Test Map\",\"rows\":[\"###\",\"#a#\",\"###\"]}";
 		maps.Write("Test Map", good);
 		if (maps.Read("Test Map") != good || !maps.List().Contains("Test Map")) throw new Exception("Map store round trip failed");
-		foreach (var bad in new[] { "manor", "Manor", "manor-original", "../x", "a/b", "", " lead", "x:y" })
+		foreach (var bad in new[] { "manor", "Manor", "../x", "a/b", "", " lead", "x:y" })
 			if (MapStore.ValidName(bad)) throw new Exception("Accepted bad map name: " + bad);
 		foreach (var notMap in new[] { "not json", "{}", "{\"format\":\"other\",\"rows\":[]}" })
 		{

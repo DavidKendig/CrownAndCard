@@ -340,18 +340,15 @@ class Haxen {
 		var h = doc.createElement("h3");
 		h.textContent = "OPEN A MAP";
 		dialog.appendChild(h);
-		for (b in [
-			{resource: "manor", title: "Dodriec Manor", about: "The game's own map. Opens a copy to change."},
-			{resource: "manor-original", title: "Original manor", about: "The first manor, kept as it was. Opens a copy to change."}
-		]) item(dialog, b.title, b.about, "Open a copy", () -> {
+		item(dialog, "Dodriec Manor", "The game's own map. Opens a copy to change.", "Open a copy", () -> {
 			if (!discardOk()) return;
-			var m = MapData.parse(haxe.Resource.getString(b.resource));
-			m.name = b.title + " copy";
+			var m = MapData.parse(haxe.Resource.getString("manor"));
+			m.name = "Dodriec Manor copy";
 			loaded(m, null);
 			dirty = true;
 			refreshDoc();
 			closeModal();
-			message('Opened a copy of ${b.title}. Save it under a new name to keep your changes.');
+			message("Opened a copy of Dodriec Manor. Save it under a new name to keep your changes.");
 		});
 		item(dialog, "Blank map", "A single room inside four walls.", "New", () -> {
 			if (!discardOk()) return;

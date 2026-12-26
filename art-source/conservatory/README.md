@@ -11,4 +11,4 @@ Six PNG assets were generated with the built-in image generation tool. Exact pro
 
 The conservatory has clear brass-framed exterior walls and roof, with rainy nighttime scenery beyond them. Its authored upper walkway becomes a grate with real openings and continuous collision support. Four enclosing railings protect every edge. No stairs, ladder, or gameplay access to the gallery have been added; access is reserved for later work. Ground-floor movement passes beneath the gallery independently of its upper walking surface.
 
-Developer inspection views: `?foyerView=conservatory`, `?foyerView=gallery`, and `?foyerView=glassroof`. These are available only in development builds.
+To look at it, type `crownDebug.teleport(80, 12, -60, 15)` in the browser's console (development builds only): x, y, then the direction and tilt in degrees.

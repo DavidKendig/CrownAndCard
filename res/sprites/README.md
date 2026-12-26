@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 Crown & Card by David Kendig. Created with the built-in image_gen tool on 2026-09-27. Original art guided by GAME_DESIGN.md sections 5.1–5.4 and 5.8–5.9.
 
 - `masked_guest.png`: five horizontal views (front, front three-quarter, right profile, back three-quarter, back). Used for male guests in its original navy colors. This is one shared crowd body, not individual final character designs or a walk animation.
-- `brass_chandelier.png`: transparent brass candle chandelier, used in the Rotunda.
+- `brass_chandelier.png`: transparent brass candle chandelier.
 
 ## Tall courtyard trees
 

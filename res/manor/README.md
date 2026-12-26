@@ -12,4 +12,4 @@ Surfaces, furniture, machines, signs and pictures for Dodriec Manor (GAME_DESIGN
 
 `import_art.py name …` makes just those pieces. Both need Python with Pillow and numpy.
 
-In the game, `src/art/WorldTextures.hx` lists the surfaces and the meters one repeat covers, which must match the importer's. `src/art/DecalArt.hx` loads the pictures by file name. The first manor (`manor-original`) keeps its own textures and uses none of these.
+In the game, `src/art/WorldTextures.hx` lists the surfaces and the meters one repeat covers, which must match the importer's. `src/art/DecalArt.hx` loads the pictures by file name. On small custom maps, with eight lights or fewer, the names in its `FIRST` list keep their older look, from `res/materials/` or drawn in code. All other names use the paintings here.

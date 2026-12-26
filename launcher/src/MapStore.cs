@@ -25,11 +25,8 @@ sealed class MapStore
 
 	public string Folder => dir;
 
-	/** The first Dodriec Manor, kept as it was; it ships inside the game like the current one. **/
-	public const string OriginalManor = "manor-original";
-
 	/** Names of the maps built into the game (world.MapData.BUILT_IN), which custom maps can't use. **/
-	static readonly string[] BuiltIn = ["manor", OriginalManor];
+	static readonly string[] BuiltIn = ["manor"];
 
 	/** A name a custom map can have. **/
 	public static bool ValidName(string? name) =>

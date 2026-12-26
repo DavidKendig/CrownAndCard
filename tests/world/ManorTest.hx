@@ -37,6 +37,25 @@ class ManorTest extends utest.Test {
 		Assert.equals(1, level.lifts.length);
 	}
 
+	/** Two sentries at its door, who turn to face the player, and an empty chair among four guests. **/
+	function testThePrivateParty() {
+		var map = level.map, guests = level.data.guests;
+		Assert.equals("Private Party", map.sectorAtWorld(7, 31).name);
+		var guards = [for (g in guests) if (StringTools.startsWith(g.art, "security_") && map.sectorAtWorld(g.x, g.y + 2).name != "Security") g];
+		Assert.equals(2, guards.length);
+		for (g in guards) {
+			Assert.isTrue(g.turns);
+			Assert.isNull(g.walkTo);
+		}
+		// Between them and in.
+		for (i in 0...31) Assert.isFalse(map.blocked(7, 22 + i * .2, .25), 'The way in is blocked at ${22 + i * .2}');
+		var chair = Lambda.find(guests, g -> g.name == "Empty chair");
+		Assert.isTrue(level.atPrivateTable(chair.x, chair.y, Math.PI / 2));
+		Assert.isFalse(level.atPrivateTable(chair.x, chair.y, -Math.PI / 2));
+		Assert.isFalse(map.blocked(chair.x, chair.y, .25));
+		Assert.equals(4, [for (g in guests) if (map.sectorAtWorld(g.x, g.y).name == "Private Party" && StringTools.endsWith(g.art, "_seated")) g].length);
+	}
+
 	function testRangeLoanAndExit() {
 		var range = new TargetRange(level);
 		Assert.isFalse(range.atRack(58.5, 60.3, 0, 0));

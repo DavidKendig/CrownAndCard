@@ -53,6 +53,10 @@ class Level {
 			if (w != null) if (takes(w)) map.windows.push(w) else crowded.push(f);
 		}
 		HouseWindows.settle(map);
+		if (data.decals != null) for (d in data.decals) {
+			var w = HouseWindows.painted(map, d);
+			if (w != null) map.paintedWindows.push(w);
+		}
 	}
 
 	/** Whether there's room for one more window, clear of the others and of the front doors. **/
@@ -60,6 +64,9 @@ class Level {
 		for (f in fixtures("frontDoors")) if (w.axis == 1 && w.at == f.y && w.inward > 0 && w.a0 < f.x + 3 && w.a1 > f.x - 3) return false;
 		return !Lambda.exists(map.windows, o -> HouseWindows.overlap(o, w));
 	}
+
+	/** Whether anyone can see the storm from inside, through a window or the picture of one. Without that there's no storm. **/
+	public function hasStorm():Bool return map.windows.length > 0 || map.paintedWindows.length > 0;
 
 	/** The middle of the grounds in front of the house: the front doors, or the windows when there are none. **/
 	public function frontX():Float {

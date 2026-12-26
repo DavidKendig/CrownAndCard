@@ -4,8 +4,8 @@ package core;
 import world.MapData;
 
 /**
-	Finds the map to play (§13.6): the built-in manor, the original manor it
-	replaced (`manor-original`), or a custom map made in Haxen. Under the launcher, custom maps come from its local API (saved in
+	Finds the map to play (§13.6): the built-in manor, or a custom map made in
+	Haxen. Under the launcher, custom maps come from its local API (saved in
 	%LOCALAPPDATA%\CrownAndCard\maps); in a plain browser, from the maps Haxen
 	saved in that browser; on native builds, from the maps folder.
 **/

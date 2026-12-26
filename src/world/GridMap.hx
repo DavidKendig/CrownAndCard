@@ -89,6 +89,10 @@ class GridMap {
 	public final height:Int;
 	public final props:Array<Prop> = [];
 	public final windows:Array<HouseWindows.HouseWindow> = [];
+
+	/** Windows that are only pictures on the wall. **/
+	public final paintedWindows:Array<HouseWindows.PaintedWindow> = [];
+
 	public final plants:Array<Conservatory.PlantPlacement> = [];
 	public final arcs:Array<Arc> = [];
 

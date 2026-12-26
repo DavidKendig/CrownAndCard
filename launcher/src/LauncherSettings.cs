@@ -34,7 +34,7 @@ sealed class LauncherSettings
 	public bool LauncherMusic = true; // the menu loop in the launcher
 	public bool AutoUpdate = true; // check GitHub for a newer release at startup (installing always asks)
 	public string GamePath = ""; // optional override; empty = auto-detect
-	public string Map = ""; // a custom Haxen map or MapStore.OriginalManor; empty = Dodriec Manor
+	public string Map = ""; // a custom Haxen map; empty = Dodriec Manor
 	public string PlayerName = DefaultName(); // shown at multiplayer tables
 
 	public static readonly (int W, int H)[] WindowSizes = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440)];
@@ -144,7 +144,7 @@ sealed class LauncherSettings
 		VoiceVolume = Clamp(VoiceVolume, 0, 100);
 		if (string.IsNullOrWhiteSpace(NewsCategory))
 			NewsCategory = "all";
-		if (Map != MapStore.OriginalManor && !MapStore.ValidName(Map))
+		if (!MapStore.ValidName(Map))
 			Map = "";
 		PlayerName = (PlayerName ?? "").Trim();
 		if (PlayerName.Length > 20)

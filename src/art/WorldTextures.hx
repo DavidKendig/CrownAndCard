@@ -7,14 +7,14 @@ import render.Palette;
 /**
 	Every wall, floor and prop texture by name (world.MapData.TEXTURES), built
 	when first asked for, and the area one repeat covers. Maps with baked light
-	use the painted surfaces in res/manor, one file per name; the first manor
-	keeps the look it always had.
+	use the painted surfaces in res/manor, one file per name. Smaller custom maps
+	keep the look of the first manor, which the game no longer includes.
 **/
 class WorldTextures {
 	final palette:Palette;
 	final built = new Map<String, h3d.mat.Texture>();
 
-	/** Meters one repeat covers across and down in the first manor. One by one when unlisted. **/
+	/** Meters one repeat covers across and down on a small map. One by one when unlisted. **/
 	static final FIRST_SPANS:Map<String, Array<Float>> = [
 		"partyFloor" => [3, 3], "partyCeiling" => [6, 6], "damask" => [3, 3], "damaskUpper" => [3, 1],
 	];
@@ -42,7 +42,7 @@ class WorldTextures {
 		"creamStone" => "ivory", "greenMarble" => "navyMarble", "tileFloor" => "bathroomTile", "plaster" => "tinCeiling",
 	];
 
-	/** What the first manor was built from. **/
+	/** The names that have a look of their own on small maps. **/
 	static final FIRST = [
 		"partyFloor", "partyWall", "partyCeiling", "marble", "parquet", "carpet", "coffer", "dome", "damask", "damaskUpper", "deco", "decoUpper", "green",
 		"greenUpper", "felt", "tableWood", "stone", "ivory", "pillarMarble", "stairMarble", "banisterWood", "ropeBraid", "grateMetal", "planterCeramic",
@@ -59,7 +59,7 @@ class WorldTextures {
 		this.refined = refined;
 	}
 
-	/** The painting a name stands for in this map, or null when the first manor's texture is used. **/
+	/** The painting a name stands for in this map, or null when a small map's own texture is used. **/
 	function painted(name:String):Null<String> {
 		if (!refined && FIRST.indexOf(name) >= 0) return null;
 		var key = SAME.exists(name) ? SAME.get(name) : name;
@@ -76,7 +76,7 @@ class WorldTextures {
 	}
 
 	public function get(name:String):h3d.mat.Texture {
-		// The first manor's marble and the painting of the same name can both be in use on a small custom map.
+		// A small map's own marble and the painting of the same name can both be in use.
 		var key = painted(name), slot = key == null ? "first:" + name : key, t = built.get(slot);
 		if (t == null) {
 			var canvas = key == null ? paint(name) : FoyerArt.finished("manor/" + ~/[A-Z]/g.map(key, r -> "-" + r.matched(0).toLowerCase()) + ".png", palette);

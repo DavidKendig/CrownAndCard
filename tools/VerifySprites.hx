@@ -219,13 +219,5 @@ class VerifySprites {
 		if (level.data.decals != null) for (d in level.data.decals)
 			if (!hxd.Res.loader.exists(art.DecalArt.path(d.art))) throw 'Missing picture ${d.art}';
 		for (s in world.GameTables.ALL) for (file in world.GameTables.pictures(s)) if (!hxd.Res.loader.exists(file)) throw 'Missing table picture $file';
-		if (name != "manor-original") return;
-		// Both side aisles must reach the original playable rooms without crossing ropes.
-		for (x in [7.5,18.5]) {
-			var p={x:start.x,y:start.y};
-			p=map.slide(p.x,p.y,x-p.x,0,.25);
-			p=map.slide(p.x,p.y,0,24-p.y,.25);
-			if(Math.abs(p.x-x)>.01 || Math.abs(p.y-24)>.01) throw "Foyer aisle is blocked";
-		}
 	}
 }

@@ -5,7 +5,7 @@ import render.BuildShader.SceneLight;
 
 /**
 	Works out how much light reaches a point (§13.5). The shader handles eight
-	lights, which was enough for the first manor; bigger maps bake theirs into
+	lights, which is enough for small maps; bigger ones bake theirs into
 	the geometry through this instead. Walls and floors block it, so a lamp
 	lights its own room and spills only through doorways.
 **/

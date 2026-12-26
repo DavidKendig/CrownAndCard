@@ -203,7 +203,7 @@ class Main extends hxd.App {
 
 		for (s in sprites)
 			shaders.push(s.shader);
-		if(map.windows.length>0) {
+		if(level.hasStorm()) {
 			storm=new world.FoyerStorm(map,level.frontX(),textures,shadeLut,s3d,settings,palette);
 			for(sh in storm.frames) shaders.push(sh);
 			storm.lightWorld(shaders,lightField!=null);
@@ -239,31 +239,6 @@ class Main extends hxd.App {
 		player = new PlayerController(map, data.start.x, data.start.y, level.startYaw);
 		player.bobAmount = settings.headBob / 100;
 		player.perspectiveLook = settings.lookStyle == Perspective;
-		#if devtools
-		// Named inspection views for repeatable visual checks; absent in release builds.
-		switch(options.get("foyerView")) {
-			case "conservatory": player.x=34; player.y=8; player.yaw=.8; player.pitch=.15;
-			case "gallery": player.x=34; player.y=17; player.yaw=-Math.PI/2; player.pitch=-.3;
-			case "glassroof": player.x=36; player.y=10; player.yaw=.3; player.pitch=1.1;
-			case "doors": player.x=13; player.y=2.1; player.yaw=-Math.PI/2;
-			case "windows": player.x=13; player.y=9; player.yaw=-Math.PI/2; player.pitch=.2;
-			case "fountain": player.x=10; player.y=7.9; player.yaw=.80; player.pitch=-.10;
-			case "pillars": player.x=7; player.y=6; player.yaw=2.5; player.pitch=.35;
-			case "ceiling": player.x=9; player.y=10; player.yaw=.4; player.pitch=.95;
-			case "courtyard": player.x=9; player.y=2.6; player.yaw=-Math.PI/2; player.pitch=.1;
-			case "stairs": player.x=13; player.y=13.25; player.yaw=Math.PI/2;
-			case "aisle": player.x=7.5; player.y=11.5; player.yaw=.35;
-			case "rotunda": player.x=13; player.y=24; player.yaw=Math.PI/2;
-			case "blackjack": player.x=13; player.y=34.8; player.yaw=Math.PI/2; player.pitch=-.38;
-			case "roulette": player.x=10; player.y=34.65; player.yaw=Math.PI/2; player.pitch=-.38;
-			case "party": player.x=26; player.y=20.5; player.yaw=0; player.pitch=-.05;
-			case "partyinside": player.x=36; player.y=21.5; player.yaw=Math.PI/2; player.pitch=.06;
-			case "partytable": player.x=32; player.y=23; player.yaw=.65; player.pitch=-.25;
-			default:
-		}
-		player.feetZ=map.floorAt(player.x,player.y);
-		#end
-
 		#if hl
 		var window = hxd.Window.getInstance();
 		window.resize(settings.windowWidth, settings.windowHeight);

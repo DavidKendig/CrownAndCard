@@ -85,7 +85,7 @@ class FixtureArt {
 			// Wall pictures belong to the room in front of them.
 			var room = map.roomAt(d.x + Math.cos(angle) * .3, d.y + Math.sin(angle) * .3, d.z + .05);
 			if (d.flat == true) decals.flat(path, d.x, d.y, d.z, d.w, d.h, angle, map.roomAt(d.x, d.y, d.z), visibility);
-			else decals.wall(path, d.x, d.y, d.z, d.w, d.h, angle, room, visibility);
+			else decals.wall(path, d.x, d.y, d.z, d.w, d.h, angle, room, visibility, HouseWindows.painted(map, d) != null);
 		}
 		return built;
 	}

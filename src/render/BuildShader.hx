@@ -70,6 +70,9 @@ class BuildShader extends hxsl.Shader {
 		/** 0 for objects standing where lightning can't reach. **/
 		@param var stormExposure:Float;
 
+		/** For the picture of a window: its blue glass lights up from behind, like the sky outside. **/
+		@const var stormGlass:Bool;
+
 		/** Sprite-sheet frame selection. **/
 		@param var uvScale:Vec2;
 		@param var uvOffset:Vec2;
@@ -101,8 +104,8 @@ class BuildShader extends hxsl.Shader {
 			stormReach = (1. - input.color.z) * stormExposure;
 		}
 
-		/** Lightning on this surface, in flash levels before the room's own shelter. **/
-		function lightning():Float {
+		/** Lightning on one color of this surface, in flash levels before the room's own shelter. **/
+		function lightning(index:Float):Float {
 			var p = transformedPosition, l = storm.xyz;
 			// Flat faces need no stored normals: the slope across the pixel gives one, turned toward the eye.
 			var n = normalize(cross(dFdx(p), dFdy(p)));
@@ -149,7 +152,13 @@ class BuildShader extends hxsl.Shader {
 					direct = 0.;
 			}
 			var inside = direct * (.2 + .8 * facing) + max(0., scattered) * .3;
-			return storm.w * mix(outside, inside, indoors);
+			var light = mix(outside, inside, indoors);
+			if (stormGlass) {
+				// The navy and night blue ramps (`Palette`).
+				var ramp = floor(index / 16.);
+				if (abs(ramp - 7.) < .5 || abs(ramp - 13.) < .5) light = .25 + .55 * clamp(dot(n, l) * -1.35, 0., 1.);
+			}
+			return storm.w * light;
 		}
 
 		function fragment() {
@@ -185,7 +194,7 @@ class BuildShader extends hxsl.Shader {
 			}
 			shade = clamp(floor(shade), 0., 31.);
 			var flash = 0.;
-			if (storm.w > 0.) flash = clamp(floor(lightning() * stormReach + .5), 0., 15.);
+			if (storm.w > 0.) flash = clamp(floor(lightning(index) * stormReach + .5), 0., 15.);
 			var lut = shadeLut.get(vec2((index + 0.5) / 256., (flash * 32. + shade + 0.5) / 512.));
 			var alpha=opacity;
 			if(waterSurface) {
@@ -202,7 +211,7 @@ class BuildShader extends hxsl.Shader {
 		this.indexMap = indexMap;
 		this.shadeLut = shadeLut;
 		this.alphaTest = alphaTest;
-		waterSurface=false; waterStream=false; waterTime=0;
+		stormGlass=false; waterSurface=false; waterStream=false; waterTime=0;
 		waterImpacts=[for(_ in 0...12) new h3d.Vector4(0,0,0,0)];
 		visibility = 0.6;
 		shadeOffset = 0;

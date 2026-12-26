@@ -48,11 +48,17 @@ class DecalArt {
 		return b;
 	}
 
-	/** A picture on a wall: (x, y, z) is the middle of its bottom edge, `facing` (radians) the way it looks. A negative width mirrors it. **/
-	public function wall(path:String, x:Float, y:Float, z:Float, w:Float, h:Float, facing:Float, room:Null<world.GridMap.Sector>, defaultVisibility:Float):Void {
+	/** Ends the names of batches whose blue glass lights up with the sky. **/
+	static inline var LIT_GLASS = "|glass";
+
+	/**
+		A picture on a wall: (x, y, z) is the middle of its bottom edge, `facing` (radians) the way it looks. A negative width mirrors it.
+		`window`: it counts as a window (`HouseWindows.painted`), so lightning lights its glass from behind.
+	**/
+	public function wall(path:String, x:Float, y:Float, z:Float, w:Float, h:Float, facing:Float, room:Null<world.GridMap.Sector>, defaultVisibility:Float, window = false):Void {
 		var nx = Math.cos(facing), ny = Math.sin(facing), rx = -ny, ry = nx;
 		var shade = BRIGHT.indexOf(path) >= 0 ? -6. : room == null ? 8. : room.shade;
-		batch(path, room, defaultVisibility).rect(new Point(x - rx * w / 2, y - ry * w / 2, z + h), new Point(rx * w, ry * w, 0), new Point(0, 0, -h), 0, 0, 1, 1,
+		batch(window ? path + LIT_GLASS : path, room, defaultVisibility).rect(new Point(x - rx * w / 2, y - ry * w / 2, z + h), new Point(rx * w, ry * w, 0), new Point(0, 0, -h), 0, 0, 1, 1,
 			new Point(nx, ny, 0), shade, LIT_EVERY);
 	}
 
@@ -63,10 +69,11 @@ class DecalArt {
 			new Point(-ux * h, -uy * h, 0), 0, 0, 1, 1, new Point(0, 0, 1), room == null ? 8 : room.shade, LIT_EVERY);
 	}
 
-	/** Builds one mesh per picture file. **/
+	/** Builds one mesh per picture file, and one more for the ones that are windows. **/
 	public function finish(parent:h3d.scene.Object):Array<BuildShader> {
 		var shaders = [];
-		for (path => b in batches) {
+		for (name => b in batches) {
+			var glass = StringTools.endsWith(name, LIT_GLASS), path = glass ? name.substr(0, name.length - LIT_GLASS.length) : name;
 			var size = hxd.Res.load(path).toImage().getSize();
 			// Authored tops larger than this gain nothing at the game's resolution.
 			var k = Math.min(1, 640 / Math.max(size.width, size.height));
@@ -77,6 +84,7 @@ class DecalArt {
 			mat.shadows = false;
 			mat.mainPass.culling = None;
 			var shader = new BuildShader(canvas.toIndexTexture(true, false), lut, true);
+			shader.stormGlass = glass;
 			mat.mainPass.addShader(shader);
 			new h3d.scene.Mesh(b.toPrimitive(), mat, parent);
 			shaders.push(shader);

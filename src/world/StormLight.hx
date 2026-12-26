@@ -41,6 +41,22 @@ typedef StormOpening = {
 	var reach:Float;
 }
 
+/** A window, real or painted, with its room and its bars. **/
+private typedef Pane = {
+	var axis:Int;
+	var at:Float;
+	var inward:Int;
+	var a0:Float;
+	var a1:Float;
+	var bottom:Float;
+	var top:Float;
+	var room:GridMap.Sector;
+	var barsB:Float;
+	var fromB:Float;
+	var barHalf:Float;
+	var reach:Float;
+}
+
 /** Works out where lightning can shine into a map. The shader does the same sums for every pixel. **/
 class StormLight {
 	/** How many openings and columns the shader has room for. **/
@@ -136,13 +152,11 @@ class StormLight {
 			every: WHOLE, wide: WHOLE, barsA: 1000, fromA: 500, barsB: 1000, fromB: 500, barHalf: 0, reach: 12,
 		}));
 		for (row in windowRows(map)) {
-			var w = row[0], end = row[row.length - 1], wide = w.a1 - w.a0, room = HouseWindows.room(map, w);
-			if (room == null) continue;
-			var hall = outline(map, room);
+			var w = row[0], end = row[row.length - 1], wide = w.a1 - w.a0, hall = outline(map, w.room);
 			list.push({
-				room: room.name, x0: hall.x0, y0: hall.y0, x1: hall.x1, y1: hall.y1, axis: w.axis, at: w.at, a0: w.a0, a1: end.a1, b0: w.bottom, b1: w.top,
+				room: w.room.name, x0: hall.x0, y0: hall.y0, x1: hall.x1, y1: hall.y1, axis: w.axis, at: w.at, a0: w.a0, a1: end.a1, b0: w.bottom, b1: w.top,
 				every: row.length > 1 ? row[1].a0 - w.a0 : WHOLE, wide: wide,
-				barsA: wide / 2, fromA: w.a0, barsB: 1.6, fromB: w.bottom + 1.5, barHalf: .07, reach: 9,
+				barsA: wide / 2, fromA: w.a0, barsB: w.barsB, fromB: w.fromB, barHalf: w.barHalf, reach: w.reach,
 			});
 		}
 		return list;
@@ -151,22 +165,41 @@ class StormLight {
 	/** Longer than any wall: an opening that doesn't repeat. **/
 	static inline var WHOLE = 1000.;
 
-	/** The windows gathered into evenly spaced rows along one wall, so a long row costs no more than one window. **/
-	static function windowRows(map:GridMap):Array<Array<HouseWindows.HouseWindow>> {
-		var rows = [], left = map.windows.copy();
+	/** The windows gathered into rows, with the ones that are only pictures last, in case there are more than the shader has room for. **/
+	static function windowRows(map:GridMap):Array<Array<Pane>> {
+		var real:Array<Pane> = [], painted:Array<Pane> = [];
+		function add(to:Array<Pane>, w:HouseWindows.PaintedWindow, barsB:Float, fromB:Float, barHalf:Float, reach:Float) {
+			var room = HouseWindows.behind(map, w.axis, w.at, w.inward, w.a0);
+			if (room != null) to.push({axis: w.axis, at: w.at, inward: w.inward, a0: w.a0, a1: w.a1, bottom: w.bottom, top: w.top, room: room, barsB: barsB, fromB: fromB, barHalf: barHalf, reach: reach});
+		}
+		for (w in map.windows) add(real, {axis: w.axis, at: w.at, inward: w.inward, a0: w.a0, a1: w.a1, bottom: w.bottom, top: w.top}, 1.6, w.bottom + 1.5, .07, 9);
+		for (w in map.paintedWindows) {
+			// Its picture has a rail a little above the middle of the glass, and one a good fifth of the way up and down from there.
+			var tall = w.top - w.bottom;
+			add(painted, w, tall * .227, w.bottom + tall * .517, .04, 7);
+		}
+		return rows(real).concat(rows(painted));
+	}
+
+	/** Gathers windows into evenly spaced rows along one wall, the longest first, so a long row costs no more than one window. **/
+	static function rows(windows:Array<Pane>):Array<Array<Pane>> {
+		var rows = [], left = windows.copy();
 		haxe.ds.ArraySort.sort(left, (a, b) -> Reflect.compare(a.a0, b.a0));
 		while (left.length > 0) {
-			var row = [left.shift()], w = row[0], room = HouseWindows.room(map, w);
+			var row = [left.shift()], w = row[0];
 			for (o in left.copy()) {
-				if (o.axis != w.axis || o.at != w.at || o.inward != w.inward || o.bottom != w.bottom || o.top != w.top || HouseWindows.room(map, o) != room) continue;
+				if (o.axis != w.axis || o.at != w.at || o.inward != w.inward || o.bottom != w.bottom || o.top != w.top || o.room != w.room || Math.abs(o.a1 - o.a0 - w.a1 + w.a0) > .001) continue;
 				var gap = o.a0 - row[row.length - 1].a0;
-				if (row.length > 1 ? gap != row[1].a0 - w.a0 : gap > ROW_GAP) break;
+				if (gap < .001) {
+					left.remove(o); // the same picture twice
+					continue;
+				}
+				if (row.length > 1 ? Math.abs(gap - (row[1].a0 - w.a0)) > .001 : gap > ROW_GAP) break;
 				row.push(o);
 				left.remove(o);
 			}
 			rows.push(row);
 		}
-		// The longest first, in case there are more than the shader has room for.
 		haxe.ds.ArraySort.sort(rows, (a, b) -> b.length - a.length);
 		return rows;
 	}

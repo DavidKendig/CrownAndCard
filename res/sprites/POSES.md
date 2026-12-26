@@ -27,7 +27,7 @@ The walkers keep the standing guests' proportions. `tools/build_walk.py` makes b
 
 ## In the game
 
-Find Claude in the west spare room off the Main Corridor. In normal play, press F2 to open the preview, C to advance through the cast and R to rotate the view. His standing, walking and seated animations are the last three entries. The original manor retains the seated guests in the Card Room and the standing and walking guests in the Rotunda.
+Find Claude in the west spare room off the Main Corridor. In normal play, press F2 to open the preview, C to advance through the cast and R to rotate the view. His standing, walking and seated animations are the last three entries. The other guests stand, walk and sit in the Ballroom Casino, the Entrance Hall and the rooms around them.
 
 Validation: `haxe tests-sprites.hxml` checks every imported cel, transparency gutters, animation variation, blue lighting, references and walking-route bounds/collision/reversal. It also compares every step's height, floor line and head with the standing guest.
 

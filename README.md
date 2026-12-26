@@ -40,8 +40,6 @@ haxelib install utest 1.13.2
 | T | Restart the distance and time |
 | F4 | Finish |
 
-**The original manor:** the first Dodriec Manor is kept as it was in `res/maps/manor-original.json`. Choose it from the launcher's **MAP** button, or open the web build with `?map=manor-original`.
-
 **Window and fullscreen:** in a window the game shows a 16:9 widescreen frame, letterboxed or pillarboxed to fit. In fullscreen (Alt+Enter, F11, or the launcher's Fullscreen setting) it fills the whole screen at any aspect ratio.
 
 **Sprite preview:** click **F2: Sprites** at the bottom left (or press F2). Use **Next / C** to cycle through the cast and **Rotate / R** to inspect eight directions. Claude Van Darn has separate standing, walking and sitting entries. In walkthrough mode, press **F4** to leave the walkthrough before opening the preview. The player body is previewed here pending mirror support; the new first-person hand is visible while walking.
@@ -102,7 +100,7 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
 
 **Haxen** opens the game's floor plan and lets you make your own maps. Open it from the launcher's **HAXEN** button: maps save to `%LOCALAPPDATA%\CrownAndCard\maps`, and **Play test** starts the game on the map you're editing. Opened straight from a web server, Haxen saves maps in that browser instead, and Play test opens the game in a new tab.
 
-- **Open:** start from a copy of Dodriec Manor (`res/maps/manor.json`), a copy of the original manor, a blank room, or one of your saved maps. **Import** and **Export** move maps as `.json` files, for example to share one.
+- **Open:** start from a copy of Dodriec Manor (`res/maps/manor.json`), a blank room, or one of your saved maps. **Import** and **Export** move maps as `.json` files, for example to share one.
 - **Rooms:** pick a room (or Wall) on the right, then paint cells with the **Brush** (B), **Rect** (R) or **Fill** (F) tools. Each room sets its floor and ceiling heights, its floor, ceiling and wall textures, and how dark it is.
 - **Things to place:**
   - **Props** (P): tables, pillars, counters and so on. Set their height, their shape (a box, a column, a railing, a round table and more), their textures, and whether they're solid, walkable on top or invisible.

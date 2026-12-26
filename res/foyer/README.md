@@ -16,7 +16,7 @@ The front facade has four true wall openings with transparent glass, deep ivory 
 
 `world/FoyerStorm.hx` builds a real 3D courtyard with wet slate paths, hedges, iron railings and layered evergreen trees. All surfaces use the game's indexed palette and nearest sampling. Rain falls in depth layers outside, with branching lightning (`world/Lightning.hx`, `art/LightningArt.hx`) that lights the clouds, the grounds and the rooms behind their windows (`world/StormLight.hx`), followed by thunder at the speed of sound. Weather uses an independent cosmetic RNG, leaving game outcomes untouched. Rain and thunder (`world/StormAudio.hx`) change with the room the player is in, follow Master/Effects volume and background muting, and stop on departure. They are public-domain field recordings, credited in `../audio/weather/README.md`.
 
-The development view `?foyerView=windows` faces the front windows for visual inspection.
+In a development build, `crownDebug.teleport(53, 17, -90, 2)` in the browser's console faces the front windows.
 
 ## Source prompts (built-in imagegen)
 

@@ -71,7 +71,7 @@ class WorldMesh {
 			MeshBuilder.box(top, side, x0, y0, z0, x1, y1, z1, shade);
 			return;
 		}
-		// The first manor's own textures repeat every meter on props, whatever they do on walls.
+		// A small map's own textures repeat every meter on props, whatever they do on walls.
 		var t = topPainted ? span(topTex) : [1., 1.], s = sidePainted ? span(sideTex) : [1., 1.];
 		MeshBuilder.litBox(top, side, x0, y0, z0, x1, y1, z1, shade, t[0], t[1], s[0], s[1], GRAINED.indexOf(topTex) >= 0, GRAINED.indexOf(sideTex) >= 0);
 	}
