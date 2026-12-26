@@ -400,7 +400,7 @@ class Main extends hxd.App {
 		register.checkIn(visited,wallet,error -> entrance.notify(error==null?'Check-in saved with ${wallet.sovereigns} Sovereigns. Fortune favors the bold.':error,6));
 	}
 
-	/** E / A (or a click on the prompt): whatever the player is standing at. **/
+	/** F / A (or a click on the prompt): whatever the player is standing at. **/
 	function interact():Void {
 		if (entrance.open || table.open || privateTable.open || rangeUI.open || walkthrough.planOpen) return;
 		var lift = liftAction();
@@ -438,7 +438,7 @@ class Main extends hxd.App {
 		return null;
 	}
 
-	/** What E does at a lift: ride it from the platform, step onto it from a landing, or call it there. **/
+	/** What F does at a lift: ride it from the platform, step onto it from a landing, or call it there. **/
 	function liftAction():Null<{label:String, go:Void->Void}> {
 		for (l in level.lifts) {
 			if (l.moving) continue;
@@ -559,7 +559,7 @@ class Main extends hxd.App {
 			} else if(doorArmed) {
 				doorArmed=false; entrance.show(); hxd.Window.getInstance().mouseMode=Absolute;
 			}
-			if(!entrance.open && (hxd.Key.isPressed(hxd.Key.E) || (player.pad.connected && player.pad.isPressed(player.pad.config.A))))
+			if(!entrance.open && (hxd.Key.isPressed(hxd.Key.F) || (player.pad.connected && player.pad.isPressed(player.pad.config.A))))
 				interact();
 		}
 		rangeUI.update(dt, view.width, !entrance.open && !seated && !walkthrough.planOpen, roomHere());
@@ -618,7 +618,7 @@ class Main extends hxd.App {
 		info.text = 'CROWN & CARD  ${Version.CURRENT}  render spike  ${view.width}x${LowResView.HEIGHT}\n'
 			+ (player.pad.connected
 				? 'Controller: left stick move  |  right stick look  |  LB run  |  R3 re-center\n'
-				: 'WASD move  |  arrows turn  |  drag or M to look  |  PgUp/PgDn look up/down  |  Shift run\n')
+				: 'WASD move  |  Q/E or arrows turn  |  F use  |  drag or M to look  |  PgUp/PgDn look up/down  |  Shift run\n')
 			+ (settings.showFps ? 'FPS ${Math.round(hxd.Timer.fps())}  |  ' : '') + 'F2 sprite preview'
 			+ (spinner != null ? '   spinning guest angle: ${angleNames[spinner.angleIndex]}' : '');
 		#if devtools

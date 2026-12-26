@@ -260,7 +260,7 @@ flowchart TB
 - **On arrival** the player stands just inside the front doors, facing the hooded, robed Mr. Quill at the front desk. The fountain stands behind him.
 
 - **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away.
-- **Current check-in implementation:** interact with Quill using E / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
+- **Current check-in implementation:** interact with Quill using F / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
 - **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The blackjack table uses an authored layout.
 - **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War, Solitaire, Hearts, Euchre, Bridge, Canasta, Durak, Gin Rummy, Egyptian Rat Screw, Craps and Slots (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
@@ -295,7 +295,7 @@ flowchart TB
 
 **One table per game type in the whole house** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
 
-**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **E** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
+**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **F** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
 
 ### 4.4 Suit Keys (homage to Build's colored keycards) (DRAFT)
 
@@ -320,9 +320,10 @@ Keys are **never gated by random outcomes**. Every key path is deterministic, ba
 | Input | Action |
 |---|---|
 | WASD + mouse | Walk and look (controller supported) |
+| Q / E | Turn left (counterclockwise) / right (clockwise), like the left and right arrow keys |
 | Shift | Run. *Running in the manor earns disapproving looks* (etiquette) |
 | Ctrl | Crouch: peek under tables, crawl through hatches |
-| E | Use: doors, sit, talk, examine, pick up. On a controller: A. On-screen prompts show the E keycap or the green A button, following the device the player last touched |
+| F | Use: doors, sit, talk, examine, pick up. Also chooses in menus and at the tables, with Enter. On a controller: A. On-screen prompts show the F keycap or the green A button, following the device the player last touched |
 | Tab | Automap |
 | G | Gesture wheel: toast, tip, nod, shrug, applaud, taunt |
 | Esc | Menu, or stand up from a table (between rounds) |
@@ -341,7 +342,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 
 - **Room card:** the room's name, size, height and floor area, how many game tables it holds and the smallest gap between them, the distance to the wall ahead and from side to side, and the distance walked and time taken.
 - **Floor plan (Tab):** every room on each storey with its size and walking distance from the front desk. Choose a room to stand in it, or click anywhere on the plan.
-- **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and F go up and down). C hides the guests, and T restarts the distance and time.
+- **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and X go up and down). C hides the guests, and T restarts the distance and time.
 
 
 ---
@@ -566,7 +567,7 @@ Every game sits on a common framework:
 - Inside bets: straight, split, street, corner, six-line, basket. Outside bets: dozens, columns, even-money.
 - French call bets (voisins, tiers, orphelins) with a racetrack UI.
 - Croupier "no more bets" timing, the dolly marker, and a number-history board that feeds NPC superstitions about hot and cold numbers.
-- *Implemented (`games.roulette`):* the full bet set above is in the rules engine and covered by `RouletteTest`, including La Partage. The seated table offers a direct clickable 0–36 mat with straight, split, street, corner, six-line, basket and all outside bets. Click 1/5/10/25/50/100/250-Sovereign chips to build an amount, then click a space or boundary to place it. Undo removes the last chip in hand or placement; Clear returns all unspun reservations. Spin is enabled only with placed bets and an empty hand. The layout locks while the existing wheel animation runs, then settles and highlights the winning number. Keyboard/controller users switch between chip tray, layout and actions with Space/X, navigate with arrows/D-pad, and confirm with E/A.
+- *Implemented (`games.roulette`):* the full bet set above is in the rules engine and covered by `RouletteTest`, including La Partage. The seated table offers a direct clickable 0–36 mat with straight, split, street, corner, six-line, basket and all outside bets. Click 1/5/10/25/50/100/250-Sovereign chips to build an amount, then click a space or boundary to place it. Undo removes the last chip in hand or placement; Clear returns all unspun reservations. Spin is enabled only with placed bets and an empty hand. The layout locks while the existing wheel animation runs, then settles and highlights the winning number. Keyboard/controller users switch between chip tray, layout and actions with Space/X, navigate with arrows/D-pad, and confirm with F/A.
 
 **Craps**
 - Pass/Don't Pass, Come/Don't Come, Odds (3-4-5×), Place, Field, Big 6/8, Hardways, Props (Any 7, Any Craps, Yo, Horn, Hi-Lo).
@@ -1370,7 +1371,7 @@ The web-build route is a stopgap until the HashLink desktop build exists; the la
 
 ### 13.13 Multiplayer Tables (DRAFT, started 2026-09-29)
 
-Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (the guarded salon north of the Conservatory): taking its empty chair (E / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor waits behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
+Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (the guarded salon north of the Conservatory): taking its empty chair (F / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor waits behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
 
 **Connecting (host + join code).** No server to run or pay for.
 - **Host a table:** the player's launcher listens on TCP port **47724**, and the table's lobby shows a **join code**: the host's address, the port and a random session key, in 16 characters (`XXXX-XXXX-XXXX-XXXX`, Crockford base32).
@@ -1601,6 +1602,8 @@ flowchart LR
 | 2026-12-25 | The M16A4's reload will end with the left hand **smacking the bolt catch with an open palm**. The HD key poses are done (`art-source/weapons/reload-stills`), and the sprite frames come later (§5.6). | David |
 | 2026-12-26 | The Target Range's rack also lends an **M60**, an **M9** and an **FN P90**, made like the M16A4: a rigged, realistic Blender model for each, reduced to sprites. The M60 and P90 fire automatically, and every reload has its own open-palm smack (§5.6). | David (request), details proposed |
 | 2026-12-26 | **The first manor is removed** from the game, the launcher's MAP button and Haxen, which reverses keeping it as `manor-original` (2026-12-25). It stays in git history. Small custom maps keep its textures, stairs and card table (§4.3, §13.6). | David |
+| 2026-12-26 | **Keyboard:** Q turns the player counterclockwise and E clockwise, and **F replaces E** as the interact key (§4.6). F also chooses in menus and at the tables, so the prompts always show one key. In ghost mode, X goes down instead of F (§4.8). | David (request), menus and X proposed |
+| 2026-12-26 | The new manor is released as **0.26.012**, for Windows, before the features of 0.26.005 (its own game window, in-game menu, resolution setting, direct PlayStation and Switch controllers, Haxen's Floors panel, the Mac build) are merged into it (§13.12). The build number skips ahead; the next release continues from 012. | David |
 
 ---
 

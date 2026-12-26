@@ -2,7 +2,7 @@
 package ui;
 
 enum abstract GlyphAction(Int) {
-	/** E on the keyboard, the green A button on a controller. **/
+	/** F on the keyboard, the green A button on a controller. **/
 	var Confirm = 0;
 
 	/** Esc on the keyboard, the red B button on a controller. **/
@@ -26,7 +26,7 @@ class ButtonGlyph {
 		var t = cache.get(key);
 		if (t == null) {
 			var px = switch [action, pad] {
-				case [Confirm, false]: keycap("E");
+				case [Confirm, false]: keycap("F");
 				case [Back, false]: keycap("Esc");
 				case [Confirm, true]: faceButton("A", 0xFF4FA83D, 0xFF1F5518);
 				case [Back, true]: faceButton("B", 0xFFD2413A, 0xFF6A1612);
@@ -153,7 +153,7 @@ class MenuInput {
 		left = K.isPressed(K.LEFT) || K.isPressed(K.A) || (p && pad.isPressed(pad.config.dpadLeft)) || (sx == -1 && stickX != -1);
 		right = K.isPressed(K.RIGHT) || K.isPressed(K.D) || (p && pad.isPressed(pad.config.dpadRight)) || (sx == 1 && stickX != 1);
 		// Alt+Enter is the fullscreen toggle, not a menu choice.
-		confirm = K.isPressed(K.E) || (K.isPressed(K.ENTER) && !K.isDown(K.ALT)) || (p && pad.isPressed(pad.config.A));
+		confirm = K.isPressed(K.F) || (K.isPressed(K.ENTER) && !K.isDown(K.ALT)) || (p && pad.isPressed(pad.config.A));
 		alt = K.isPressed(K.SPACE) || (p && pad.isPressed(pad.config.X));
 		back = K.isPressed(K.ESCAPE) || K.isPressed(K.BACKSPACE) || (p && pad.isPressed(pad.config.B));
 		stickX = sx;

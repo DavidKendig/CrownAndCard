@@ -6,7 +6,7 @@ Generated with the built-in image_gen tool for Crown & Card. Sources are saved i
 
 The foyer has a desk-facing spawn, a hooded Mr. Quill, explicit Guest Register saves, a three-tier **3D** fountain, and a 20-tread staircase with separate removable velvet rope barriers. The fountain uses `world/Fountain.hx` revolved geometry with dedicated marble/water PNG materials, translucent rippling pools, gravity-shaped streams and ballistic splash droplets. See `../materials/README.md` for the new fountain and pillar art. `foyer/fountain.png` is the original visual reference, no longer rendered as a billboard. Doors and desk are fixed planes on solid geometry. Save data currently records check-ins and explored rooms; campaign systems are not yet implemented.
 
-Controls: E / controller A or click the desk prompt to save. Approach the south doors for the translucent Stay/Leave menu. Escape / B cancels; arrows or d-pad select, Enter / A activates. Stay is the default. Web builds attempt to close their tab and otherwise stop at a departure screen. Loading restores the saved page and spawns at the desk.
+Controls: F / controller A or click the desk prompt to save. Approach the south doors for the translucent Stay/Leave menu. Escape / B cancels; arrows or d-pad select, Enter / A activates. Stay is the default. Web builds attempt to close their tab and otherwise stop at a departure screen. Loading restores the saved page and spawns at the desk.
 
 Launcher saves: `%LOCALAPPDATA%/CrownAndCard/saves/guest-register.json`, token-protected local API with atomic replacement and a `.bak` page. Standalone web preview uses localStorage. Native builds use the same data directory on Windows. No auto-save on departure.
 

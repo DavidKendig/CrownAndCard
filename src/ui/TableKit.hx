@@ -43,7 +43,7 @@ class TableKit {
 
 /**
 	A row (or column) of choices: arrow keys, the d-pad or the stick move the
-	highlight; E / A picks it; the mouse can hover and click.
+	highlight; F / A picks it; the mouse can hover and click.
 **/
 class ChoiceRow extends h2d.Object {
 	/** A vertical list longer than this scrolls, keeping the highlight in view, instead of overflowing the panel. **/

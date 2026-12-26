@@ -16,7 +16,7 @@ private typedef Seat = {
 }
 
 /**
-	The Card Room table: stepping up to it and pressing E (or A) opens the
+	The Card Room table: stepping up to it and pressing F (or A) opens the
 	game menu; choosing a game seats the player at it (GAME_DESIGN.md §4.3).
 	While open, the world is paused behind a dimmed backdrop.
 **/

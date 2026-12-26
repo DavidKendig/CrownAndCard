@@ -18,7 +18,7 @@ private enum Stage {
 
 /**
 	The Private Party table (§13.13): sitting at its empty chair and pressing
-	E (or A) opens multiplayer. Host a table and share its join code, or join
+	F (or A) opens multiplayer. Host a table and share its join code, or join
 	one with a code. The launcher carries the connection; while seated, the
 	world waits behind a dimmed backdrop.
 **/

@@ -25,9 +25,9 @@ haxelib install utest 1.13.2
 | Web build | `haxe build-js.hxml`, then serve `web/` (for example `python -m http.server 8080 --directory web`) and open http://localhost:8080 |
 | Haxen, the map editor | `haxe haxen.hxml`, then serve `web/` and open http://localhost:8080/haxen.html (or use the launcher's HAXEN button) |
 
-**Render spike controls:** WASD move, arrows turn, drag with the mouse (or press M to capture it) to look, PgUp/PgDn look up/down (up to 75° either way), End re-centers, Shift runs. **Controller:** left stick (or d-pad) moves, right stick looks, LB or clicking the left stick runs, clicking the right stick (or Y) re-centers. Under the launcher the controller is read through XInput and streamed to the game, so it works even when the browser can't see it. If Steam is running, its desktop controller layout also moves the mouse: turn it off in Steam (Settings > Controller) for clean input.
+**Render spike controls:** WASD move, **Q** and **E** (or the left and right arrows) turn left and right, **F** interacts, drag with the mouse (or press M to capture it) to look, PgUp/PgDn look up/down (up to 75° either way), End re-centers, Shift runs. **Controller:** left stick (or d-pad) moves, right stick looks, LB or clicking the left stick runs, clicking the right stick (or Y) re-centers. Under the launcher the controller is read through XInput and streamed to the game, so it works even when the browser can't see it. If Steam is running, its desktop controller layout also moves the mouse: turn it off in Steam (Settings > Controller) for clean input.
 
-**Target Range** — Face the rack on the west wall, press **E** (controller **A**) and choose the **M16A4**, **M60**, **M9** or **P90**. Turn toward the five targets. Hold the right mouse button or **Z** (**LT**) to aim. Click or press **Space** (**RT**) to fire. The M60 and P90 keep firing while you hold **Space**, **RT** or, with the mouse captured (**M**), the left button. Dragging still turns the view. Reload with **R** (**X**). Return the weapon at the rack or leave the room to get your drink back.
+**Target Range** — Face the rack on the west wall, press **F** (controller **A**) and choose the **M16A4**, **M60**, **M9** or **P90**. Turn toward the five targets. Hold the right mouse button or **Z** (**LT**) to aim. Click or press **Space** (**RT**) to fire. The M60 and P90 keep firing while you hold **Space**, **RT** or, with the mouse captured (**M**), the left button. Dragging still turns the view. Reload with **R** (**X**). Return the weapon at the rack or leave the room to get your drink back.
 
 **Walkthrough:** press **F4** to look over the house and judge its size, or open the web build with `?walk=1`. It shows each room's size, the gaps between tables and how far you've walked.
 
@@ -35,7 +35,7 @@ haxelib install utest 1.13.2
 |---|---|
 | Tab | Floor plan: choose a room with the arrows and Enter, or click anywhere on it. Left and Right change storey |
 | V | Walk at 1×, 2× or 4× speed |
-| G | Ghost mode: pass through walls. R and F go up and down |
+| G | Ghost mode: pass through walls. R and X go up and down |
 | C | Hide or show the guests |
 | T | Restart the distance and time |
 | F4 | Finish |
@@ -48,7 +48,7 @@ The render spike uses generated PNG guest angles and a brass chandelier from `re
 
 ## Games
 
-Every game has its own table: casino games, poker and mahjong in the Ballroom Casino (through the hall's west door), partnership and rummy games in the Library, and parlour games in the Saloon. Step up to a table from the guests' side and face it. The prompt shows **E** (keyboard) or the green **A** (controller); press it to sit down.
+Every game has its own table: casino games, poker and mahjong in the Ballroom Casino (through the hall's west door), partnership and rummy games in the Library, and parlour games in the Saloon. Step up to a table from the guests' side and face it. The prompt shows **F** (keyboard) or the green **A** (controller); press it to sit down.
 
 | Game | Players | Stakes | Rules reference |
 |---|---|---|---|
@@ -77,7 +77,7 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
 
 **Controls at the table:**
 
-- **Menus:** arrow keys, WASD, the d-pad or the left stick move the highlight. E, Enter or A chooses; Esc or B goes back (or offers to leave the table). The mouse works too.
+- **Menus:** arrow keys, WASD, the d-pad or the left stick move the highlight. F, Enter or A chooses; Esc or B goes back (or offers to leave the table). The mouse works too.
 - **Second action:** Space on the keyboard, the blue X on a controller. It slaps in Slapjack, marks cards to exchange in five-card draw, sends a card to a foundation (or finishes the game) in Solitaire, and toggles auto-play in War.
 - **Blackjack:** up/down sets the bet (even amounts, so 3:2 always pays whole Sovereigns). Hit, Stand, Double, Split and Surrender appear when they're allowed.
 - **Roulette:** pick Straight number, Outside bet, or Spin from the menu. A straight bet moves a cursor around the 0-36 layout with the arrows; up/down sets the amount before every bet is confirmed. Bets sit on the layout until you spin.
@@ -86,14 +86,14 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
 - **Poker:** Fold, Check or Call, Bet or Raise, and All in; up/down changes the bet size. Leaving mid-hand folds, and your stack goes back to your purse.
 - **Spades:** left/right picks a card (only legal cards light up) or sets your bid.
 - **Go Fish:** left/right picks the rank to ask for, up/down picks the player.
-- **Solitaire:** move the cursor with left/right, and up/down to switch rows or reach deeper into a pile. E picks cards up and puts them down.
-- **Euchre:** order it up, pass, or name trump from the menu; discard and play a card with left/right and E.
-- **Hearts:** select three cards to pass (E toggles a card, Space commits your three), then play with left/right and E.
-- **Gin Rummy:** draw from the stock or the discard, then play (or knock) a card with left/right and E.
+- **Solitaire:** move the cursor with left/right, and up/down to switch rows or reach deeper into a pile. F picks cards up and puts them down.
+- **Euchre:** order it up, pass, or name trump from the menu; discard and play a card with left/right and F.
+- **Hearts:** select three cards to pass (F toggles a card, Space commits your three), then play with left/right and F.
+- **Gin Rummy:** draw from the stock or the discard, then play (or knock) a card with left/right and F.
 - **Canasta:** menu-driven: draw, meld a rank, lay off, or discard, all chosen from the menu.
-- **Bridge:** bid a level then a strain from the menu, or pass; play your hand (and the dummy's, once it's revealed) with left/right and E.
-- **Egyptian Rat Screw:** E turns over your top card; Space slaps the pile for doubles, sandwiches, top-bottom or a marriage.
-- **Durak:** attack or defend with left/right and E; take the table with the second action when you can't beat it.
+- **Bridge:** bid a level then a strain from the menu, or pass; play your hand (and the dummy's, once it's revealed) with left/right and F.
+- **Egyptian Rat Screw:** F turns over your top card; Space slaps the pile for doubles, sandwiches, top-bottom or a marriage.
+- **Durak:** attack or defend with left/right and F; take the table with the second action when you can't beat it.
 - **Saving:** the purse is saved when you check in with Mr. Quill.
 
 ## Haxen: the map editor

@@ -175,7 +175,7 @@ class WalkthroughUI {
 		hudBody.y = 22;
 		hudBack.clear();
 		TableKit.panel(hudBack, 5, 4, Math.max(hudTitle.textWidth, hudBody.textWidth) + 14, hudBody.y + hudBody.textHeight + 2, .7);
-		keys.text = "Tab floor plan   V speed   G ghost" + (player.ghost ? " (R up, F down)" : "") + "   C crowd   T reset walk   F4 finish";
+		keys.text = "Tab floor plan   V speed   G ghost" + (player.ghost ? " (R up, X down)" : "") + "   C crowd   T reset walk   F4 finish";
 		keys.x = Math.round((w - keys.textWidth) / 2);
 		keys.y = 344;
 		TableKit.fitStrip(keysBack, keys, w / 2);

@@ -6,7 +6,7 @@ import ui.ButtonGlyph;
 import ui.TableKit;
 
 /**
-	Klondike solitaire. A cursor walks the piles: E / A picks cards up and puts
+	Klondike solitaire. A cursor walks the piles: F / A picks cards up and puts
 	them down, Space / X sends the card under the cursor to a foundation (or
 	finishes the game once nothing is hidden), and the mouse can click piles.
 **/

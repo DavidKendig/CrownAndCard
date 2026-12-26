@@ -8,4 +8,4 @@ Generated with the built-in image_gen tool. Original atlas, roulette felt master
 
 Roulette interaction: click denominations repeatedly to build the amount in hand, then click a number, boundary, corner, street/six-line dot, zero basket or outside space. Hover identifies the bet, payout and total placed there. Undo removes one chip from the hand first, otherwise the last placement. Clear returns all reservations. Chips are reserved until Spin, cannot exceed the purse, and cannot be edited while the wheel runs. Unplaced chips must be placed or undone before spinning.
 
-For keyboard/controller use, Space/X cycles chip tray → betting mat → actions; arrows/D-pad navigate; E/A confirms; Escape/B leaves when the wheel is stopped. Table artwork and hit-testing share the same `BettingLayout` geometry so the painted numbers and wager coverage agree.
+For keyboard/controller use, Space/X cycles chip tray → betting mat → actions; arrows/D-pad navigate; F/A confirms; Escape/B leaves when the wheel is stopped. Table artwork and hit-testing share the same `BettingLayout` geometry so the painted numbers and wager coverage agree.

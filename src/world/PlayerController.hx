@@ -5,8 +5,8 @@ import hxd.Key;
 
 /**
 	First-person movement (§4.6). W/S or Up/Down move, A/D strafe, Shift runs.
-	Left/Right turn, PageUp/PageDown look up and down, End re-centers the view,
-	and the mouse looks around too.
+	Q/E or Left/Right turn, PageUp/PageDown look up and down, End re-centers the
+	view, and the mouse looks around too.
 
 	Controller (§11.4): left stick or d-pad moves, right stick looks, LB or
 	clicking the left stick runs, and clicking the right stick (or Y) re-centers
@@ -62,7 +62,7 @@ class PlayerController {
 	/** Walks faster or slower than normal (the walkthrough's speed setting). **/
 	public var speedScale = 1.0;
 
-	/** Passes through everything; R and F rise and sink (the walkthrough's ghost mode). **/
+	/** Passes through everything; R and X rise and sink (the walkthrough's ghost mode). **/
 	public var ghost(default, null) = false;
 
 	/** Meters covered on foot. **/
@@ -115,8 +115,9 @@ class PlayerController {
 
 	public function update(dt:Float):Void {
 		var turn = dt / zoom;
-		if (Key.isDown(Key.LEFT)) yaw += TURN_SPEED * turn;
-		if (Key.isDown(Key.RIGHT)) yaw -= TURN_SPEED * turn;
+		// Seen from above, Q turns counter-clockwise (left) and E clockwise (right).
+		if (Key.isDown(Key.Q) || Key.isDown(Key.LEFT)) yaw += TURN_SPEED * turn;
+		if (Key.isDown(Key.E) || Key.isDown(Key.RIGHT)) yaw -= TURN_SPEED * turn;
 		if (Key.isDown(Key.PGUP)) pitch = Math.min(MAX_PITCH, pitch + PITCH_SPEED * turn);
 		if (Key.isDown(Key.PGDOWN)) pitch = Math.max(-MAX_PITCH, pitch - PITCH_SPEED * turn);
 		if (Key.isPressed(Key.END)) pitch = 0;
@@ -150,7 +151,7 @@ class PlayerController {
 		if (ghost) {
 			var lift = (running ? RUN_SPEED : WALK_SPEED) * speedScale * dt;
 			if (Key.isDown(Key.R)) feetZ += lift;
-			if (Key.isDown(Key.F)) feetZ -= lift;
+			if (Key.isDown(Key.X)) feetZ -= lift;
 		}
 		var len = Math.sqrt(fwd * fwd + side * side);
 		isMoving = len > 0.01;

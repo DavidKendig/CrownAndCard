@@ -7,7 +7,7 @@ class EntranceUI {
 	public var departed(default,null)=false;
 	public var onLeave:Void->Void=()->{};
 	public var onStay:Void->Void=()->{};
-	/** Clicking the on-screen prompt does the same as pressing E / A. **/
+	/** Clicking the on-screen prompt does the same as pressing F / A. **/
 	public var onPrompt:Void->Void=()->{};
 	final root:h2d.Object;
 	final shade:h2d.Graphics;
@@ -52,7 +52,7 @@ class EntranceUI {
 	function cancel():Void { if (!open || departed) return; open=false; root.visible=false; onStay(); }
 	function confirm():Void { if (!open || departed) return; departed=true; onLeave(); }
 
-	/** `actionable` prompts get the E key or the controller's A button in front of them. **/
+	/** `actionable` prompts get the F key or the controller's A button in front of them. **/
 	public function update(w:Int,dt:Float,pad:hxd.Pad,prompt:String,actionable:Bool=false):Void {
 		messageSeconds-=dt;
 		hint.text=open?"":messageSeconds>0?message:prompt;
