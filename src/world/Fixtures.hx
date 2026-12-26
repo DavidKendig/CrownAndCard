@@ -28,7 +28,7 @@ typedef FixtureKind = {
 
 	Fixtures keep the orientation they have in the manor: the desk, stairs
 	and card table face south (toward a player coming from the south), and
-	the doors are in a south wall.
+	the doors are in a south wall. Windows and game tables turn by their `facing`.
 **/
 class Fixtures {
 	public static final KINDS:Array<FixtureKind> = [
@@ -46,6 +46,11 @@ class Fixtures {
 			type: "frontDoors", label: "Front doors", round: false,
 			description: "The grand doors in a south wall. Walking up to them asks whether to leave the manor. Anchor: the middle of the wall line.",
 			x0: -2.6, y0: -0.2, x1: 2.6, y1: 1.2
+		},
+		{
+			type: "window", label: "Window", round: false,
+			description: "A tall leaded window, 2 m wide, looking out on the grounds and the storm. It needs a free stretch of outside wall and a room at least 6 m high. Its `facing` is the way into the room. Anchor: the middle of the wall's inner face, on a whole meter.",
+			x0: -1, y0: -1, x1: 1, y1: .3
 		},
 		{
 			type: "frontDesk", label: "Front desk", round: false,
@@ -111,8 +116,8 @@ class Fixtures {
 
 	/** Adds a fixture's collision and walkable geometry to the grid map. **/
 	public static function furnish(map:GridMap, type:String, ax:Float, ay:Float):Void {
-		function box(x0:Float, y0:Float, x1:Float, y1:Float, top:Float, tex:String, base:Float = 0, solid:Bool = true) {
-			map.props.push({x0: ax + x0, y0: ay + y0, x1: ax + x1, y1: ay + y1, height: top, baseZ: base, topTex: tex, sideTex: tex, solid: solid});
+		function box(x0:Float, y0:Float, x1:Float, y1:Float, top:Float, tex:String, base:Float = 0, solid:Bool = true, ?kind:String) {
+			map.props.push({x0: ax + x0, y0: ay + y0, x1: ax + x1, y1: ay + y1, height: top, baseZ: base, topTex: tex, sideTex: tex, solid: solid, kind: kind});
 		}
 		switch type {
 			case "privateTable":
@@ -127,9 +132,9 @@ class Fixtures {
 				box(-.35, -.25, .35, .2, 1.20, "ivory", 1.16, false);
 				box(-.03, -.26, .03, .21, 1.205, "brass", 1.2, false);
 				for (dx in [-1.8, 1.8]) {
-					box(dx - .10, -.1, dx + .10, .1, 1.22, "brass", 1.16, false);
-					box(dx - .03, -.03, dx + .03, .03, 1.57, "ivory", 1.22, false);
-					box(dx - .025, -.03, dx + .025, .03, 1.65, "flame", 1.57, false);
+					box(dx - .10, -.1, dx + .10, .1, 1.22, "brass", 1.16, false, "dish");
+					box(dx - .03, -.03, dx + .03, .03, 1.57, "ivory", 1.22, false, "candle");
+					box(dx - .025, -.03, dx + .025, .03, 1.65, "flame", 1.57, false, "flame");
 				}
 				// The keeper behind the desk has a solid footprint.
 				map.props.push({x0: ax - .35, y0: ay + .75, x1: ax + .35, y1: ay + 1.45, height: 2, topTex: "stone", sideTex: "stone", hidden: true});

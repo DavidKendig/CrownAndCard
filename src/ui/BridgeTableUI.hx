@@ -29,7 +29,7 @@ class BridgeTableUI extends h2d.Object {
 	final game = new Bridge();
 	final rng:rng.IRng;
 	final faces:CardFaces;
-	final bg:h2d.Graphics;
+	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
 	final scoreText:h2d.Text;
 	final plates:Array<h2d.Text>;
@@ -54,7 +54,7 @@ class BridgeTableUI extends h2d.Object {
 		super(parent);
 		this.faces = faces;
 		this.rng = rng;
-		bg = new h2d.Graphics(this);
+		tableArt = new TableSurface("bridge", this);
 		cardLayer = new h2d.Object(this);
 		scoreText = TableKit.text(this, TableKit.CREAM);
 		plates = [for (_ in 0...4) TableKit.text(this, TableKit.CREAM)];
@@ -248,10 +248,7 @@ class BridgeTableUI extends h2d.Object {
 	}
 
 	function drawTable(w:Int):Void {
-		bg.clear();
-		bg.beginFill(0x0B3D24, 1);
-		bg.drawRect(0, 0, w, 360);
-		bg.endFill();
+		tableArt.fit(w);
 		scoreText.text = 'Us ${game.scores[0]}   Them ${game.scores[1]}' + (game.phase == Playing ? '   ·   ${game.contractLevel}${strainLabel(game.contractStrain)} by ${NAMES[game.declarer]}' : "");
 		scoreText.x = Math.round(w / 2 - scoreText.textWidth / 2);
 		scoreText.y = 4;
@@ -276,10 +273,10 @@ class BridgeTableUI extends h2d.Object {
 		plates[2].x = Math.round(cx - plates[2].textWidth / 2);
 		plates[2].y = 26;
 		plates[1].text = '${NAMES[1]}\n${game.hands[1].length} cards';
-		plates[1].x = 20;
+		plates[1].x = TableSurface.inset(w);
 		plates[1].y = 118;
 		plates[3].text = '${NAMES[3]}\n${game.hands[3].length} cards';
-		plates[3].x = w - 20 - plates[3].textWidth;
+		plates[3].x = w - TableSurface.inset(w) - plates[3].textWidth;
 		plates[3].y = 118;
 		plates[0].text = '${NAMES[0]}   ${game.hands[0].length} cards';
 		plates[0].x = Math.round(cx - plates[0].textWidth / 2);

@@ -19,6 +19,7 @@ class EntranceUI {
 	final stayHit:h2d.Interactive;
 	final leaveHit:h2d.Interactive;
 	final hint:h2d.Text;
+	final hintBack:h2d.Bitmap;
 	final hintHit:h2d.Interactive;
 	final glyph:h2d.Bitmap;
 	final blocker:h2d.Interactive;
@@ -27,6 +28,7 @@ class EntranceUI {
 	var messageSeconds=0.0;
 
 	public function new(parent:h2d.Object) {
+		hintBack=TableKit.strip(parent);
 		hint=text(parent,0xF4DBA5);
 		hintHit=new h2d.Interactive(300,24,hint); hintHit.onClick=_->onPrompt();
 		glyph=new h2d.Bitmap(null,parent);
@@ -66,6 +68,7 @@ class EntranceUI {
 			glyph.y=Math.round(hint.y+(hint.textHeight-ButtonGlyph.HEIGHT)/2);
 			hint.x=16+Math.round((glyph.tile.width+5)/2);
 		}
+		TableKit.fitStrip(hintBack,hint,w/2,showGlyph?glyph.tile.width+5:0);
 		if (!open) return;
 		blocker.width=w;
 		if (!departed) {

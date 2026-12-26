@@ -23,7 +23,6 @@ class FoyerStorm {
 	final settings:core.Settings;
 	final map:GridMap;
 	var elapsed = 0.0;
-	var center:Float;
 
 	/** Lightning, as every surface sees it. **/
 	final light = new render.BuildShader.StormUniforms();
@@ -46,7 +45,8 @@ class FoyerStorm {
 	final mix = new StormMix();
 	public final frames:Array<BuildShader> = [];
 
-	public function new(map:GridMap, textures:art.WorldTextures, lut:h3d.mat.Texture,
+	/** `center` is the middle of the courtyard before the south front. **/
+	public function new(map:GridMap, center:Float, textures:art.WorldTextures, lut:h3d.mat.Texture,
 		parent:h3d.scene.Object, settings:core.Settings, palette:Palette) {
 		this.map = map;
 		this.settings = settings;
@@ -60,8 +60,18 @@ class FoyerStorm {
 		bolts = [for (_ in 0...6) drawn.bolt(false)];
 		crawlers = [for (_ in 0...2) drawn.bolt(true)];
 		hxd.Window.getInstance().addEventTarget(onWindowEvent);
-		center = (map.windows[0].x0 + map.windows[map.windows.length-1].x1) / 2;
-		var across=76+Math.max(center,map.width-center),along=map.height+126.;
+		// The grounds reach farther where windows look out past the courtyard.
+		var west=center-75, courtWest=center-42, courtEast=center+42, westward=false;
+		for(w in map.windows) {
+			if(w.axis==1) {
+				courtWest=Math.min(courtWest,w.a0-14);
+				courtEast=Math.max(courtEast,w.a1+14);
+			} else if(w.inward>0) westward=true;
+		}
+		if(westward) courtWest=Math.min(courtWest,-15);
+		west=Math.min(west,courtWest-45);
+		var east=Math.max(center+75,courtEast+45);
+		var across=1+Math.max(east,map.width-west),along=map.height+126.;
 		skyDistance=Math.sqrt(across*across+along*along+70*70);
 		function mesh(b:MeshBuilder, tex:h3d.mat.Texture, ?alpha:Float=1, cutout:Bool=false):h3d.scene.Mesh {
 			var mat = h3d.mat.Material.create();
@@ -71,68 +81,148 @@ class FoyerStorm {
 			mat.mainPass.addShader(sh);
 			return new h3d.scene.Mesh(b.toPrimitive(),mat,parent);
 		}
-		function finish(b:MeshBuilder, tex:h3d.mat.Texture, outside:Bool):BuildShader {
-			var m=mesh(b,tex), sh=m.material.mainPass.getShader(BuildShader);
+		function finish(b:MeshBuilder, tex:h3d.mat.Texture, outside:Bool, cutout:Bool=false):BuildShader {
+			var m=mesh(b,tex,1,cutout), sh=m.material.mainPass.getShader(BuildShader);
 			if(outside) { sh.visibility=.12; exterior.push(sh); sh.shareStorm(light,1,true); } else frames.push(sh);
 			return sh;
 		}
-		function box(b:MeshBuilder,x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float,shade:Float=4):Void
-			MeshBuilder.box(b,b,x0,y0,z0,x1,y1,z1,shade);
+		// Maps with baked light use the painted surfaces, each at its own scale.
+		var painted=textures.refined, spans=new Map<MeshBuilder,Array<Float>>();
+		function box(b:MeshBuilder,x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float,shade:Float=4):Void {
+			var s=spans.get(b);
+			if(s==null) MeshBuilder.box(b,b,x0,y0,z0,x1,y1,z1,shade);
+			else MeshBuilder.litBox(b,b,x0,y0,z0,x1,y1,z1,shade,s[0],s[1],s[0],s[1],s[2]==1,s[2]==1);
+		}
 		var stone=new MeshBuilder(), brass=new MeshBuilder(), wood=new MeshBuilder(), glass=new MeshBuilder();
+		if(painted) {
+			spans.set(stone,textures.span("ivory"));
+			spans.set(wood,textures.span("tableWood").concat([1]));
+		}
+		function rod(x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float):Void
+			if(painted) MeshBuilder.bar(brass,x0,y0,z0,x1,y1,z1,4,textures.span("brassBar")[0]) else box(brass,x0,y0,z0,x1,y1,z1);
 		for(w in map.windows) {
+			// Measured along the wall, out from it into the room, and up.
+			function place(a:Float,out:Float,z:Float):Point
+				return w.axis==1 ? new Point(a,w.at+out*w.inward,z) : new Point(w.at+out*w.inward,a,z);
+			function part(b:Null<MeshBuilder>,a0:Float,out0:Float,z0:Float,a1:Float,out1:Float,z1:Float):Void {
+				var p=place(a0,out0,z0), q=place(a1,out1,z1);
+				var x0=Math.min(p.x,q.x), y0=Math.min(p.y,q.y), x1=Math.max(p.x,q.x), y1=Math.max(p.y,q.y);
+				if(b==null) rod(x0,y0,z0,x1,y1,z1) else box(b,x0,y0,z0,x1,y1,z1);
+			}
 			// Deep marble reveals and projecting sill, with brass and mahogany inner moldings.
-			for(x in [w.x0,w.x1]) {
-				box(stone,x-.16,w.y-.2,w.bottom-.2,x+.16,w.y+.23,w.top+.2);
-				box(wood,x-.075,w.y+.24,w.bottom,x+.075,w.y+.32,w.top);
+			for(a in [w.a0,w.a1]) {
+				part(stone,a-.16,-Math.max(.2,w.depth+.03),w.bottom-.2,a+.16,.23,w.top+.2);
+				part(wood,a-.075,.24,w.bottom,a+.075,.32,w.top);
 			}
 			for(z in [w.bottom,w.top]) {
-				box(stone,w.x0-.24,w.y-.25,z-.13,w.x1+.24,w.y+.4,z+.13);
-				box(brass,w.x0,w.y+.25,z-.035,w.x1,w.y+.34,z+.035);
+				part(stone,w.a0-.24,-Math.max(.25,w.depth+.08),z-.13,w.a1+.24,.4,z+.13);
+				part(null,w.a0,.25,z-.035,w.a1,.34,z+.035);
 			}
 			// Stepped cornice and raised fillets catch the foyer's warm light.
-			box(stone,w.x0-.3,w.y-.1,w.top+.2,w.x1+.3,w.y+.48,w.top+.34);
-			for(x in [w.x0-.12,w.x1+.12]) box(brass,x-.018,w.y+.235,w.bottom+.16,x+.018,w.y+.27,w.top-.16);
-			var mid=(w.x0+w.x1)/2;
-			box(brass,mid-.045,w.y+.13,w.bottom,mid+.045,w.y+.23,w.top);
-			for(z in [2.65,4.25]) box(brass,w.x0,w.y+.13,z-.045,w.x1,w.y+.23,z+.045);
+			part(stone,w.a0-.3,-.1,w.top+.2,w.a1+.3,.48,w.top+.34);
+			for(a in [w.a0-.12,w.a1+.12]) part(null,a-.018,.235,w.bottom+.16,a+.018,.27,w.top-.16);
+			var mid=(w.a0+w.a1)/2;
+			part(null,mid-.045,.13,w.bottom,mid+.045,.23,w.top);
+			for(up in [1.5,3.1]) part(null,w.a0,.13,w.bottom+up-.045,w.a1,.23,w.bottom+up+.045);
 			// Diamond leadwork in the transom echoes the manor's geometric brass inlay.
-			for(x in [w.x0+.5,w.x0+1.5]) {
-				line(brass,x-.44,w.y+.18,4.9,x,w.y+.18,5.55,.025);
-				line(brass,x,w.y+.18,5.55,x+.44,w.y+.18,4.9,.025);
-				line(brass,x+.44,w.y+.18,4.9,x,w.y+.18,4.3,.025);
-				line(brass,x,w.y+.18,4.3,x-.44,w.y+.18,4.9,.025);
+			var inset=painted ? .56 : .5, half=painted ? .37 : .44, along=painted ? .7/textures.span("brassBar")[0]:0;
+			for(a in [w.a0+inset,w.a1-inset]) {
+				var corners=[place(a-half,.18,w.bottom+3.75),place(a,.18,w.bottom+4.4),place(a+half,.18,w.bottom+3.75),place(a,.18,w.bottom+3.15)];
+				for(i in 0...4) line(brass,corners[i],corners[(i+1)%4],.025,along);
 			}
-			panel(glass,w.x0,w.x1,w.y+.08,w.bottom,w.top,0);
+			var facing=w.axis==1 ? new Point(0,1,0) : new Point(1,0,0);
+			glass.quad(place(w.a0,.08,w.top),place(w.a1,.08,w.top),place(w.a1,.08,w.bottom),place(w.a0,.08,w.bottom),
+				new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),facing,0);
 		}
 		finish(stone,textures.get("ivory"),false);
-		finish(brass,textures.get("brass"),false);
+		finish(brass,textures.get(painted?"brassBar":"brass"),false);
 		finish(wood,textures.get("tableWood"),false);
 		var glassMesh=mesh(glass,FoyerArt.material(Palette.NAVY,9).toIndexTexture(false,true),.075);
 		glassMesh.material.mainPass.getShader(BuildShader).visibility=0;
 
 		function texture(name:String):h3d.mat.Texture
-			return FoyerArt.surface("materials/courtyard-"+name+".png",palette,256,256).toIndexTexture(false,true);
-		var ground=new MeshBuilder(), fence=new MeshBuilder();
+			return painted ? textures.get(name) : FoyerArt.surface("materials/courtyard-"+name+".png",palette,256,256).toIndexTexture(false,true);
+		var ground=new MeshBuilder(), fence=new MeshBuilder(), earth=painted?textures.span("gravel"):[1.,1.];
+		if(painted) {
+			spans.set(ground,earth);
+			spans.set(fence,textures.span("iron"));
+		}
 		if(map.hasCellar()) {
 			// Leave out the ground under the house, which would cut across stairs going down.
 			var w=map.width,h=map.height;
-			box(ground,center-75,-70,-.3,center+75,0,-.08,9);
-			box(ground,center-75,h,-.3,center+75,h+45,-.08,9);
-			box(ground,center-75,0,-.3,0,h,-.08,9);
-			box(ground,w,0,-.3,center+75,h,-.08,9);
+			box(ground,west,-70,-.3,east,0,-.08,9);
+			box(ground,west,h,-.3,east,h+45,-.08,9);
+			box(ground,west,0,-.3,0,h,-.08,9);
+			box(ground,w,0,-.3,east,h,-.08,9);
 			for(cy in 0...h) for(cx in 0...w) if(map.stackAt(cx,cy).length==0)
 				ground.quad(new Point(cx,cy+1,-.08),new Point(cx+1,cy+1,-.08),new Point(cx+1,cy,-.08),new Point(cx,cy,-.08),
-					new UV(cx,-cy-1),new UV(cx+1,-cy-1),new UV(cx+1,-cy),new UV(cx,-cy),new Point(0,0,1),9);
-		} else box(ground,center-65,-70,-.3,center+65,map.height+40,-.08,9);
+					new UV(cx/earth[0],(-cy-1)/earth[1]),new UV((cx+1)/earth[0],(-cy-1)/earth[1]),new UV((cx+1)/earth[0],-cy/earth[1]),new UV(cx/earth[0],-cy/earth[1]),
+					new Point(0,0,1),9);
+		} else box(ground,Math.min(center-65,west+10),-70,-.3,Math.max(center+65,east-10),map.height+40,-.08,9);
 		finish(ground,texture("gravel"),true);
 		// Wet slate paths and low hedges have real depth and parallax through every pane.
-		var path=new MeshBuilder(), hedge=new MeshBuilder(), puddles=new MeshBuilder();
+		var path=new MeshBuilder(), hedge=new MeshBuilder(), puddles=new MeshBuilder(), planted:Array<Float>=[];
+		if(painted) {
+			spans.set(path,textures.span("slate"));
+			spans.set(hedge,textures.span("hedge"));
+		}
+		// Painted puddles lie flat on the slate, each turned and sized a little differently.
+		function puddle(x:Float,y:Float,i:Int):Void {
+			var w=(i%2==0 ? .45 : -.45)*(1-i%3*.12), h=(i%4<2 ? .675 : -.675)*(1-i%3*.12);
+			puddles.quad(new Point(x-w,y+h,-.03),new Point(x+w,y+h,-.03),new Point(x+w,y-h,-.03),new Point(x-w,y-h,-.03),
+				new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),new Point(0,0,1),4);
+		}
 		box(path,center-2,-60,-.075,center+2,.8,-.045,5);
-		box(path,center-45,-9,-.075,center+45,-6,-.045,5);
+		box(path,Math.min(center-45,courtWest+6),-9,-.075,Math.max(center+45,courtEast-6),-6,-.045,5);
 		for(side in [-1,1]) {
 			var x=center+side*8;
 			box(hedge,x-3,-6,.0,x+3,-3,.85,8);
-			for(i in 0...8) box(puddles,x-2+i*.6,-7.9,-.04,x-1.7+i*.6,-6.4,-.025,4);
+			if(painted) for(i in 0...3) puddle(x-1.8+i*1.7,-7.3-i%2*.5,i+(side>0 ? 2 : 0));
+			else for(i in 0...8) box(puddles,x-2+i*.6,-7.9,-.04,x-1.7+i*.6,-6.4,-.025,4);
+		}
+		// The same hedges run on along the front, wherever windows look past the courtyard.
+		for(w in map.windows) if(w.axis==1 && w.inward>0) {
+			var side=w.a0<center ? -1 : 1;
+			for(i in 1...20) {
+				var x=center+side*(8+i*9);
+				if(x-3>w.a1+3 || x+3<w.a0-3 || planted.indexOf(x)>=0) continue;
+				planted.push(x);
+				box(hedge,x-3,-6,0,x+3,-3,.85,8);
+				if(painted) puddle(x+side*1.4,-7.4-i%2*.5,i);
+			}
+		}
+		if(westward) {
+			// And round the corner: a walk, hedges and puddles down the west side.
+			box(path,-9,-6,-.075,-6,map.height+20,-.045,5);
+			for(i in 0...Std.int((map.height+18)/9)) {
+				var y=i*9+3.;
+				box(hedge,-6,y-3,0,-3,y+3,.85,8);
+				if(painted) puddle(-7.6+i%2*.4,y+1.6,i);
+			}
+		}
+		// Windows anywhere but along the south and west edges get a walk and hedges of their own, where there's open ground.
+		var others=new Map<String,{axis:Int,at:Int,inward:Int,a0:Int,a1:Int}>();
+		for(w in map.windows) if(w.inward<0 || w.at!=1) {
+			var key=w.axis+":"+w.at+":"+w.inward, r=others.get(key);
+			if(r==null) others.set(key,{axis:w.axis,at:w.at,inward:w.inward,a0:w.a0,a1:w.a1});
+			else { r.a0=w.a0<r.a0 ? w.a0 : r.a0; r.a1=w.a1>r.a1 ? w.a1 : r.a1; }
+		}
+		var walls=[for(r in others) r];
+		walls.sort((a,b)->a.axis!=b.axis ? a.axis-b.axis : a.at!=b.at ? a.at-b.at : a.inward-b.inward);
+		for(r in walls) {
+			function strip(b:MeshBuilder,from:Int,to:Int,z0:Float,z1:Float,shade:Float,run:Int,gap:Int):Void {
+				// Out from the wall's outer face, a meter at a time, so it stops short of other wings.
+				for(a in r.a0-10...r.a1+10) {
+					if((a-r.a0+10)%(run+gap)>=run) continue;
+					var p=r.at-r.inward*(1+from), q=r.at-r.inward*(1+to), lo=p<q ? p : q;
+					var clear=true;
+					for(c in lo...lo+to-from) if(r.axis==0 ? !openGround(c,a) : !openGround(a,c)) clear=false;
+					if(!clear) continue;
+					if(r.axis==0) box(b,lo,a,z0,lo+to-from,a+1,z1,shade) else box(b,a,lo,z0,a+1,lo+to-from,z1,shade);
+				}
+			}
+			strip(hedge,3,5,0,.85,8,6,3);
+			strip(path,6,8,-.075,-.045,5,1,0);
 		}
 		// Rooms open to the grounds look out over a garden of their own.
 		var gardens=StormLight.rooms(map,"open");
@@ -147,18 +237,31 @@ class FoyerStorm {
 					box(hedge,x-2.8,g.y1+14,0,x+2.8,g.y1+15.5,1.3,8);
 				}
 				box(hedge,mid+side*(g.x1-g.x0)*.5+side*5-.8,g.y0+2,0,mid+side*(g.x1-g.x0)*.5+side*5+.8,g.y1,1.1,8);
-				for(i in 0...6) box(puddles,mid+side*(1+i%2)*.5-.3,g.y1+1.5+i*2.6,-.04,mid+side*(1+i%2)*.5+.3,g.y1+2.7+i*2.6,-.025,4);
+				if(painted) for(i in 0...4) puddle(mid+side*(.6+i%2*.6),g.y1+2+i*5.2+(side>0 ? 2.5 : 0),i+(side>0 ? 3 : 0));
+				else for(i in 0...6) box(puddles,mid+side*(1+i%2)*.5-.3,g.y1+1.5+i*2.6,-.04,mid+side*(1+i%2)*.5+.3,g.y1+2.7+i*2.6,-.025,4);
 			}
 		}
 		finish(path,texture("slate"),true);
 		finish(hedge,texture("hedge"),true);
-		finish(puddles,FoyerArt.material(Palette.NAVY,12).toIndexTexture(false,true),true);
-		for(i in 0...57) {
-			var x=center-42+i*1.5;
+		if(painted) finish(puddles,FoyerArt.finished("manor/puddle.png",palette,true).toIndexTexture(true,false),true,true);
+		else finish(puddles,FoyerArt.material(Palette.NAVY,12).toIndexTexture(false,true),true);
+		// Counted from the courtyard's middle, so the railings before the front doors never move.
+		for(i in -Math.floor((center-courtWest)/1.5)...Math.floor((courtEast-center)/1.5)+1) {
+			var x=center+i*1.5;
 			box(fence,x-.045,-15,0,x+.045,-14.9,2.8,3);
-			if(i%5==0) box(fence,x-.2,-15.2,0,x+.2,-14.7,3.15,4);
+			if((i+28)%5==0) box(fence,x-.2,-15.2,0,x+.2,-14.7,3.15,4);
 		}
-		for(z in [.65,2.2]) box(fence,center-42,-15,z,center+42,-14.9,z+.07,3);
+		for(z in [.65,2.2]) box(fence,courtWest,-15,z,courtEast,-14.9,z+.07,3);
+		if(westward) {
+			// Along the west side too, meeting the front railings at a corner post.
+			var north=map.height+20;
+			for(i in 0...Math.floor((north+15)/1.5)+1) {
+				var y=-15+i*1.5;
+				box(fence,courtWest,y-.045,0,courtWest+.1,y+.045,2.8,3);
+				if(i%5==0) box(fence,courtWest-.2,y-.2,0,courtWest+.3,y+.2,3.15,4);
+			}
+			for(z in [.65,2.2]) box(fence,courtWest,-15,z,courtWest+.1,north,z+.07,3);
+		}
 		for(g in gardens) {
 			var mid=(g.x0+g.x1)/2,far=g.y1+24;
 			for(i in 0...61) {
@@ -199,13 +302,28 @@ class FoyerStorm {
 			tree.setPosition(x,y,-.25); tree.shader.visibility=.12; tree.shader.shareStorm(light,1,true);
 			exterior.push(tree.shader); trees.push(tree);
 		}
+		if(westward) {
+			// Two staggered rows beyond the west railings, turning the corner to meet the ones in front.
+			// They have a generator of their own, so adding them never moves the others.
+			var wood=new rng.Xoshiro128ss(2203,61,9176,455), spots:Array<{x:Float,y:Float}>=[];
+			for(row in 0...2) {
+				for(i in 0...Std.int((map.height+40)/8)) spots.push({x:courtWest-3-row*11-wood.nextFloat()*5,y:-14+i*8+row*4+wood.nextFloat()*3});
+				for(i in 0...Std.int((center-48-courtWest+10)/8)) spots.push({x:courtWest-10+i*8+row*4+wood.nextFloat()*3,y:-18-row*12-wood.nextFloat()*5});
+			}
+			for(i in 0...spots.length) {
+				var height=12+wood.nextFloat()*7;
+				var tree=new render.BuildSprite(treeTextures[i%2],lut,1,height*.5,height,parent);
+				tree.setPosition(spots[i].x,spots[i].y,-.25); tree.shader.visibility=.16; tree.shader.shareStorm(light,1,true);
+				exterior.push(tree.shader); trees.push(tree);
+			}
+		}
 		var dome=new MeshBuilder();
 		// A sky enclosure must not put an opaque front face across the windows.
-		panel(dome,center-75,center+75,-75,-2,65,0);
-		box(dome,center-76,-76,-2,center-75,map.height+50,65,0);
-		box(dome,center+75,-76,-2,center+76,map.height+50,65,0);
-		box(dome,center-75,-76,64,center+75,map.height+50,65,0);
-		panel(dome,center-75,center+75,map.height+50,-2,65,0);
+		panel(dome,west,east,-75,-2,65,0);
+		box(dome,west-1,-76,-2,west,map.height+50,65,0);
+		box(dome,east,-76,-2,east+1,map.height+50,65,0);
+		box(dome,west,-76,64,east,map.height+50,65,0);
+		panel(dome,west,east,map.height+50,-2,65,0);
 		var ramp=palette.skyRamp(), steps=hxd.Pixels.alloc(ramp.length,1,hxd.PixelFormat.RGBA);
 		for(i in 0...ramp.length) steps.setPixel(i,0,0xFF000000|ramp[i]);
 		var rampTexture=h3d.mat.Texture.fromPixels(steps); rampTexture.filter=Nearest; rampTexture.wrap=Clamp;
@@ -232,8 +350,14 @@ class FoyerStorm {
 					new UV(t0*7,0),new UV(t1*7,0),new UV(t1*7,(22-base)*5/22),new UV(t0*7,(22-base)*5/22),new Point(0,1,0),2);
 			}
 		}
+		var rainWest=Math.min(center-55,courtWest-20), rainEast=Math.max(center+55,courtEast+20);
 		for(i in 0...10) {
-			var b=new MeshBuilder(); panel(b,center-55,center+55,-.5-i*3,-2,24,2,22,5);
+			var b=new MeshBuilder(); panel(b,rainWest,rainEast,-.5-i*3,-2,24,2,(rainEast-rainWest)*.2,5);
+			if(westward) {
+				var x=-.5-i*3, y0=-32., y1=map.height+20.;
+				b.quad(new Point(x,y0,24),new Point(x,y1,24),new Point(x,y1,-2),new Point(x,y0,-2),
+					new UV(0,0),new UV((y1-y0)*.2,0),new UV((y1-y0)*.2,5),new UV(0,5),new Point(1,0,0),2);
+			}
 			var m=mesh(b,rainTex,1,true),sh=m.material.mainPass.getShader(BuildShader);
 			sh.visibility=.15; sh.shareStorm(light,WET,true); rain.push(sh);
 		}
@@ -249,6 +373,16 @@ class FoyerStorm {
 				var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
 				sh.visibility=.1;sh.shareStorm(light,WET,true);rain.push(sh);
 			}
+		}
+		// And outside the windows that don't look south or west from the edge of the map.
+		if(walls.length>0) for(i in 0...8) {
+			var b=new MeshBuilder();
+			for(r in walls) {
+				var out=r.at-r.inward*(1.6+i*2.5), a0=r.a0-14, a1=r.a1+14;
+				if(r.axis==0) shelteredSheet(b,out,a0,out,a1) else shelteredSheet(b,a0,out,a1,out);
+			}
+			var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
+			sh.visibility=.1;sh.shareStorm(light,WET,true);rain.push(sh);
 		}
 		// Under an open roof the rain starts at the eaves, on every side that isn't house.
 		for(room in gardens) for(i in 0...7) {
@@ -272,18 +406,28 @@ class FoyerStorm {
 			light.panes[i].set(o.a0,o.a1,o.b0,o.b1);
 			light.grids[i].set(o.axis,o.at,o.barsA,o.barsB);
 			light.bars[i].set(o.fromA,o.fromB,o.barHalf,o.reach);
+			light.rows[i].set(o.every,o.wide,0,0);
 		}
 		var posts=StormLight.posts(map);
 		for(i in 0...posts.length) light.posts[i].set(posts[i].x,posts[i].y,posts[i].radius,posts[i].top);
+	}
+
+	/** Whether a cell is clear of the house and its walls. **/
+	function openGround(cx:Int,cy:Int):Bool {
+		for(dy in -1...2) for(dx in -1...2) if(map.stackAt(cx+dx,cy+dy).length>0) return false;
+		return true;
 	}
 
 	static function panel(b:MeshBuilder,x0:Float,x1:Float,y:Float,z0:Float,z1:Float,shade:Float,u:Float=1,v:Float=1):Void {
 		b.quad(new Point(x0,y,z1),new Point(x1,y,z1),new Point(x1,y,z0),new Point(x0,y,z0),
 			new UV(0,0),new UV(u,0),new UV(u,v),new UV(0,v),new Point(0,1,0),shade);
 	}
-	static function line(b:MeshBuilder,x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float,r:Float):Void {
-		b.quad(new Point(x0-r,y0,z0),new Point(x0+r,y0,z0),new Point(x1+r,y1,z1),new Point(x1-r,y1,z1),
-			new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),new Point(0,1,0),0);
+	/** A flat lead across a window in either kind of wall. **/
+	static function line(b:MeshBuilder,from:Point,to:Point,r:Float,along:Float=0):Void {
+		var rx=Math.abs(to.x-from.x)>Math.abs(to.y-from.y) ? r : 0., ry=rx>0 ? 0. : r;
+		// With `along`, the texture runs that many times down the line instead of across it.
+		b.quad(new Point(from.x-rx,from.y-ry,from.z),new Point(from.x+rx,from.y+ry,from.z),new Point(to.x+rx,to.y+ry,to.z),new Point(to.x-rx,to.y-ry,to.z),
+			new UV(0,0),along>0?new UV(0,1):new UV(1,0),along>0?new UV(along,1):new UV(1,1),along>0?new UV(along,0):new UV(0,1),rx>0 ? new Point(0,1,0) : new Point(1,0,0),0);
 	}
 
 	/** Which way the next strike falls: usually somewhere the player can see, when there's a view of the sky. **/

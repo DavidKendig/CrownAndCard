@@ -4,7 +4,7 @@ package world;
 /**
 	A hole the storm's light comes in by: a window, a glass wall or roof, or an
 	open side. It's a rectangle on one face of its room's outline, crossed by
-	evenly spaced bars.
+	evenly spaced bars. A row of windows is one opening that repeats along `a`.
 **/
 typedef StormOpening = {
 	/** The name of the room it lights. **/
@@ -26,6 +26,10 @@ typedef StormOpening = {
 	var b0:Float;
 	var b1:Float;
 
+	/** A row of windows: how far apart they start, and how wide each one is. **/
+	var every:Float;
+	var wide:Float;
+
 	/** Bars: spacing and one bar's place on each axis, and half a bar's width. **/
 	var barsA:Float;
 	var fromA:Float;
@@ -42,7 +46,10 @@ class StormLight {
 	/** How many openings and columns the shader has room for. **/
 	public static inline var MAX_OPENINGS = 12;
 
-	public static inline var MAX_POSTS = 20;
+	public static inline var MAX_POSTS = 28;
+
+	/** Windows farther apart than this light the room one by one, not as a row. **/
+	static inline var ROW_GAP = 8;
 
 	/** Meters light can travel across a room for each meter it drops, with the lightning as low as it gets (`Strike.elevation`). **/
 	static inline var SLANT = 3.3;
@@ -71,6 +78,9 @@ class StormLight {
 		return study(map).openings;
 	}
 
+	/** The rooms whose glass, open sides or windows didn't fit, by name. **/
+	public static function leftOut(map:GridMap):Array<String> return [for (o in find(map).slice(MAX_OPENINGS)) o.room];
+
 	static function study(map:GridMap) {
 		if (known != null && known.map == map) return known;
 		var openings = find(map).slice(0, MAX_OPENINGS), reached:Array<GridMap.Sector> = [];
@@ -81,7 +91,7 @@ class StormLight {
 		return known = {map: map, openings: openings, reached: reached};
 	}
 
-	/** Whether lightning reaches a room: through its glass, its open sides or the front windows. Outdoors (null) it always does. **/
+	/** Whether lightning reaches a room: through its glass, its open sides or its windows. Outdoors (null) it always does. **/
 	public static function reachesRoom(map:GridMap, room:Null<GridMap.Sector>):Bool
 		return room == null || study(map).reached.indexOf(room) >= 0;
 
@@ -113,26 +123,52 @@ class StormLight {
 			// WorldBuilder puts a bar every 2 m, and rails at .35, 3.3 and 6.2 m.
 			sides(r, (axis, at, a0, a1) -> list.push({
 				room: r.name, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, axis: axis, at: at, a0: a0, a1: a1, b0: r.floor + .35, b1: r.top,
-				barsA: 2, fromA: 0, barsB: 2.93, fromB: r.floor + .38, barHalf: .075, reach: 15,
+				every: WHOLE, wide: WHOLE, barsA: 2, fromA: 0, barsB: 2.93, fromB: r.floor + .38, barHalf: .075, reach: 15,
 			}));
 			var roof = glassRoof(map, r);
 			if (roof != null) list.push({
 				room: r.name, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, axis: 2, at: r.top, a0: roof.x0, a1: roof.x1, b0: roof.y0, b1: roof.y1,
-				barsA: 2, fromA: 0, barsB: 2, fromB: 0, barHalf: .075, reach: 13,
+				every: WHOLE, wide: WHOLE, barsA: 2, fromA: 0, barsB: 2, fromB: 0, barHalf: .075, reach: 13,
 			});
 		}
 		for (r in rooms(map, "open")) sides(r, (axis, at, a0, a1) -> list.push({
 			room: r.name, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, axis: axis, at: at, a0: a0, a1: a1, b0: r.floor + 1, b1: r.top,
-			barsA: 1000, fromA: 500, barsB: 1000, fromB: 500, barHalf: 0, reach: 12,
+			every: WHOLE, wide: WHOLE, barsA: 1000, fromA: 500, barsB: 1000, fromB: 500, barHalf: 0, reach: 12,
 		}));
-		for (w in map.windows) {
-			var hall = outline(map, Std.int(w.x0), Std.int(w.y)), room = map.sectorAt(Std.int(w.x0), Std.int(w.y));
-			if (room != null) list.push({
-				room: room.name, x0: hall.x0, y0: hall.y0, x1: hall.x1, y1: hall.y1, axis: 1, at: w.y, a0: w.x0, a1: w.x1, b0: w.bottom, b1: w.top,
-				barsA: (w.x1 - w.x0) / 2, fromA: w.x0, barsB: 1.6, fromB: 2.65, barHalf: .07, reach: 9,
+		for (row in windowRows(map)) {
+			var w = row[0], end = row[row.length - 1], wide = w.a1 - w.a0, room = HouseWindows.room(map, w);
+			if (room == null) continue;
+			var hall = outline(map, room);
+			list.push({
+				room: room.name, x0: hall.x0, y0: hall.y0, x1: hall.x1, y1: hall.y1, axis: w.axis, at: w.at, a0: w.a0, a1: end.a1, b0: w.bottom, b1: w.top,
+				every: row.length > 1 ? row[1].a0 - w.a0 : WHOLE, wide: wide,
+				barsA: wide / 2, fromA: w.a0, barsB: 1.6, fromB: w.bottom + 1.5, barHalf: .07, reach: 9,
 			});
 		}
 		return list;
+	}
+
+	/** Longer than any wall: an opening that doesn't repeat. **/
+	static inline var WHOLE = 1000.;
+
+	/** The windows gathered into evenly spaced rows along one wall, so a long row costs no more than one window. **/
+	static function windowRows(map:GridMap):Array<Array<HouseWindows.HouseWindow>> {
+		var rows = [], left = map.windows.copy();
+		haxe.ds.ArraySort.sort(left, (a, b) -> Reflect.compare(a.a0, b.a0));
+		while (left.length > 0) {
+			var row = [left.shift()], w = row[0], room = HouseWindows.room(map, w);
+			for (o in left.copy()) {
+				if (o.axis != w.axis || o.at != w.at || o.inward != w.inward || o.bottom != w.bottom || o.top != w.top || HouseWindows.room(map, o) != room) continue;
+				var gap = o.a0 - row[row.length - 1].a0;
+				if (row.length > 1 ? gap != row[1].a0 - w.a0 : gap > ROW_GAP) break;
+				row.push(o);
+				left.remove(o);
+			}
+			rows.push(row);
+		}
+		// The longest first, in case there are more than the shader has room for.
+		haxe.ds.ArraySort.sort(rows, (a, b) -> b.length - a.length);
+		return rows;
 	}
 
 	/** The part of a room's outline with nothing but glass over its ground floor, or null. A balcony in the way would let light through its boards. **/
@@ -150,10 +186,10 @@ class StormLight {
 		return roof;
 	}
 
-	/** The outline of the first-storey room a cell belongs to. **/
-	static function outline(map:GridMap, cx:Int, cy:Int):{x0:Float, y0:Float, x1:Float, y1:Float} {
-		var room = map.sectorAt(cx, cy), r = {x0: cx + 0., y0: cy + 0., x1: cx + 1., y1: cy + 1.};
-		if (room != null) for (y in 0...map.height) for (x in 0...map.width) if (map.sectorAt(x, y) == room) {
+	/** The outline of a first-storey room. **/
+	static function outline(map:GridMap, room:GridMap.Sector):{x0:Float, y0:Float, x1:Float, y1:Float} {
+		var r = {x0: map.width + 0., y0: map.height + 0., x1: 0., y1: 0.};
+		for (y in 0...map.height) for (x in 0...map.width) if (map.sectorAt(x, y) == room) {
 			r.x0 = Math.min(r.x0, x);
 			r.y0 = Math.min(r.y0, y);
 			r.x1 = Math.max(r.x1, x + 1);
@@ -170,6 +206,6 @@ class StormLight {
 		var t = (o.at - from) / along;
 		if (t < 0) return false;
 		var a = o.axis == 0 ? y + dy * t : x + dx * t, b = o.axis == 2 ? y + dy * t : z + dz * t;
-		return a > o.a0 && a < o.a1 && b > o.b0 && b < o.b1;
+		return a > o.a0 && a < o.a1 && (a - o.a0) % o.every < o.wide && b > o.b0 && b < o.b1;
 	}
 }

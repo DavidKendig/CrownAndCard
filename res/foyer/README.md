@@ -12,7 +12,7 @@ Launcher saves: `%LOCALAPPDATA%/CrownAndCard/saves/guest-register.json`, token-p
 
 ## Entrance windows and nighttime courtyard
 
-The front facade has four true wall openings with transparent glass, deep ivory marble reveals, mahogany borders, brass mullions and diamond transoms. `world/FoyerWindows.hx` places them around a south-boundary front-door fixture; unsuitable custom-map walls are left intact. The collision grid remains solid at the panes.
+The front facade has four true wall openings with transparent glass, deep ivory marble reveals, mahogany borders, brass mullions and diamond transoms. `world/HouseWindows.hx` places them around a south-boundary front-door fixture; unsuitable custom-map walls are left intact. A `window` fixture puts the same window in any outside wall of a room at least 6 m high, like the ballroom's. The collision grid remains solid at the panes.
 
 `world/FoyerStorm.hx` builds a real 3D courtyard with wet slate paths, hedges, iron railings and layered evergreen trees. All surfaces use the game's indexed palette and nearest sampling. Rain falls in depth layers outside, with branching lightning (`world/Lightning.hx`, `art/LightningArt.hx`) that lights the clouds, the grounds and the rooms behind their windows (`world/StormLight.hx`), followed by thunder at the speed of sound. Weather uses an independent cosmetic RNG, leaving game outcomes untouched. Rain and thunder (`world/StormAudio.hx`) change with the room the player is in, follow Master/Effects volume and background muting, and stop on departure. They are public-domain field recordings, credited in `../audio/weather/README.md`.
 

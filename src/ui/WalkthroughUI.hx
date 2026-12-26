@@ -32,6 +32,7 @@ class WalkthroughUI {
 	final hudTitle:h2d.Text;
 	final hudBody:h2d.Text;
 	final keys:h2d.Text;
+	final keysBack:h2d.Bitmap;
 	final plan:h2d.Object;
 	final planBack:h2d.Graphics;
 	final planCells:h2d.Graphics;
@@ -69,6 +70,7 @@ class WalkthroughUI {
 		hudBack = new h2d.Graphics(hud);
 		hudTitle = TableKit.text(hud, TableKit.GOLD);
 		hudBody = TableKit.text(hud, TableKit.CREAM);
+		keysBack = TableKit.strip(hud);
 		keys = TableKit.text(hud, TableKit.DIM);
 		plan = new h2d.Object(root);
 		planBack = new h2d.Graphics(plan);
@@ -176,6 +178,7 @@ class WalkthroughUI {
 		keys.text = "Tab floor plan   V speed   G ghost" + (player.ghost ? " (R up, F down)" : "") + "   C crowd   T reset walk   F4 finish";
 		keys.x = Math.round((w - keys.textWidth) / 2);
 		keys.y = 344;
+		TableKit.fitStrip(keysBack, keys, w / 2);
 	}
 
 	function openPlan():Void {

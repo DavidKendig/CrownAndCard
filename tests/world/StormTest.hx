@@ -113,8 +113,9 @@ class StormTest extends utest.Test {
 
 	function testWhereLightningShinesInTheManor() {
 		var o = StormLight.openings(manor("manor"));
-		// Four windows, two glass walls and a roof, three open sides of the pavilion.
-		Assert.equals(10, o.length);
+		// The hall's windows in two pairs, the ballroom's in three rows, two glass walls and a roof, three open sides of the pavilion.
+		Assert.equals(11, o.length);
+		Assert.isTrue(o.length <= StormLight.MAX_OPENINGS);
 		// The hall: just inside a window with the strike to the south, but not from the north or beside the window.
 		Assert.isTrue(lit(o, 49, 4, 0, -90, 40));
 		Assert.isFalse(lit(o, 49, 4, 0, 90, 40));
@@ -128,8 +129,37 @@ class StormTest extends utest.Test {
 		// The pavilion: from the garden, but not through its own roof.
 		Assert.isTrue(lit(o, 53, 70, 0, 90, 35));
 		Assert.isFalse(lit(o, 53, 68, 0, 90, 80));
+		// The ballroom: through every window of the long row, but not the wall between two, and from the west too.
+		for (i in 0...9) Assert.isTrue(lit(o, 3.5 + i * 4, 3, 0, -90, 40));
+		for (i in 0...8) Assert.isFalse(lit(o, 5 + i * 4, 3, 0, -90, 40));
+		for (y in [4, 10, 21]) Assert.isTrue(lit(o, 4, y, 0, 180, 40));
+		for (y in [7, 15.5, 18]) Assert.isFalse(lit(o, 4, y, 0, 180, 40));
+		Assert.isFalse(lit(o, 20, 10, 0, 0, 40));
 		// Rooms with no view of the sky.
-		Assert.isFalse(lit(o, 20, 10, 0, -90, 30));
+		Assert.isFalse(lit(o, 30, 40, 0, -90, 30));
+	}
+
+	/** A hall with windows in one wall, by the middles of them. **/
+	static function hall(width:Int, middles:Array<Int>):GridMap {
+		var m = MapData.blank("Hall", width, 12);
+		m.sectors[0].ceilZ = 8;
+		for (x in middles) m.fixtures.push({type: "window", x: x, y: 1, facing: 90});
+		return new Level(m).map;
+	}
+
+	function testRowsOfWindows() {
+		// Evenly spaced windows light the room as one opening; ones far apart don't light the wall between them.
+		Assert.equals(1, StormLight.openings(hall(40, [4, 8, 12, 16])).length);
+		var far = StormLight.openings(hall(46, [6, 38]));
+		Assert.equals(2, far.length);
+		Assert.isTrue(lit(far, 38, 3, 0, -90, 40));
+		Assert.isFalse(lit(far, 22, 3, 0, -90, 40));
+		Assert.equals(0, StormLight.leftOut(hall(40, [4, 8, 12, 16])).length);
+		// More rows than the shader has room for: the longest ones stay.
+		var many = hall(200, [for (i in 0...14) 4 + i * 11].concat([170, 173, 176]));
+		Assert.equals(StormLight.MAX_OPENINGS, StormLight.openings(many).length);
+		Assert.equals(3, StormLight.leftOut(many).length);
+		Assert.isTrue(lit(StormLight.openings(many), 173, 3, 0, -90, 40));
 	}
 
 	function testWhichRoomsLightningReaches() {
@@ -137,15 +167,18 @@ class StormTest extends utest.Test {
 		Assert.isTrue(StormLight.reachesRoom(map, null));
 		Assert.isTrue(at(53, 10, .1) && at(80, 12, .1) && at(53, 68, .1));
 		Assert.isTrue(at(82, 22, .1) && at(82, 22, 4.6)); // under the balcony and on it
-		Assert.isFalse(at(20, 10, .1) || at(30, 40, .1) || at(12, 40, -3.9));
+		Assert.isTrue(at(20, 10, .1));
+		Assert.isFalse(at(30, 40, .1) || at(47, 35, .1) || at(12, 40, -3.9));
 	}
 
 	function testColumnsThatCastShadows() {
 		var map = manor("manor"), posts = StormLight.posts(map);
-		// Twelve around the pavilion and five under the conservatory's balcony. The hall's stand too far from its windows.
+		// Twelve around the pavilion, five under the conservatory's balcony and eight in the ballroom. The hall's stand too far from its windows.
 		Assert.equals(12, posts.filter(p -> p.y > 62).length);
 		Assert.equals(5, posts.filter(p -> p.x > 69 && p.y < 22).length);
-		Assert.equals(17, posts.length);
+		Assert.equals(8, posts.filter(p -> p.x < 39 && p.y < 24).length);
+		Assert.equals(25, posts.length);
+		Assert.isTrue(posts.length <= StormLight.MAX_POSTS);
 		for (p in posts) Assert.isTrue(p.top > 2);
 	}
 

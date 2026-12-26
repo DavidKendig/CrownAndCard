@@ -27,6 +27,8 @@ haxelib install utest 1.13.2
 
 **Render spike controls:** WASD move, arrows turn, drag with the mouse (or press M to capture it) to look, PgUp/PgDn look up/down (up to 75° either way), End re-centers, Shift runs. **Controller:** left stick (or d-pad) moves, right stick looks, LB or clicking the left stick runs, clicking the right stick (or Y) re-centers. Under the launcher the controller is read through XInput and streamed to the game, so it works even when the browser can't see it. If Steam is running, its desktop controller layout also moves the mouse: turn it off in Steam (Settings > Controller) for clean input.
 
+**Target Range** — Face the rack on the west wall, press **E** (controller **A**) and choose the **M16A4**, **M60**, **M9** or **P90**. Turn toward the five targets. Hold the right mouse button or **Z** (**LT**) to aim. Click or press **Space** (**RT**) to fire. The M60 and P90 keep firing while you hold **Space**, **RT** or, with the mouse captured (**M**), the left button. Dragging still turns the view. Reload with **R** (**X**). Return the weapon at the rack or leave the room to get your drink back.
+
 **Walkthrough:** press **F4** to look over the house and judge its size, or open the web build with `?walk=1`. It shows each room's size, the gaps between tables and how far you've walked.
 
 | Key | Walkthrough action |
@@ -42,7 +44,7 @@ haxelib install utest 1.13.2
 
 **Window and fullscreen:** in a window the game shows a 16:9 widescreen frame, letterboxed or pillarboxed to fit. In fullscreen (Alt+Enter, F11, or the launcher's Fullscreen setting) it fills the whole screen at any aspect ratio.
 
-**Sprite preview:** click **F2: Sprites** at the bottom left (or press F2). Use **Next / C** to cycle the player, male/female guests and male/female staff, and **Rotate / R** to inspect eight directions. The player body is previewed here pending mirror support; the new first-person hand is visible while walking.
+**Sprite preview:** click **F2: Sprites** at the bottom left (or press F2). Use **Next / C** to cycle through the cast and **Rotate / R** to inspect eight directions. Claude Van Darn has separate standing, walking and sitting entries. In walkthrough mode, press **F4** to leave the walkthrough before opening the preview. The player body is previewed here pending mirror support; the new first-person hand is visible while walking.
 
 The render spike uses generated PNG guest angles and a brass chandelier from `res/sprites/`. See [sprite sources and prompts](res/sprites/README.md) for the art provenance and import specification. The web build embeds these PNGs and converts them to the master palette at startup.
 
@@ -103,13 +105,14 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
 - **Open:** start from a copy of Dodriec Manor (`res/maps/manor.json`), a copy of the original manor, a blank room, or one of your saved maps. **Import** and **Export** move maps as `.json` files, for example to share one.
 - **Rooms:** pick a room (or Wall) on the right, then paint cells with the **Brush** (B), **Rect** (R) or **Fill** (F) tools. Each room sets its floor and ceiling heights, its floor, ceiling and wall textures, and how dark it is.
 - **Things to place:**
-  - **Props** (P): boxes such as tables, pillars and counters. Set their height, textures, and whether they're solid, walkable on top or invisible.
-  - **Guests** (G): characters with art, facing and an optional walk route.
+  - **Props** (P): tables, pillars, counters and so on. Set their height, their shape (a box, a column, a railing, a round table and more), their textures, and whether they're solid, walkable on top or invisible.
+  - **Pictures** (I): portraits, signs, doors, rugs and the painted fronts of furniture. Pick one, then click a wall, the side of a prop, or the floor. On the plan, a wall picture is a pink line with a tick on the side it faces, and a floor picture is a pink outline.
+  - **Guests** (G): characters with art, facing and an optional walk route. The legionnaire can go on rounds instead: a list of stops where he stands or sits for a while.
   - **Lights** (L) and **chandeliers** (C).
   - **Fixtures** (X): the front doors (leave the game), the front desk (check in and save), the fountain, the grand and curved stairs, the lift, the card table (the game menu), and a **game table** for any one game, turned to face any side.
   - **The player start** (S).
 - **Storeys:** the Map panel switches between the main floor and the storeys above and below it, and adds or removes them. New things stand on the storey you're looking at.
-- **Select** (V): click to pick, drag to move, and drag a prop's corners to resize. Delete removes, Ctrl+D duplicates, and the arrow keys nudge (Shift for bigger steps).
+- **Select** (V): click to pick, drag to move, and drag a prop's corners to resize. Delete removes, Ctrl+D duplicates, and the arrow keys nudge (Shift for bigger steps). The pictures on a prop move, copy and delete with it. A copy lands beside the original, clear of other furniture if there's room. If you leave a prop right on top of another, the two may mix up their pictures. Alt+click picks a picture that lies on a prop, and again for the next one there.
 - **View:** scroll to zoom, right-drag or Space-drag to pan, Home to fit. Ctrl+Z / Ctrl+Y undo and redo, and Ctrl+S saves.
 - **Problems:** the panel runs the game's own checks. Click a problem to find it on the plan. A map with errors saves, but can't be played until they're fixed.
 - **Playing a custom map:** use the launcher's **MAP** button to choose what PLAY starts, or to walk through that map. The web build also takes `?map=<name>`. If a map is missing or broken, the game plays Dodriec Manor and says why.

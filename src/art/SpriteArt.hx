@@ -9,16 +9,38 @@ class SpriteArt {
 	public static inline var GUEST_W = 48;
 	public static inline var GUEST_H = 112;
 
+	/** Walking figures are as tall as the standing ones, with room around them for a long step. **/
+	public static inline var WALK_W = 72;
+
+	public static inline var WALK_H = 120;
+	public static inline var WALK_STEPS = 8;
+
 	public static function guestSheet(palette:Palette):IndexCanvas {
 		return characterSheet("masked_guest", palette);
 	}
 
 	public static final CHARACTERS = ["player", "masked_guest", "female_guest", "male_staff", "female_staff",
 		"male_guest_seated", "female_guest_seated", "male_guest_walk", "female_guest_walk", "hooded_keeper",
-		"security_black", "security_white", "party_chair"];
+		"security_black", "security_white", "party_chair", "legionnaire", "legionnaire_walk", "legionnaire_seated"];
 
 	/** Marble copies of the cast, for pedestals: which character each was carved from. **/
 	public static final STATUES = ["statue_lady" => "female_guest", "statue_gentleman" => "masked_guest", "statue_keeper" => "hooded_keeper"];
+
+	/** The legionnaire's frames (tools/build_legionnaire.py): room for his kepi and a saluting arm, and when seated for standing up. **/
+	public static inline var LEGION_W = 80;
+
+	public static inline var LEGION_H = 128;
+	public static inline var LEGION_SEAT_W = 168;
+	public static inline var LEGION_SEAT_H = 224;
+
+	/** The sheet a guest on their rounds shows (world.MapData.ROUNDS). **/
+	public static function sheetFor(art:String, pose:world.GuestRounds.Pose):String return switch pose {
+		case Standing: art;
+		case Walking: art + "_walk";
+		case Seated: art + "_seated";
+	}
+
+	static inline function legion(name:String):Bool return StringTools.startsWith(name, "legionnaire");
 
 	/** Whether a map guest's art is a sheet this can draw. **/
 	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name);
@@ -42,7 +64,8 @@ class SpriteArt {
 		if (name == "party_chair") return 96;
 		if (StringTools.startsWith(name, "security_")) return 64;
 		if (name == "hooded_keeper") return 64;
-		return StringTools.endsWith(name, "_seated") ? 128 : StringTools.endsWith(name, "_walk") ? 64 : GUEST_W;
+		if (legion(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_W : LEGION_W;
+		return StringTools.endsWith(name, "_seated") ? 128 : walks(name) ? WALK_W : GUEST_W;
 	}
 
 	public static function frameHeight(name:String):Int {
@@ -50,7 +73,8 @@ class SpriteArt {
 		if (name == "party_chair") return 144;
 		if (StringTools.startsWith(name, "security_")) return 128;
 		if (name == "hooded_keeper") return 128;
-		return StringTools.endsWith(name, "_seated") ? 168 : GUEST_H;
+		if (legion(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_H : LEGION_H;
+		return StringTools.endsWith(name, "_seated") ? 168 : walks(name) ? WALK_H : GUEST_H;
 	}
 
 	public static function density(name:String):Int {
@@ -61,22 +85,29 @@ class SpriteArt {
 
 	public static function animationRows(name:String):Int {
 		if (StringTools.startsWith(name, "security_")) return 2;
-		return StringTools.endsWith(name, "_walk") ? 4 : 1;
+		return walks(name) || legion(name) ? WALK_STEPS : 1;
 	}
+
+	/** The rows a preview shows one after another, five and a half a second. **/
+	public static function sequence(name:String):Array<Int> return switch name {
+		case "legionnaire": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 2, 3, 4, 4, 4, 5, 5, 4, 3, 2, 0, 0, 0, 1, 1, 1, 6, 6, 7, 7, 7, 6];
+		case "legionnaire_seated": [2, 3, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 4, 5, 5, 6, 6, 5, 6, 6, 4, 0, 0, 0, 7, 7, 7, 0, 0, 0, 3, 2];
+		default: [for (i in 0...animationRows(name)) i];
+	}
+
+	/** Whether a sheet is a walk, with a row for each step. **/
+	public static inline function walks(name:String):Bool return StringTools.endsWith(name, "_walk");
+
+	/** Meters a walker covers in one round of its steps, left and right, so that a planted foot stays put. **/
+	public static function stride(name:String):Float return name == "female_guest_walk" ? 1.13 : 1.48;
 
 	public static function characterSheet(name:String, palette:Palette):IndexCanvas {
 		if (CHARACTERS.indexOf(name) < 0) throw 'Unknown character sheet: $name';
-		// Generated walk rows have explicit transparent separators, not equal heights.
-		var cuts = switch (name) {
-			case "male_guest_walk": [0, 402, 776, 1136, 1448];
-			case "female_guest_walk": [0, 345, 661, 986, 1292];
-			default: null;
-		};
-		var sourceName = cuts == null ? name : name + "_v2";
-		var sheet = importSheet(FoyerArt.source('sprites/$sourceName.png'), palette, 5,
-			frameWidth(name), frameHeight(name), animationRows(name), cuts);
+		// Walks and the legionnaire come ready-made at the game's size (tools/build_walk.py, tools/build_legionnaire.py).
+		var sheet = walks(name) || legion(name) ? FoyerArt.finished('sprites/$name.png', palette, true) : importSheet(FoyerArt.source('sprites/$name.png'), palette, 5,
+			frameWidth(name), frameHeight(name), animationRows(name));
 		// These sources' rear three-quarter is drawn from the opposite side.
-		if (name == "female_guest_seated" || name == "female_guest_walk" || name == "hooded_keeper" || name == "party_chair") {
+		if (name == "female_guest" || name == "female_guest_seated" || name == "hooded_keeper" || name == "party_chair") {
 			var original = sheet.copy(), w = frameWidth(name);
 			for (y in 0...sheet.height) for (x in 0...w)
 				sheet.set(3 * w + x, y, original.get(4 * w - 1 - x, y));
@@ -84,17 +115,15 @@ class SpriteArt {
 		// These PNGs turn the ¾ and side views toward screen-right, but face
 		// sprites expect screen-left (ProcArt, render.BuildSprite), so mirror
 		// frames 1–3 in place. Otherwise a still guest seems to turn as you
-		// walk around them, and walkers walk backwards.
+		// walk around them, and walkers walk backwards. A mirrored walker leads
+		// with the other foot, so those views run half a round ahead: then every
+		// view shows the same foot forward (render.BuildSprite.strides).
 		if (name != "hooded_keeper") {
-			var original = sheet.copy(), w = frameWidth(name);
+			var original = sheet.copy(), w = frameWidth(name), ahead = walks(name) ? sheet.height >> 1 : 0;
 			for (y in 0...sheet.height) for (f in 1...4) for (x in 0...w)
-				sheet.set(f * w + x, y, original.get((f + 1) * w - 1 - x, y));
+				sheet.set(f * w + x, y, original.get((f + 1) * w - 1 - x, (y + ahead) % sheet.height));
 		}
 		return sheet;
-	}
-
-	public static function playerHands(palette:Palette):IndexCanvas {
-		return importSheet(hxd.Res.load("sprites/player_hands.png").toImage().getPixels(), palette, 1, 150, 112);
 	}
 
 	public static function chandelier(palette:Palette):IndexCanvas {
@@ -106,13 +135,9 @@ class SpriteArt {
 		Nearest sampling and binary alpha avoid soft fringes in the shade LUT.
 		The same importer accepts replacement PNGs without a separate asset tool.
 	**/
-	public static function importSheet(source:hxd.Pixels, palette:Palette, columns:Int, frameW:Int, frameH:Int, rows:Int = 1, ?rowCuts:Array<Int>):IndexCanvas {
+	public static function importSheet(source:hxd.Pixels, palette:Palette, columns:Int, frameW:Int, frameH:Int, rows:Int = 1):IndexCanvas {
 		if (columns < 1 || rows < 1 || frameW < 3 || frameH < 3 || source.width < columns || source.height < rows)
 			throw "Invalid sprite sheet dimensions";
-		if (rowCuts != null) {
-			if (rowCuts.length != rows + 1 || rowCuts[0] != 0 || rowCuts[rows] != source.height) throw "Invalid row cuts";
-			for (r in 0...rows) if (rowCuts[r + 1] <= rowCuts[r]) throw "Unordered row cuts";
-		}
 		var bounds = [];
 		var scale = Math.POSITIVE_INFINITY;
 		for (frame in 0...columns * rows) {
@@ -120,8 +145,8 @@ class SpriteArt {
 			var col = frame % columns, row = Std.int(frame / columns);
 			var cellX = Std.int(col * source.width / columns);
 			var cellW = Std.int((col + 1) * source.width / columns) - cellX;
-			var cellY = rowCuts == null ? Std.int(row * source.height / rows) : rowCuts[row];
-			var cellH = (rowCuts == null ? Std.int((row + 1) * source.height / rows) : rowCuts[row + 1]) - cellY;
+			var cellY = Std.int(row * source.height / rows);
+			var cellH = Std.int((row + 1) * source.height / rows) - cellY;
 			var left = cellW, right = -1, top = cellH, bottom = -1;
 			for (y in 0...cellH)
 				for (x in 0...cellW)
@@ -140,10 +165,8 @@ class SpriteArt {
 		var colors = new Map<Int, Int>();
 		for (frame in 0...columns * rows) {
 			var b = bounds[frame];
-			// Normalize walk cel height so source scale drift does not shrink actors mid-step.
-			var frameScale = rowCuts == null ? scale : Math.min((frameW - 2) / b.w, (frameH - 2) / b.h);
-			var w = Std.int(Math.max(1, Math.round(b.w * frameScale)));
-			var h = Std.int(Math.max(1, Math.round(b.h * frameScale)));
+			var w = Std.int(Math.max(1, Math.round(b.w * scale)));
+			var h = Std.int(Math.max(1, Math.round(b.h * scale)));
 			var dx = (frame % columns) * frameW + Std.int((frameW - w) / 2);
 			var dy = Std.int(frame / columns) * frameH + frameH - 1 - h;
 			for (y in 0...h)

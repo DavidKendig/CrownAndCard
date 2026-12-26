@@ -20,7 +20,6 @@ private enum Mode {
 	decides the roll first; only the choreography is future work).
 **/
 class CrapsTableUI extends h2d.Object {
-	static inline var FELT_H = 360;
 	static final BETS = [1, 5, 10, 25, 50, 100, 250];
 
 	public var onLeave:Void->Void = () -> {};
@@ -30,7 +29,8 @@ class CrapsTableUI extends h2d.Object {
 
 	final game:Craps;
 	final wallet:core.Wallet;
-	final felt:h2d.Graphics;
+	final tableArt:TableSurface;
+	final boxes:h2d.Graphics;
 	final dice:h2d.Graphics;
 	final purseText:h2d.Text;
 	final pointText:h2d.Text;
@@ -56,7 +56,8 @@ class CrapsTableUI extends h2d.Object {
 		super(parent);
 		this.wallet = wallet;
 		game = new Craps(rng, wallet.sovereigns);
-		felt = new h2d.Graphics(this);
+		tableArt = new TableSurface("craps", this);
+		boxes = new h2d.Graphics(this);
 		dice = new h2d.Graphics(this);
 		purseText = TableKit.text(this, TableKit.GOLD);
 		pointText = TableKit.text(this, TableKit.CREAM);
@@ -335,13 +336,13 @@ class CrapsTableUI extends h2d.Object {
 	// --- Drawing -----------------------------------------------------------
 
 	function drawFelt(w:Int):Void {
-		felt.clear();
-		felt.beginFill(0x0B3D24, 1);
-		felt.drawRect(0, 0, w, FELT_H);
-		felt.endFill();
-		felt.lineStyle(2, TableKit.BRASS, .6);
-		felt.drawRect(20, 112, w - 40, 100);
-		felt.lineStyle();
+		tableArt.fit(w);
+		boxes.clear();
+		boxes.lineStyle(2, TableKit.BRASS, .6);
+		// Just inside the gold border, which stretches with the table.
+		var inset = Math.round(w * 26 / 640);
+		boxes.drawRect(inset, 112, w - 2 * inset, 100);
+		boxes.lineStyle();
 	}
 
 	function drawDice(cx:Float):Void {

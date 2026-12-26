@@ -7,6 +7,7 @@ import render.Palette;
 /** In-game art review: includes the player body before mirrors are implemented. */
 class SpritePreview extends h2d.Object {
 	final sheets:Array<h2d.Tile>;
+	final sequences = [for (id in SpriteArt.CHARACTERS) SpriteArt.sequence(id)];
 	final actor:h2d.Bitmap;
 	final label:h2d.Text;
 	final toggle:h2d.Object;
@@ -14,7 +15,8 @@ class SpritePreview extends h2d.Object {
 	var angle = 0;
 	var animationTime = 0.0;
 	static final NAMES = ["Player", "Male guest standing", "Female guest standing", "Male staff", "Female staff",
-		"Male guest seated", "Female guest seated", "Male guest walking", "Female guest walking", "Hooded keeper"];
+		"Male guest seated", "Female guest seated", "Male guest walking", "Female guest walking", "Hooded keeper",
+		"Guard in black", "Guard in white", "Chair", "Claude Van Darn standing", "Claude Van Darn walking", "Claude Van Darn sitting"];
 
 	public function new(art:Map<String, IndexCanvas>, palette:Palette, parent:h2d.Object) {
 		super(parent);
@@ -45,7 +47,9 @@ class SpritePreview extends h2d.Object {
 		var frame = angle <= 4 ? angle : 8 - angle;
 		var id = SpriteArt.CHARACTERS[selection];
 		var w = SpriteArt.frameWidth(id), h = SpriteArt.frameHeight(id);
-		var row = Std.int(animationTime * 4.375) % SpriteArt.animationRows(id);
+		var rows = SpriteArt.animationRows(id), order = sequences[selection], row = order[Std.int(animationTime * 5.5) % order.length];
+		// Mirrored walkers lead with the other foot, as in render.BuildSprite.
+		if (angle > 4 && SpriteArt.walks(id)) row = (row + (rows >> 1)) % rows;
 		var scale = 128 / SpriteArt.density(id);
 		actor.tile = sheets[selection].sub(frame * w, row * h, w, h);
 		actor.scaleX = angle <= 4 ? scale : -scale;
@@ -73,6 +77,7 @@ class SpritePreview extends h2d.Object {
 
 	function next() {
 		selection = (selection + 1) % sheets.length;
+		animationTime = 0;
 		refresh();
 	}
 

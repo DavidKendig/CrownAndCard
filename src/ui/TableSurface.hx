@@ -27,6 +27,9 @@ class TableSurface extends h2d.Bitmap {
 		super(tile, parent);
 	}
 
+	/** How far in from the screen's sides the painted wooden rail reaches, for text that has to stay on the felt. **/
+	public static function inset(w:Int):Int return Std.int(Math.max(20, Math.round(w * 24 / 640)));
+
 	public function fit(w:Int):Void {
 		scaleX = w / tile.width;
 		scaleY = 360 / tile.height;

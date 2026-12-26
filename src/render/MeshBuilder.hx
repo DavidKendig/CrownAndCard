@@ -97,17 +97,57 @@ class MeshBuilder {
 		}
 	}
 
-	/** A box whose texture repeats every `spanU` × `spanV` meters, lit through `rect`. **/
+	/**
+		A box whose texture repeats every `spanU` × `spanV` meters, lit through `rect`.
+		With `topGrain` or `sideGrain` the texture turns so that it runs along the longer edge.
+	**/
 	public static function litBox(top:MeshBuilder, side:MeshBuilder, x0:Float, y0:Float, z0:Float, x1:Float, y1:Float, z1:Float, shade:Float,
-			topU = 1., topV = 1., sideU = 1., sideV = 1.):Void {
+			topU = 1., topV = 1., sideU = 1., sideV = 1., topGrain = false, sideGrain = false):Void {
 		inline function p(x:Float, y:Float, z:Float) return new Point(x, y, z);
 		var w = x1 - x0, d = y1 - y0, h = z1 - z0;
-		top.rect(p(x0, y1, z1), p(w, 0, 0), p(0, -d, 0), x0 / topU, -y1 / topV, x1 / topU, -y0 / topV, p(0, 0, 1), shade);
-		if (z0 > .3) side.rect(p(x0, y1, z0), p(w, 0, 0), p(0, -d, 0), x0 / sideU, -y1 / sideV, x1 / sideU, -y0 / sideV, p(0, 0, -1), shade + 4);
-		side.rect(p(x0, y0, z1), p(w, 0, 0), p(0, 0, -h), 0, 0, w / sideU, h / sideV, p(0, -1, 0), shade + 2);
-		side.rect(p(x1, y1, z1), p(-w, 0, 0), p(0, 0, -h), 0, 0, w / sideU, h / sideV, p(0, 1, 0), shade + 2);
-		side.rect(p(x0, y1, z1), p(0, -d, 0), p(0, 0, -h), 0, 0, d / sideU, h / sideV, p(-1, 0, 0), shade + 1);
-		side.rect(p(x1, y0, z1), p(0, d, 0), p(0, 0, -h), 0, 0, d / sideU, h / sideV, p(1, 0, 0), shade + 3);
+		function level(to:MeshBuilder, z:Float, up:Int, grain:Bool, u:Float, v:Float, shade:Float) {
+			if (grain && d > w) to.rect(p(x0, y0, z), p(0, d, 0), p(w, 0, 0), y0 / u, x0 / v, y1 / u, x1 / v, p(0, 0, up), shade);
+			else to.rect(p(x0, y1, z), p(w, 0, 0), p(0, -d, 0), x0 / u, -y1 / v, x1 / u, -y0 / v, p(0, 0, up), shade);
+		}
+		level(top, z1, 1, topGrain, topU, topV, shade);
+		if (z0 > .3) level(side, z0, -1, sideGrain, sideU, sideV, shade + 4);
+		function face(x:Float, y:Float, dx:Float, dy:Float, normal:Point, shade:Float) {
+			var length = Math.abs(dx + dy);
+			if (sideGrain && h > length * 1.2) side.rect(p(x + dx, y + dy, z1), p(0, 0, -h), p(-dx, -dy, 0), 0, 0, h / sideU, length / sideV, normal, shade);
+			else side.rect(p(x, y, z1), p(dx, dy, 0), p(0, 0, -h), 0, 0, length / sideU, h / sideV, normal, shade);
+		}
+		face(x0, y0, w, 0, p(0, -1, 0), shade + 2);
+		face(x1, y1, -w, 0, p(0, 1, 0), shade + 2);
+		face(x0, y1, 0, -d, p(-1, 0, 0), shade + 1);
+		face(x1, y0, 0, d, p(1, 0, 0), shade + 3);
+	}
+
+	/**
+		A straight bar: the texture runs along its longest edge, repeating every
+		`span` meters, and fits once across each side however thin that is.
+	**/
+	public static function bar(to:MeshBuilder, x0:Float, y0:Float, z0:Float, x1:Float, y1:Float, z1:Float, shade:Float, span:Float):Void {
+		var w = x1 - x0, d = y1 - y0, h = z1 - z0;
+		inline function p(x:Float, y:Float, z:Float) return new Point(x, y, z);
+		/** One side: from corner `o`, `du` across and `dv` down. **/
+		function side(o:Point, du:Point, dv:Point, normal:Point, shade:Float) {
+			var across = du.length(), down = dv.length();
+			if (down > across) to.rect(o, dv, du, 0, 0, down / span, 1, normal, shade);
+			else to.rect(o, du, dv, 0, 0, across / span, 1, normal, shade);
+		}
+		side(p(x0, y1, z1), p(w, 0, 0), p(0, -d, 0), p(0, 0, 1), shade);
+		if (z0 > .3) side(p(x0, y1, z0), p(w, 0, 0), p(0, -d, 0), p(0, 0, -1), shade + 4);
+		side(p(x0, y0, z1), p(w, 0, 0), p(0, 0, -h), p(0, -1, 0), shade + 2);
+		side(p(x1, y1, z1), p(-w, 0, 0), p(0, 0, -h), p(0, 1, 0), shade + 2);
+		side(p(x0, y1, z1), p(0, -d, 0), p(0, 0, -h), p(-1, 0, 0), shade + 1);
+		side(p(x1, y0, z1), p(0, d, 0), p(0, 0, -h), p(1, 0, 0), shade + 3);
+	}
+
+	/** Whether a box is long and thin enough to be a bar: a rail, a post, a rod. **/
+	public static function thin(x0:Float, y0:Float, z0:Float, x1:Float, y1:Float, z1:Float):Bool {
+		var edges = [x1 - x0, y1 - y0, z1 - z0];
+		edges.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		return edges[1] <= .16 && edges[2] >= edges[1] * 2;
 	}
 
 	/**
@@ -120,6 +160,8 @@ class MeshBuilder {
 		// Tall ones are lit ring by ring, so light fades along them.
 		inline function shadeAt(z:Float) return light == null ? shade : shade - light(x, y, z);
 		var whole = shadeAt(mid), run = 0.0;
+		// Painted surfaces go round a whole number of times, so no seam shows, and stand the right way up whichever end comes first.
+		var girth = Math.PI * 2 * widest / spanU, turns = light == null ? girth : Math.max(1, Math.round(girth)), down = light != null && rings[0].z >= rings[last].z ? 1 : -1;
 		var shades = [for (r in rings) tall ? shadeAt(r.z) : whole];
 		for (j in 0...last) {
 			var p = rings[j], q = rings[j + 1];
@@ -127,11 +169,11 @@ class MeshBuilder {
 			for (i in 0...segments) {
 				var a = i * Math.PI * 2 / segments, b = (i + 1) * Math.PI * 2 / segments;
 				var ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
-				var ua = a * widest / spanU, ub = b * widest / spanU, face = 1.6 + 1.6 * Math.cos((a + b) / 2 - 2.2);
+				var ua = i * turns / segments, ub = (i + 1) * turns / segments, face = 1.6 + 1.6 * Math.cos((a + b) / 2 - 2.2);
 				var sp = shades[j] + face, sq = shades[j + 1] + face;
 				quadLit(new Point(x + ca * p.r, y + sa * p.r, p.z), new Point(x + cb * p.r, y + sb * p.r, p.z), new Point(x + cb * q.r, y + sb * q.r, q.z),
-					new Point(x + ca * q.r, y + sa * q.r, q.z), new UV(ua, -run / spanV), new UV(ub, -run / spanV), new UV(ub, -next / spanV),
-					new UV(ua, -next / spanV), new Point(ca, sa, 0), sp, sp, sq, sq);
+					new Point(x + ca * q.r, y + sa * q.r, q.z), new UV(ua, down * run / spanV), new UV(ub, down * run / spanV), new UV(ub, down * next / spanV),
+					new UV(ua, down * next / spanV), new Point(ca, sa, 0), sp, sp, sq, sq);
 			}
 			run = next;
 		}

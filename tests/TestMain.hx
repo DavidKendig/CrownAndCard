@@ -17,6 +17,7 @@ class TestMain {
 			new world.StoreyTest(),
 			new world.ManorTest(),
 			new world.StormTest(),
+			new world.GuestRoundsTest(),
 			new core.GuestRegisterTest(),
 			new games.BlackjackTest(),
 			new games.SpadesTest(),
@@ -37,6 +38,8 @@ class TestMain {
 			new games.CanastaTest(),
 			new games.BridgeTest(),
 			new net.NetPokerTest(),
+			new ui.TabletopTest(),
+			new held.DrinkTest(),
 		]);
 	}
 }

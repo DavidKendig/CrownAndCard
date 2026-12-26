@@ -15,6 +15,9 @@ class Level {
 	public final map:GridMap;
 	public final lifts:Array<Lift> = [];
 
+	/** Window fixtures left out because another window or the front doors are in the way. **/
+	public final crowded:Array<FixtureDef> = [];
+
 	public function new(data:MapFile) {
 		this.data = data;
 		var sectors = new Map<String, Sector>();
@@ -44,8 +47,25 @@ class Level {
 			default: Fixtures.furnish(map, f.type, f.x, f.y);
 		}
 		Conservatory.furnish(map);
-		for (f in data.fixtures) if (f.type == "frontDoors")
-			for (w in FoyerWindows.layout(map, f.x, f.y)) map.windows.push(w);
+		for (f in fixtures("frontDoors")) for (w in HouseWindows.besideDoors(map, f.x, f.y)) map.windows.push(w);
+		for (f in fixtures("window")) {
+			var w = HouseWindows.inWall(map, f.x, f.y, HouseWindows.facing(f));
+			if (w != null) if (takes(w)) map.windows.push(w) else crowded.push(f);
+		}
+		HouseWindows.settle(map);
+	}
+
+	/** Whether there's room for one more window, clear of the others and of the front doors. **/
+	public function takes(w:HouseWindows.HouseWindow):Bool {
+		for (f in fixtures("frontDoors")) if (w.axis == 1 && w.at == f.y && w.inward > 0 && w.a0 < f.x + 3 && w.a1 > f.x - 3) return false;
+		return !Lambda.exists(map.windows, o -> HouseWindows.overlap(o, w));
+	}
+
+	/** The middle of the grounds in front of the house: the front doors, or the windows when there are none. **/
+	public function frontX():Float {
+		for (f in fixtures("frontDoors")) return f.x;
+		var south = [for (w in map.windows) if (w.axis == 1 && w.inward > 0) (w.a0 + w.a1) / 2];
+		return south.length == 0 ? map.width / 2 : Lambda.fold(south, (x, sum:Float) -> sum + x, 0.) / south.length;
 	}
 
 	public function has(type:String):Bool {

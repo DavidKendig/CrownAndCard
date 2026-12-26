@@ -80,16 +80,30 @@ class Palette {
 
 		Below it are the lightning tables, one per flash level: the same colors
 		with a hard cold light added on top, still inside the palette.
+
+		In a `steady` table a color keeps to its own ramp unless another is
+		clearly closer. Without it, painted wood and tile break into olive and
+		lavender patches as they darken. Lightning loosens the hold, so a strike
+		still bleaches everything to the same cold white.
 	**/
-	public function buildShadeLut():hxd.Pixels {
+	public function buildShadeLut(steady = false):hxd.Pixels {
 		var px = hxd.Pixels.alloc(SIZE, SHADES * FLASHES, hxd.PixelFormat.RGBA);
 		var known = new Map<Int, Int>();
 		inline function near(r:Float, g:Float, b:Float):Int {
 			// Many entries land on the same color; look each one up once.
 			var ri = Std.int(Math.min(255, r)), gi = Std.int(Math.min(255, g)), bi = Std.int(Math.min(255, b));
 			var key = ri << 16 | gi << 8 | bi, found = known.get(key);
-			if (found == null) known.set(key, found = 0xFF000000 | colors[nearest(ri, gi, bi)]);
+			if (found == null) known.set(key, found = nearest(ri, gi, bi));
 			return found;
+		}
+		/** The color to use for one of index `i`'s, given the closest there is and how strongly it holds to its own ramp (0 to 1). **/
+		function settle(i:Int, found:Int, r:Float, g:Float, b:Float, hold:Float):Int {
+			if (!steady || rampOf(found) == rampOf(i)) return 0xFF000000 | colors[found];
+			r = Math.min(255, r);
+			g = Math.min(255, g);
+			b = Math.min(255, b);
+			var own = nearest(r, g, b, index(rampOf(i), 0), index(rampOf(i), RAMP_STEPS));
+			return 0xFF000000 | colors[distance(own, r, g, b) <= distance(found, r, g, b) * (1 + 2 * hold) + 200 * hold ? own : found];
 		}
 		for (flash in 0...FLASHES) {
 			var bolt = flash / (FLASHES - 1), bleach = bolt * bolt * 34;
@@ -101,8 +115,14 @@ class Palette {
 					var r = cr * f * (1 - cool) + 10 * cool;
 					var g = cg * f * (1 - cool) + 8 * cool;
 					var b = cb * f * (1 - cool) + 26 * cool;
-					if (flash == 0) px.setPixel(i, s, 0xFF000000 | colors[nearest(r, g, b)]);
-					else px.setPixel(i, flash * SHADES + s, near(r + cr * bolt + bleach * .75, g + cg * bolt * 1.06 + bleach * .85, b + cb * bolt * 1.22 + bleach * 1.15));
+					if (flash == 0) {
+						px.setPixel(i, s, settle(i, nearest(r, g, b), r, g, b, 1));
+						continue;
+					}
+					r += cr * bolt + bleach * .75;
+					g += cg * bolt * 1.06 + bleach * .85;
+					b += cb * bolt * 1.22 + bleach * 1.15;
+					px.setPixel(i, flash * SHADES + s, settle(i, near(r, g, b), r, g, b, 1 - bolt));
 				}
 			}
 		}
@@ -115,16 +135,18 @@ class Palette {
 			.concat([for (s in 12...16) colors[index(STONE, s)]]).concat([colors[index(IVORY, 15)]]);
 	}
 
-	/** The palette index closest to an RGB color (weighted for perceived brightness). **/
-	public function nearest(r:Float, g:Float, b:Float, firstIndex:Int = 0):Int {
+	/** How far a palette color is from an RGB color (weighted for perceived brightness). **/
+	inline function distance(i:Int, r:Float, g:Float, b:Float):Float {
+		var c = colors[i], dr = ((c >> 16) & 255) - r, dg = ((c >> 8) & 255) - g, db = (c & 255) - b;
+		return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+	}
+
+	/** The palette index closest to an RGB color, from `firstIndex` up to but not including `endIndex`. **/
+	public function nearest(r:Float, g:Float, b:Float, firstIndex:Int = 0, endIndex:Int = SIZE):Int {
 		var best = firstIndex;
 		var bestDist = Math.POSITIVE_INFINITY;
-		for (i in firstIndex...SIZE) {
-			var c = colors[i];
-			var dr = ((c >> 16) & 255) - r;
-			var dg = ((c >> 8) & 255) - g;
-			var db = (c & 255) - b;
-			var d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+		for (i in firstIndex...endIndex) {
+			var d = distance(i, r, g, b);
 			if (d < bestDist) {
 				bestDist = d;
 				best = i;

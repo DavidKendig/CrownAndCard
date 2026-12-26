@@ -6,7 +6,16 @@ class GuestWalkPath {
 	public var x(default, null):Float;
 	public var y(default, null):Float;
 	public var facing(default, null):Float;
+
+	/** Which of the walk's steps to show. **/
 	public var phase(default, null):Int = 0;
+
+	/** Steps in one round of the walk, and meters a second. **/
+	public static inline var STEPS = 8;
+
+	public static inline var SPEED = .9;
+
+	final stride:Float;
 	final startX:Float;
 	final startY:Float;
 	final endX:Float;
@@ -14,7 +23,9 @@ class GuestWalkPath {
 	var returning = false;
 	var distance = 0.0;
 
-	public function new(x:Float, y:Float, endX:Float, endY:Float) {
+	/** `stride` is how far one round of steps goes, left and right. **/
+	public function new(x:Float, y:Float, endX:Float, endY:Float, stride:Float = 1.48) {
+		this.stride = stride;
 		this.x = startX = x;
 		this.y = startY = y;
 		this.endX = endX;
@@ -30,13 +41,13 @@ class GuestWalkPath {
 			returning = !returning;
 			return;
 		}
-		var step = Math.min(remaining, Math.max(0, Math.min(dt, 0.1)) * 0.7);
+		var step = Math.min(remaining, Math.max(0, Math.min(dt, 0.1)) * SPEED);
 		var nx = x + dx / remaining * step, ny = y + dy / remaining * step;
 		if (map.blocked(nx, ny, 0.25)) return;
 		x = nx;
 		y = ny;
 		facing = Math.atan2(dy, dx);
 		distance += step;
-		phase = Std.int(distance / 0.16) % 4;
+		phase = Std.int(distance / stride * STEPS) % STEPS;
 	}
 }

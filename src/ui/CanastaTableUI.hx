@@ -30,7 +30,7 @@ class CanastaTableUI extends h2d.Object {
 	var game:Canasta;
 	final rng:rng.IRng;
 	final faces:CardFaces;
-	final felt:h2d.Graphics;
+	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
 	final message:h2d.Text;
 	final info:h2d.Text;
@@ -53,7 +53,7 @@ class CanastaTableUI extends h2d.Object {
 		super(parent);
 		this.faces = faces;
 		this.rng = rng;
-		felt = new h2d.Graphics(this);
+		tableArt = new TableSurface("canasta", this);
 		cardLayer = new h2d.Object(this);
 		message = TableKit.text(this, TableKit.GOLD);
 		info = TableKit.text(this, TableKit.DIM);
@@ -276,10 +276,7 @@ class CanastaTableUI extends h2d.Object {
 	function leave():Void onLeave();
 
 	function drawTable(w:Int, cx:Float):Void {
-		felt.clear();
-		felt.beginFill(0x0B3D24, 1);
-		felt.drawRect(0, 0, w, 360);
-		felt.endFill();
+		tableArt.fit(w);
 		cardLayer.removeChildren();
 
 		bitmap(faces.back(), cx - 60, 40);

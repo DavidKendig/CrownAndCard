@@ -24,7 +24,7 @@ class DurakTableUI extends h2d.Object {
 	var game:Durak;
 	final rng:rng.IRng;
 	final faces:CardFaces;
-	final felt:h2d.Graphics;
+	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
 	final message:h2d.Text;
 	final info:h2d.Text;
@@ -45,7 +45,7 @@ class DurakTableUI extends h2d.Object {
 		super(parent);
 		this.faces = faces;
 		this.rng = rng;
-		felt = new h2d.Graphics(this);
+		tableArt = new TableSurface("durak", this);
 		cardLayer = new h2d.Object(this);
 		message = TableKit.text(this, TableKit.GOLD);
 		info = TableKit.text(this, TableKit.DIM);
@@ -244,10 +244,7 @@ class DurakTableUI extends h2d.Object {
 	}
 
 	function drawTable(w:Int, cx:Float):Void {
-		felt.clear();
-		felt.beginFill(0x0B3D24, 1);
-		felt.drawRect(0, 0, w, 360);
-		felt.endFill();
+		tableArt.fit(w);
 		cardLayer.removeChildren();
 
 		// The stock, with the trump card showing beside it.
@@ -257,7 +254,7 @@ class DurakTableUI extends h2d.Object {
 			for (k in 0...Std.int(Math.min(4, Math.ceil(game.stock.length / 8)))) bitmap(faces.back(), stockX - k, stockY - k);
 		} else bitmap(faces.face(game.trumpCard), stockX, stockY);
 		info.text = 'Trump ${suitName(game.trumpCard.suit)}\nStock ${game.stock.length}\nDiscard ${game.discarded}';
-		info.x = 20;
+		info.x = TableSurface.inset(w);
 		info.y = stockY + CardFaces.H + 6;
 
 		// The opponent's hand, face down.

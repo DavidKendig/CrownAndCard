@@ -56,6 +56,7 @@ class Conservatory {
 			map.props.push({x0:x+(a?off:-.44),y0:y+(a?-.44:off),x1:x+(a?off+.06:.44),y1:y+(a ? .44 : off+.06),
 				baseZ:z+.72,height:z+.82,topTex:"brass",sideTex:"brass",solid:false});
 		}
-		map.plants.push({x:x,y:y,z:z+.73,palm:palm});
+		// The fern's stems meet well above the bottom of its picture.
+		map.plants.push({x:x,y:y,z:z+(palm ? .73 : .38),palm:palm});
 	}
 }

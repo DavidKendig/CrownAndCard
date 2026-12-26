@@ -24,6 +24,10 @@ See [CAST.md](CAST.md) for the new player, female guest, male/female staff, firs
 
 Run `haxe tests-sprites.hxml` to validate the assets and importer.
 
+## Target Range
+
+The [M16A4](../../art-source/weapons/README.md) is a rigged Blender model rendered in HD, then reduced to the game's pixels and palette by `tools/weapons`. The game reads five 580 × 408 frames from `m16a4_v2.png` and 32 wider 860 × 408 frames from `m16a4_reload_v2.png` for the magazine change. The muzzle flash and the optic's reticle are drawn at game resolution.
+
 ## Exact generation prompts
 
 ### Guest sheet

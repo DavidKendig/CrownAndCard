@@ -35,6 +35,12 @@ class FoyerArt {
 		return result;
 	}
 
+	/** A picture stored at its final size and in the game's colors (tools/manor/import_art.py), pixel for pixel. **/
+	public static function finished(path:String, palette:Palette, transparent = false):IndexCanvas {
+		var px = source(path);
+		return surface(path, palette, px.width, px.height, 0, 1, transparent);
+	}
+
 	public static function material(ramp:Int, step:Int):IndexCanvas {
 		var result = new IndexCanvas(64,64);
 		for (y in 0...64) for (x in 0...64)

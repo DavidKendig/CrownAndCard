@@ -134,6 +134,70 @@ class StoreyTest extends utest.Test {
 		Assert.isFalse(m.blocked(4.1, 5, .1, 0));
 	}
 
+	/** Every game has its own top, and it lies on its table unstretched. **/
+	function testStationsHaveTheirOwnPictures() {
+		var seen = new Map<String, String>();
+		for (s in GameTables.ALL) for (p in GameTables.pictures(s)) {
+			Assert.isFalse(seen.exists(p), '${s.game} borrows $p from ${seen.get(p)}');
+			seen.set(p, s.game);
+		}
+		Assert.equals("manor/table-three-card-poker.png", GameTables.get("three-card-poker").top);
+		// Neighboring machines never stand at the same reels.
+		var slots = GameTables.get("slots");
+		for (i in 1...Std.int(slots.w)) Assert.notEquals(GameTables.front(slots, i - 1), GameTables.front(slots, i));
+		#if sys
+		for (s in GameTables.ALL) for (p in GameTables.pictures(s)) {
+			var shape = switch s.shape {
+				case Table: s.w / s.d;
+				case Tub: (s.w - 2 * GameTables.RAIL) / (s.d - 2 * GameTables.RAIL);
+				case Wheel if (p != s.top): s.w / GameTables.COUNTER;
+				case Machines: 1 / 1.88;
+				default: 1.;
+			}
+			if (!sys.FileSystem.exists("res/" + p)) {
+				Assert.fail('${s.game} has no picture $p');
+				continue;
+			}
+			// A PNG's size stands at bytes 16 to 23, high byte first.
+			var file = sys.io.File.read("res/" + p);
+			file.bigEndian = true;
+			file.seek(16, SeekBegin);
+			var w = file.readInt32(), h = file.readInt32();
+			file.close();
+			Assert.isTrue(Math.abs(w / h / shape - 1) < .015, '$p is $w x $h on a surface of ${shape} to 1');
+		}
+		#end
+	}
+
+	function testStationWoodwork() {
+		// The craps tub's rail is wood outside and rubber inside, and leaves the layout's floor clear.
+		var m = stacked(), craps = GameTables.get("craps"), w = craps.w / 2 - GameTables.RAIL, d = craps.d / 2 - GameTables.RAIL;
+		GameTables.furnish(m, craps, 3, 5, 270);
+		var lining = [for (p in m.props) if (p.sideTex == "crapsRubber") p];
+		Assert.equals(4, lining.length);
+		for (p in m.props) if (p.height > 1) {
+			Assert.isTrue(p.x0 >= 3 + w - 1e-9 || p.x1 <= 3 - w + 1e-9 || p.y0 >= 5 + d - 1e-9 || p.y1 <= 5 - d + 1e-9);
+			Assert.equals("banisterWood", p.topTex);
+			for (o in m.props) if (o != p && o.height > 1)
+				Assert.isTrue(p.x0 >= o.x1 - 1e-9 || o.x0 >= p.x1 - 1e-9 || p.y0 >= o.y1 - 1e-9 || o.y0 >= p.y1 - 1e-9, "rails overlap and would flicker");
+		}
+		for (p in lining) Assert.isTrue(Math.abs(Math.abs(p.x0 + p.x1 - 6) / 2 - w - .01) < 1e-9 || Math.abs(Math.abs(p.y0 + p.y1 - 10) / 2 - d - .01) < 1e-9);
+		// The Big Six pointer hangs just in front of the wheel, over the top of its rim, whichever way the station faces.
+		for (facing in [270, 0, 90, 180]) {
+			m = stacked();
+			var six = GameTables.get("big-six"), t = GameTables.turns(facing);
+			GameTables.furnish(m, six, 3, 5, facing);
+			var tongue = Lambda.find(m.props, p -> p.sideTex == "leather");
+			var at = GameTables.turn((tongue.x0 + tongue.x1) / 2 - 3, (tongue.y0 + tongue.y1) / 2 - 5, -t & 3);
+			Assert.floatEquals(0, at.x);
+			var gap = six.d / 2 - GameTables.WHEEL_BACK - at.y;
+			Assert.isTrue(gap > .01 && gap < .04, 'the pointer is $gap m in front of the wheel');
+			// The wheel reaches from 0.55 to 2.65 m.
+			Assert.isTrue(tongue.baseZ < 2.6 && tongue.height > 2.6);
+			Assert.isFalse(tongue.solid);
+		}
+	}
+
 	function testMapFileKeepsTheNewParts() {
 		var m = MapData.blank("Two Floors");
 		m.storeys = [{name: "Upper", rows: [for (r in m.rows) StringTools.lpad("", "#", r.length)]}];

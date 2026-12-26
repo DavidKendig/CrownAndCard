@@ -70,6 +70,9 @@ typedef Prop = {
 	@:optional var hidden:Bool;
 	@:optional var kind:String;
 	@:optional var collisionRadius:Float;
+
+	/** Added to its room's shade. **/
+	@:optional var shade:Float;
 }
 
 /**
@@ -85,7 +88,7 @@ class GridMap {
 	public final width:Int;
 	public final height:Int;
 	public final props:Array<Prop> = [];
-	public final windows:Array<FoyerWindows.FoyerWindow> = [];
+	public final windows:Array<HouseWindows.HouseWindow> = [];
 	public final plants:Array<Conservatory.PlantPlacement> = [];
 	public final arcs:Array<Arc> = [];
 
@@ -158,6 +161,15 @@ class GridMap {
 	/** Whether a point is in open air inside any room. **/
 	public function openAt(x:Float, y:Float, z:Float):Bool {
 		for (s in stackAt(Math.floor(x), Math.floor(y))) if (z >= s.floorZ && z <= s.ceilZ) return true;
+		return false;
+	}
+
+	/** A point on a shot's path. Hidden collision boxes only stop walkers. **/
+	public function solidAt(x:Float, y:Float, z:Float):Bool {
+		if (!openAt(x, y, z)) return true;
+		for (p in propsIn(Math.floor(x), Math.floor(y)))
+			if (p.hidden != true && p.solid != false && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1
+				&& z <= p.height && z >= (p.baseZ == null ? 0 : p.baseZ)) return true;
 		return false;
 	}
 

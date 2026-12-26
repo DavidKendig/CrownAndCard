@@ -36,8 +36,11 @@ typedef Station = {
 
 	var d:Float;
 
-	/** Playing surface: a PNG under res/. **/
+	/** Its picture, a PNG under res/: the playing surface, the wheel, or a machine's front. **/
 	var top:String;
+
+	/** The wheel's betting layout, or a bank's other machine fronts. **/
+	@:optional var more:Array<String>;
 }
 
 /**
@@ -46,45 +49,67 @@ typedef Station = {
 	whether a room can hold them. The guests' side faces south until turned.
 **/
 class GameTables {
-	static function table(game:String, label:String, play:Null<String>, w:Float, d:Float, top:String):Station
-		return {game: game, label: label, play: play, shape: Table, w: w, d: d, top: top};
+	/** How thick the craps tub's rail is; its layout fills the floor inside it. **/
+	public static inline var RAIL = .14;
 
-	static function round(game:String, label:String, play:Null<String>, size:Float, top:String):Station
-		return {game: game, label: label, play: play, shape: Round, w: size, d: size, top: top};
+	/** Depth of the Big Six wheel's betting counter. **/
+	public static inline var COUNTER = .7;
+
+	/** How far the wheel's face stands in front of its station's back edge. **/
+	public static inline var WHEEL_BACK = .32;
+
+	/** Each game has its own table top, named after it. **/
+	static function picture(game:String):String return 'manor/table-$game.png';
+
+	static function table(game:String, label:String, play:Null<String>, w:Float, d:Float):Station
+		return {game: game, label: label, play: play, shape: Table, w: w, d: d, top: picture(game)};
+
+	static function round(game:String, label:String, play:Null<String>, size:Float):Station
+		return {game: game, label: label, play: play, shape: Round, w: size, d: size, top: picture(game)};
 
 	public static final ALL:Array<Station> = [
 		// The casino
-		table("blackjack", "Blackjack", "Blackjack", 2.4, 1.2, "materials/blackjack-table.png"),
-		table("baccarat", "Baccarat", null, 4.2, 1.6, "manor/table-baccarat.png"),
-		table("three-card-poker", "Three Card Poker", null, 2.4, 1.2, "manor/table-three-card.png"),
-		table("roulette", "Roulette", "Roulette", 2.8, 1.575, "tabletops/roulette.png"),
-		{game: "craps", label: "Craps", play: "Craps", shape: Tub, w: 3.7, d: 1.7, top: "manor/table-craps.png"},
-		table("holdem", "Texas Hold'em", "Texas Hold'em", 2.8, 1.4, "tabletops/holdem.png"),
-		table("stud", "Seven-Card Stud", null, 2.8, 1.4, "tabletops/holdem.png"),
-		table("draw", "Five-Card Draw", "Five-card draw", 2.4, 1.35, "tabletops/draw.png"),
-		table("chemin-de-fer", "Chemin de Fer", null, 4.2, 1.6, "manor/table-baccarat.png"),
-		round("liars-dice", "Liar's Dice", null, 1.6, "manor/table-round.png"),
-		table("chuck-a-luck", "Chuck-a-luck", null, 2.4, 1.2, "manor/table-chuck.png"),
-		{game: "big-six", label: "Big Six Wheel", play: null, shape: Wheel, w: 2.6, d: 1.8, top: "manor/table-big-six.png"},
-		{game: "slots", label: "Slots", play: "Slots", shape: Machines, w: 8, d: .8, top: "manor/machine-slots.png"},
+		table("blackjack", "Blackjack", "Blackjack", 2.4, 1.2),
+		table("baccarat", "Baccarat", null, 4.2, 1.6),
+		table("three-card-poker", "Three Card Poker", null, 2.4, 1.2),
+		table("roulette", "Roulette", "Roulette", 2.8, 1.575),
+		{game: "craps", label: "Craps", play: "Craps", shape: Tub, w: 3.7, d: 1.7, top: picture("craps")},
+		table("holdem", "Texas Hold'em", "Texas Hold'em", 2.8, 1.575),
+		table("stud", "Seven-Card Stud", null, 2.8, 1.575),
+		table("draw", "Five-Card Draw", "Five-card draw", 2.4, 1.35),
+		table("chemin-de-fer", "Chemin de Fer", null, 4.2, 1.6),
+		round("liars-dice", "Liar's Dice", null, 1.6),
+		table("chuck-a-luck", "Chuck-a-luck", null, 2.4, 1.2),
+		{game: "big-six", label: "Big Six Wheel", play: null, shape: Wheel, w: 2.6, d: 1.8, top: picture("big-six"), more: ["manor/big-six-layout.png"]},
+		{game: "slots", label: "Slots", play: "Slots", shape: Machines, w: 8, d: .8, top: "manor/machine-slots-1.png",
+			more: ["manor/machine-slots-2.png", "manor/machine-slots-3.png"]},
 		{game: "video-poker", label: "Video Poker", play: null, shape: Machines, w: 6, d: .8, top: "manor/machine-poker.png"},
-		table("mahjong", "Classic Mahjong", "Classic Mahjong", 1.1, 1.1, "manor/table-mahjong.png"),
-		table("riichi", "Riichi Mahjong", "Riichi Mahjong", 1.1, 1.1, "manor/table-mahjong.png"),
+		table("mahjong", "Classic Mahjong", "Classic Mahjong", 1.1, 1.1),
+		table("riichi", "Riichi Mahjong", "Riichi Mahjong", 1.1, 1.1),
 		// The library: partnership and rummy games
-		table("euchre", "Euchre", "Euchre", 1.3, 1.3, "manor/table-card-blue.png"),
-		table("hearts", "Hearts", "Hearts", 1.3, 1.3, "manor/table-card-red.png"),
-		table("spades", "Spades", "Spades", 1.3, 1.3, "manor/table-card-blue.png"),
-		table("bridge", "Bridge", "Bridge", 1.3, 1.3, "manor/table-card-green.png"),
-		table("canasta", "Canasta", "Canasta", 1.3, 1.3, "manor/table-card-red.png"),
-		table("gin-rummy", "Gin Rummy", "Gin Rummy", 1.3, 1.3, "manor/table-card-green.png"),
+		table("euchre", "Euchre", "Euchre", 1.3, 1.3),
+		table("hearts", "Hearts", "Hearts", 1.3, 1.3),
+		table("spades", "Spades", "Spades", 1.3, 1.3),
+		table("bridge", "Bridge", "Bridge", 1.3, 1.3),
+		table("canasta", "Canasta", "Canasta", 1.3, 1.3),
+		table("gin-rummy", "Gin Rummy", "Gin Rummy", 1.3, 1.3),
 		// The saloon: parlour games
-		round("go-fish", "Go Fish", "Go Fish", 1.4, "manor/table-round.png"),
-		round("slapjack", "Slapjack", "Slapjack", 1.4, "manor/table-round.png"),
-		round("war", "War", "War", 1.4, "manor/table-round.png"),
-		round("rat-screw", "Egyptian Rat Screw", "Egyptian Rat Screw", 1.4, "manor/table-round.png"),
-		round("durak", "Durak", "Durak", 1.4, "manor/table-round.png"),
-		round("solitaire", "Solitaire", "Solitaire", 1.2, "manor/table-round.png"),
+		round("go-fish", "Go Fish", "Go Fish", 1.4),
+		round("slapjack", "Slapjack", "Slapjack", 1.4),
+		round("war", "War", "War", 1.4),
+		round("rat-screw", "Egyptian Rat Screw", "Egyptian Rat Screw", 1.4),
+		round("durak", "Durak", "Durak", 1.4),
+		round("solitaire", "Solitaire", "Solitaire", 1.2),
 	];
+
+	/** Every picture a station shows. **/
+	public static function pictures(s:Station):Array<String> return s.more == null ? [s.top] : [s.top].concat(s.more);
+
+	/** The front of the machine at place `i` in its bank. They take turns, so neighbors never show the same reels. **/
+	public static function front(s:Station, i:Int):String {
+		var fronts = pictures(s);
+		return fronts[i % fronts.length];
+	}
 
 	public static function get(game:Null<String>):Null<Station> {
 		for (s in ALL) if (s.game == game) return s;
@@ -123,25 +148,40 @@ class GameTables {
 			case Table:
 				// A deep apron on four turned legs; the hidden box stops anyone walking under it.
 				box(-w, -d, w, d, 0, .9, "tableWood", "tableWood", true, true);
-				box(-w, -d, w, d, .66, .9, "tableWood", "tableWood", false);
+				box(-w, -d, w, d, .66, .9, "tableWood", "tableApron", false);
 				for (dx in [-w + .14, w - .14]) for (dy in [-d + .14, d - .14])
 					box(dx - .07, dy - .07, dx + .07, dy + .07, 0, .66, "banisterWood", "banisterWood", false);
 				if (s.w > 3) box(-.3, -.3, .3, .3, 0, .66, "tableWood", "tableWood", false);
 			case Tub:
-				box(-w, -d, w, d, 0, .78, "tableWood", "tableWood");
-				for (side in [-1, 1]) {
-					box(side < 0 ? -w : w - .14, -d, side < 0 ? -w + .14 : w, d, .78, 1.04, "banisterWood", "tableWood", false);
-					box(-w, side < 0 ? -d : d - .14, w, side < 0 ? -d + .14 : d, .78, 1.04, "banisterWood", "tableWood", false);
+				box(-w, -d, w, d, 0, .54, "tableWood", "flutedWood");
+				box(-w - .02, -d - .02, w + .02, d + .02, .54, .78, "tableWood", "tableApron", false);
+				// A wooden rail all round, lined with studded rubber for the dice to bounce off.
+				var lining = RAIL - .02;
+				function rail(x0:Float, y0:Float, x1:Float, y1:Float, tex:String) {
+					box(x0, y0, x1, y1, .78, 1.04, "banisterWood", tex, false);
+					box(-x1, -y1, -x0, -y0, .78, 1.04, "banisterWood", tex, false);
 				}
+				rail(-w, d - lining, w, d, "tableWood");
+				rail(w - lining, lining - d, w, d - lining, "tableWood");
+				rail(lining - w, d - RAIL, w - lining, d - lining, "crapsRubber");
+				rail(w - RAIL, RAIL - d, w - lining, d - RAIL, "crapsRubber");
 			case Round:
 				map.props.push({x0: ax - w, y0: ay - w, x1: ax + w, y1: ay + w, height: .78, topTex: "banisterWood", sideTex: "banisterWood",
 					kind: "roundTable", collisionRadius: w});
 			case Wheel:
 				// Betting counter in front; the wheel stands on a post behind it.
-				box(-w, -d, w, -d + .7, 0, .95, "felt", "tableWood");
+				box(-w, -d, w, -d + COUNTER, 0, .71, "tableWood", "flutedWood");
+				box(-w, -d - .02, w, -d + COUNTER + .02, .71, .95, "tableWood", "tableApron", false);
 				box(-.12, d - .3, .12, d - .06, 0, 1.2, "banisterWood", "banisterWood", false);
 				box(-.7, d - .45, .7, d, 0, .14, "tableWood", "tableWood");
 				box(-w, d - .45, w, d, 0, 2, "tableWood", "tableWood", true, true);
+				// The pointer hangs from an arm over the wheel's rim: a leather tongue that its pins flick as they pass.
+				var face = d - WHEEL_BACK;
+				box(-.02, face + .04, .02, face + .07, 1.2, 2.72, "brass", "brass", false);
+				box(-.03, face - .05, .03, face + .07, 2.72, 2.75, "brass", "brass", false);
+				box(-.05, face - .05, .05, face - .01, 2.65, 2.72, "brass", "brass", false);
+				box(-.03, face - .035, .03, face - .015, 2.53, 2.65, "leather", "leather", false);
+				box(-.03, face - .04, .03, face - .01, 2.5, 2.53, "brass", "brass", false);
 			case Machines:
 				box(-w, -d, w, d, 0, .12, "brass", "brass");
 				box(-w, -d + .04, w, d, .12, 2.0, "tableWood", "tableWood");
@@ -154,7 +194,7 @@ class GameTables {
 		var w = s.w / 2, d = s.d / 2;
 		// Four-handed tables have no dealer, so every side is a seat.
 		var anySide = s.shape == Round || s.w == s.d;
-		if (!anySide && p.y > (s.shape == Wheel ? -d + .7 : d)) return false;
+		if (!anySide && p.y > (s.shape == Wheel ? -d + COUNTER : d)) return false;
 		var nx = Math.max(-w, Math.min(w, p.x)), ny = Math.max(-d, Math.min(d, p.y));
 		var dx = p.x - nx, dy = p.y - ny;
 		// Close enough to lean over from behind the chairs.

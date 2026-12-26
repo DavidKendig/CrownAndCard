@@ -20,6 +20,17 @@ class TableKit {
 		return t;
 	}
 
+	/** A dark strip for behind a line of text, so it can be read over anything. Place it with `fitStrip`. **/
+	public static function strip(parent:h2d.Object):h2d.Bitmap return new h2d.Bitmap(h2d.Tile.fromColor(PANEL, 1, 1, .6), parent);
+
+	/** Puts a strip behind text that's centered on `middle`, with `before` pixels of room for something in front of it. **/
+	public static function fitStrip(strip:h2d.Bitmap, text:h2d.Text, middle:Float, before = 0.0):Void {
+		strip.visible = text.visible && text.text != "";
+		strip.width = Math.round(text.textWidth + before) + 12;
+		strip.height = Math.round(text.textHeight) + 2;
+		strip.setPosition(Math.round(middle - strip.width / 2), Math.round(text.y) - 1);
+	}
+
 	/** A translucent navy panel with a brass rule, as used by the entrance dialogs. **/
 	public static function panel(g:h2d.Graphics, x:Float, y:Float, w:Float, h:Float, alpha = .86):Void {
 		g.beginFill(PANEL, alpha);

@@ -1,0 +1,241 @@
+{
+  "license": "CC-BY-NC-SA-4.0",
+  "tool": "Codex (gpt-6.3-astra), built-in image generation",
+  "notes": {
+    "final frame order from raw": {
+      "side": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "front-three-quarter": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "front": [
+        5,
+        6,
+        7,
+        8,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "back-three-quarter, attempt 2": "Input 4 repeats the unmodified standing cell four times across and twice down.",
+    "back, attempt 2": "Input 4 repeats the unmodified standing cell four times across and twice down."
+  },
+  "attempts": [
+    {
+      "view": "front",
+      "attempt": 1,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-front.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front.png"
+      ],
+      "prompt": "Paint ONE 1536x1024 landscape 3:2 game sprite sheet for Crown & Card. Image 1 is the exact sprite to animate. Duplicate its SAME tiny pixel face, hair, neck, bodice and scale eight times. Image 2 is the identity and costume turnaround only. Image 3 is the layout and walk cycle pose template to paint over, preserve its spacing and each gesture precisely. Replace each mannequin with the woman from image 1, in that mannequin's pose. Orange = her RIGHT limbs, blue = LEFT, purple = hem extent. Remove all guide marks and mannequin colors.\nExactly FOUR columns by TWO rows, eight separate full-length women, invisible 384x512 cells. Flat pure bright #00FF00 green everywhere else. No grid, no text, no shadows or reflection. Centers x=192 576 960 1344 in both rows. Hair starts at y=44 and 556, soles at y=474 and 986, plenty of green air around all sides, equal scales.\nMatch image 1 proportions meticulously: slender adult, seven and a half heads tall, small head, long legs. Hair crown to chin ONLY 60px out of 430px full height. Elegant long slim silhouette and narrow waist at 35% of height from crown. Same head size, chest and shoulders in all poses. Straight posture, relaxed mouth. Black finger-wave bob, gold domino mask, pearls, sleeveless very dark emerald teal gown with fine gold Art Deco neckline, waist diamond, vertical sash on her right hip and gold edging at hem, long ivory gloves above elbows, black low heel pumps. Gown stays closed down to ankles. Only shoes and ankles visible. Relaxed low arms, hands at upper thighs. Pixel-for-pixel game sprite art like image 1 with crisp small stair-step pixel clusters, dark contours, rich shadow ramps, no blur, gradients, painterly smoothing or caricature.\nStrict straight FRONT view in all 8, both eyes looking directly toward viewer, square shoulders, centered upright face like image 1. Bob 71px wide, shoulders 96px wide. Walk directly toward viewer. Her RIGHT is screen LEFT. Top row: 1 screen-left shoe stepping forward closest to viewer, screen-right shoe receding behind with raised heel. Glove on screen right swings FORWARD and slightly inward, screen-left hand slightly behind hip. 2 weight on screen-left foot, right shoe lifting behind, same arm swing easing. 3 shoes passing side by side, screen-right shoe moving forward, arms close to neutral. 4 screen-right foot coming forward, screen-left hand swings forward. Bottom row: 5 reverse of 1, screen-RIGHT shoe now forward, left shoe behind, glove on screen LEFT swings FORWARD and inward in front of hip, screen-right hand behind. 6 weight on screen-right foot, left heel raised. 7 passing, screen-left shoe advances, arms neutral. 8 screen-left shoe coming forward and screen-right hand forward. Subtle shifts of the folds of the narrow CLOSED skirt with each leg. Ankles 30 px apart side to side, no crossing, no slit."
+    },
+    {
+      "view": "front",
+      "attempt": 2,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-front.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit the FOURTH image, an eight frame pixel art walk sheet. Keep the 1536x1024 canvas, 4x2 evenly spaced layout, green #00FF00 solid field and absence of any labels, lines or shadows. Image 1 is the master standing sprite: copy that exact head and torso into every pose with its exact proportions and palette. Image 2 is the character turnaround. Image 3 is the gesture guide: orange is her right, blue her left, purple the closed dress hem. Only the dressed woman should appear, no guide marks. Image 4 is the draft which needs this correction:\nThe arms and feet in the draft are out of sync. Keep the ARM poses in place, but REVERSE which shoe steps forward under each glove pose. Feet must oppose the hands. When one hand is coming toward viewer, the shoe on the OPPOSITE side of the picture comes toward viewer. Strict FRONT view. Across TOP ROW from left: (1) left side of picture has the visible glove in front of the dress so place the large leading black shoe on the RIGHT SIDE OF THE PICTURE and small receding shoe on left. (2) right side shoe still leads slightly. (3) level passing shoes. (4) left side shoe leads, right side glove in front. Across BOTTOM ROW: (5) glove on right side of image in front of dress, shoe on LEFT side of picture leads, shoe on right behind. (6) left side shoe leads slightly. (7) passing shoes level. (8) right side shoe leads, left glove in front. Keep her gold sash on screen left throughout all 8 frames. Shoes 30px apart. Widen shoulders to 96px, chin to crown 60px, hair width 71px. Make the legs 15px shorter to match the reference. Keep skirt ankle length, closed.\nSlender adult, seven and a half heads tall, small head, long legs. Very precise old-school HD pixel clusters, dark outline, no blur, no painterly smoothing. Each whole woman 430px tall from hair to soles in a 384x512 cell centered at x=192, crown y=44 soles y=474. Same gold half mask, black finger waves, pearls, sleeveless deep dark emerald-teal Art Deco dress with gold sash and hem, long ivory opera gloves, black pumps as image 1. Preserve a calm dignified upright posture."
+    },
+    {
+      "view": "front",
+      "attempt": 3,
+      "used": true,
+      "inputs": [
+        "guides/standing-lady-front.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit image 4, a sheet of exactly 8 pixel-art game sprites on pure flat chroma key green #00FF00, 4 across and 2 down, 1536x1024. Preserve the poses, orientation and grid precisely. Image 1 is the definitive standing sprite to match. Image 2 is her turnaround for identity. Image 3 is the underlying 8-phase stroll guide, showing her RIGHT limbs orange and LEFT limbs blue and the ankle length skirt outline in purple. Never show any mannequin, grid lines, labels or shadows. \nRetain the front view and same order as image 4. Refine the shoe movement to make a smoother walking sequence. In columns 2 and 4 ONLY, reduce the front-to-back separation of the shoes by half. Make the forward shoe flat and back shoe on tiptoe in column 2. In column 4 the shoe advancing on the side of the receding arm is only a little ahead, moving into heel strike. Column 1 has the fullest extent of the stride and column 3 has feet passing. Each lower row pose reverses the legs and arms of the pose above it. Keep the arms swinging opposite the legs in the same directions as in image 4. Keep the gold sash on the left of the picture. Give her the precise face and finger waves of image 1, chin to crown 60px, bob 72 pixels wide, shoulders 96 pixels wide.\nSlender adult, seven and a half heads tall, small head, long legs. Upright elegant lady in long closed sleeveless dark emerald teal gown, gold Art Deco trim, black low heels, long ivory opera gloves and pearl necklace. Exact stepped small pixel clusters, deep dark outline and dimensional highlights of image 1. Sharp crisp sprite art, no smearing or blur. Equal 384x512 cells with hips at x192, head top y44, soles y474. Keep the size of her head, chest and waist identical in all cells."
+    },
+    {
+      "view": "front-three-quarter",
+      "attempt": 1,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-front-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front-three-quarter.png"
+      ],
+      "prompt": "Paint ONE 1536x1024 landscape 3:2 game sprite sheet for Crown & Card. Image 1 is the exact sprite to animate. Duplicate its SAME tiny pixel face, hair, neck, bodice and scale eight times. Image 2 is the identity and costume turnaround only. Image 3 is the layout and walk cycle pose template to paint over, preserve its spacing and each gesture precisely. Replace each mannequin with the woman from image 1, in that mannequin's pose. Orange = her RIGHT limbs, blue = LEFT, purple = hem extent. Remove all guide marks and mannequin colors.\nExactly FOUR columns by TWO rows, eight separate full-length women, invisible 384x512 cells. Flat pure bright #00FF00 green everywhere else. No grid, no text, no shadows or reflection. Centers x=192 576 960 1344 in both rows. Hair starts at y=44 and 556, soles at y=474 and 986, plenty of green air around all sides, equal scales.\nMatch image 1 proportions meticulously: slender adult, seven and a half heads tall, small head, long legs. Hair crown to chin ONLY 60px out of 430px full height. Elegant long slim silhouette and narrow waist at 35% of height from crown. Same head size, chest and shoulders in all poses. Straight posture, relaxed mouth. Black finger-wave bob, gold domino mask, pearls, sleeveless very dark emerald teal gown with fine gold Art Deco neckline, waist diamond, vertical sash on her right hip and gold edging at hem, long ivory gloves above elbows, black low heel pumps. Gown stays closed down to ankles. Only shoes and ankles visible. Relaxed low arms, hands at upper thighs. Pixel-for-pixel game sprite art like image 1 with crisp small stair-step pixel clusters, dark contours, rich shadow ramps, no blur, gradients, painterly smoothing or caricature.\nIdentical FRONT THREE-QUARTER walking diagonally toward viewer and screen RIGHT, both eyes visible, head and torso orientation exactly as image 1 throughout. Bob 72 px wide, shoulders 90px across. Her RIGHT arm is nearest, on screen LEFT. Top row: 1 near foot forward heel strike, far foot well behind, near glove swings BACK to screen left of hip, far glove forward visible beyond belly to right. 2 near sole flat under front, far heel high with toe down, near glove behind hip. 3 shoes almost completely overlap below body, far shoe raised behind, near glove swings inward across gown. 4 far shoe reaches ahead to screen right, near shoe planted behind left, near glove swings FORWARD over gold sash. Bottom row: 5 widest stride, far foot forward right, near foot trailing on toe left, near glove at maximum FORWARD swing crossing the front of her hips, far hand hidden. 6 near heel high in back, far sole planted, near glove forward. 7 feet pass close, near heel lifting behind, near hand by sash. 8 near shoe reaching ahead and overlapping far, near hand swings back. Hem widths 108,90,80,102 then 147,130,90,80 px. No slit."
+    },
+    {
+      "view": "front-three-quarter",
+      "attempt": 2,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-front-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit the FOURTH image, an eight frame pixel art walk sheet. Keep the 1536x1024 canvas, 4x2 evenly spaced layout, green #00FF00 solid field and absence of any labels, lines or shadows. Image 1 is the master standing sprite: copy that exact head and torso into every pose with its exact proportions and palette. Image 2 is the character turnaround. Image 3 is the gesture guide: orange is her right, blue her left, purple the closed dress hem. Only the dressed woman should appear, no guide marks. Image 4 is the draft which needs this correction:\nThe draft shrank her shoulders and ribcage excessively and turned her torso toward profile. Widen her shoulders and upper torso by 12 percent, hips by 8 percent, in ALL eight poses, giving her exactly the body of image 1. Keep shoulders square to the SAME three-quarter angle as image 1 even when her near gloved hand swings forward across the gown in frames 4,5,6. Show BOTH shoulder straps like image 1 throughout. Shoulder breadth must be 94px (1.3 times her bob width) throughout. Hair width 72px, crown to chin 60px. Bring head down 12px to achieve total height of 430px. Eyes and nose face diagonally to the right. Keep the leg order, swinging arms, foot placements and varying closed skirt drapes from image 4. Match fine stepped pixels and fine gold edging from image 1.\nSlender adult, seven and a half heads tall, small head, long legs. Very precise old-school HD pixel clusters, dark outline, no blur, no painterly smoothing. Each whole woman 430px tall from hair to soles in a 384x512 cell centered at x=192, crown y=44 soles y=474. Same gold half mask, black finger waves, pearls, sleeveless deep dark emerald-teal Art Deco dress with gold sash and hem, long ivory opera gloves, black pumps as image 1. Preserve a calm dignified upright posture."
+    },
+    {
+      "view": "front-three-quarter",
+      "attempt": 3,
+      "used": true,
+      "inputs": [
+        "guides/standing-lady-front-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Precise sprite sheet edit. Image 4 is the edit target. Image 1 is the exact master character sprite. Image 2 is the five-angle identity reference. Image 3 is the 8-frame walk choreography in row order, orange her right limbs, blue her left, purple hem outline. Do not render any mannequin or guide lines.\nTighten up the stride so that the shoes move as in the guide. Keep image 4's exact shoulder proportions, poised upright posture, hand swing and three-quarter angle walking diagonally toward camera and screen right, with both eyes visible always. Copy the actual head, bob, gold mask, pearls and face from image 1 at their original size of 72px wide by 60px tall. Preserve her 94px shoulder width. The heels are too far apart in frames 1, 4, 5, 6. Bring feet closer under her hips, matching mannequin stride. First row shows her near foot forward, settling, passing, other foot forward. Second row far foot forward, settling, passing, near foot forward. Keep the pattern of gloves moving exactly as in image 4. The hem stays at ankle height and the width of the skirt at the hem should be 108,90,80,102 pixels top row, 147,130,90,80 pixels bottom row. Preserve the long gold sash on her near hip and deep teal fabric with fine stepped gold piping.\nSlender adult, seven and a half heads tall, small head, long legs. Identical 1920s woman, sleeveless ankle length closed dark teal evening gown, black pumps. Match the crisp fine-grained pixel clusters, dark contour and palette of image 1, no blur, smoothing or extra detail. Maintain all 8 figures, full body in a precise 4 across x 2 down grid. 1536x1024 horizontal PNG, each cell 384x512 with woman centered, 430px high from crown to soles at y=474. Perfectly solid vivid #00FF00 green background. No ground, no shadow, no text, no borders."
+    },
+    {
+      "view": "front-three-quarter",
+      "attempt": 4,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-front-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-front-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit image 4, a sheet of exactly 8 pixel-art game sprites on pure flat chroma key green #00FF00, 4 across and 2 down, 1536x1024. Preserve the poses, orientation and grid precisely. Image 1 is the definitive standing sprite to match. Image 2 is her turnaround for identity. Image 3 is the underlying 8-phase stroll guide, showing her RIGHT limbs orange and LEFT limbs blue and the ankle length skirt outline in purple. Never show any mannequin, grid lines, labels or shadows. \nOnly correct the slightly too narrow black hair in image 4. In every cell, COPY THE EXACT HEAD OF IMAGE 1, including the fuller finger waved bob extending slightly more to the left, the black outline and the fine gold mask, calm expression. Make the entire bob just 5 pixels WIDER (it is 68 pixels wide now, we want 73) but keep the crown to chin dimension exactly the same. Keep her identical three-quarter face looking diagonally right, in all 8 frames. Keep all of the walk postures, varying strides, shoe angles, size of shoulders and width of hem in image 4 unchanged.\nSlender adult, seven and a half heads tall, small head, long legs. Upright elegant lady in long closed sleeveless dark emerald teal gown, gold Art Deco trim, black low heels, long ivory opera gloves and pearl necklace. Exact stepped small pixel clusters, deep dark outline and dimensional highlights of image 1. Sharp crisp sprite art, no smearing or blur. Equal 384x512 cells with hips at x192, head top y44, soles y474. Keep the size of her head, chest and waist identical in all cells."
+    },
+    {
+      "view": "side",
+      "attempt": 1,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-side.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-side.png"
+      ],
+      "prompt": "Paint ONE 1536x1024 landscape 3:2 game sprite sheet for Crown & Card. Image 1 is the exact sprite to animate. Duplicate its SAME tiny pixel face, hair, neck, bodice and scale eight times. Image 2 is the identity and costume turnaround only. Image 3 is the layout and walk cycle pose template to paint over, preserve its spacing and each gesture precisely. Replace each mannequin with the woman from image 1, in that mannequin's pose. Orange = her RIGHT limbs, blue = LEFT, purple = hem extent. Remove all guide marks and mannequin colors.\nExactly FOUR columns by TWO rows, eight separate full-length women, invisible 384x512 cells. Flat pure bright #00FF00 green everywhere else. No grid, no text, no shadows or reflection. Centers x=192 576 960 1344 in both rows. Hair starts at y=44 and 556, soles at y=474 and 986, plenty of green air around all sides, equal scales.\nMatch image 1 proportions meticulously: slender adult, seven and a half heads tall, small head, long legs. Hair crown to chin ONLY 60px out of 430px full height. Elegant long slim silhouette and narrow waist at 35% of height from crown. Same head size, chest and shoulders in all poses. Straight posture, relaxed mouth. Black finger-wave bob, gold domino mask, pearls, sleeveless very dark emerald teal gown with fine gold Art Deco neckline, waist diamond, vertical sash on her right hip and gold edging at hem, long ivory gloves above elbows, black low heel pumps. Gown stays closed down to ankles. Only shoes and ankles visible. Relaxed low arms, hands at upper thighs. Pixel-for-pixel game sprite art like image 1 with crisp small stair-step pixel clusters, dark contours, rich shadow ramps, no blur, gradients, painterly smoothing or caricature.\nStrict RIGHT-FACING PROFILE in every cell, nose points screen right. Match image 1 exactly. Bob 69 px wide including nose, shoulders in profile 64px wide. The limb nearest the viewer is her RIGHT. Top row: 1 near foot forward heel strike, far foot well behind heel lifting, near glove swings BACK behind hip, far glove forward visible beyond belly. 2 near sole flat under front, back heel high with toe down, near hand at back hip. 3 feet nearly overlap below body, far shoe raised behind, near glove slightly ahead. 4 far foot reaches in front, near shoe behind, near glove swings FORWARD. Bottom row: 5 long stride like 1 but far foot forward and near foot trailing on toe, near glove at maximum FORWARD swing reaching beyond belly. 6 near heel high in back and far sole planted, near glove ahead. 7 feet almost overlap, near raised heel crossing behind, near hand by hip. 8 near shoe reaching ahead, far foot behind, near hand swings back. Hem widths by column 162, 140, 96, 100 px. Vary the sweep with the feet. No slit."
+    },
+    {
+      "view": "side",
+      "attempt": 2,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-side.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-side.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit the FOURTH image, an eight frame pixel art walk sheet. Keep the 1536x1024 canvas, 4x2 evenly spaced layout, green #00FF00 solid field and absence of any labels, lines or shadows. Image 1 is the master standing sprite: copy that exact head and torso into every pose with its exact proportions and palette. Image 2 is the character turnaround. Image 3 is the gesture guide: orange is her right, blue her left, purple the closed dress hem. Only the dressed woman should appear, no guide marks. Image 4 is the draft which needs this correction:\nThe entire figure is a little too elongated and fine, especially her shoulders. Keep the walking movement of the draft and bring the head and bodice back to the size of image 1: fuller black wavy bob 69 pixels wide, crown to chin 60px, profile chest/shoulder depth 68px. Shorten the dress length slightly by bringing the head and upper body DOWN about 11px while keeping the feet anchored and hem ankle length. Keep strict side view looking RIGHT. Preserve the exact swinging arms, foot placements, hand order and varying skirt drapes of image 4. Slightly shorten the strides at columns 1 and 4. Match the fine stepped pixels, darker teal fabric and subtle thin gold edging from image 1.\nSlender adult, seven and a half heads tall, small head, long legs. Very precise old-school HD pixel clusters, dark outline, no blur, no painterly smoothing. Each whole woman 430px tall from hair to soles in a 384x512 cell centered at x=192, crown y=44 soles y=474. Same gold half mask, black finger waves, pearls, sleeveless deep dark emerald-teal Art Deco dress with gold sash and hem, long ivory opera gloves, black pumps as image 1. Preserve a calm dignified upright posture."
+    },
+    {
+      "view": "side",
+      "attempt": 3,
+      "used": true,
+      "inputs": [
+        "guides/standing-lady-side.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-side.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Precise sprite sheet edit. Image 4 is the edit target. Image 1 is the exact master character sprite. Image 2 is the five-angle identity reference. Image 3 is the 8-frame walk choreography in row order, orange her right limbs, blue her left, purple hem outline. Do not render any mannequin or guide lines.\nCorrect the HEAD SIZE in image 4 only. Her hair and head came out 78px wide by 66px tall. Reduce each entire head including hair slightly, by 9%, to 70px wide and 60px tall exactly like master image 1. Copy image 1's head faithfully into each cell including the tiny gold mask, finger waves, dark outline and small chin. Keep the feet, dress, arms and shoulders and their exact positions from image 4. Keep the same side profile facing screen-right throughout all 8 frames. Preserve the alternating glove swing and the changes of heel position.\nSlender adult, seven and a half heads tall, small head, long legs. Identical 1920s woman, sleeveless ankle length closed dark teal evening gown, black pumps. Match the crisp fine-grained pixel clusters, dark contour and palette of image 1, no blur, smoothing or extra detail. Maintain all 8 figures, full body in a precise 4 across x 2 down grid. 1536x1024 horizontal PNG, each cell 384x512 with woman centered, 430px high from crown to soles at y=474. Perfectly solid vivid #00FF00 green background. No ground, no shadow, no text, no borders."
+    },
+    {
+      "view": "back-three-quarter",
+      "attempt": 1,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-back-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back-three-quarter.png"
+      ],
+      "prompt": "Paint one 1536x1024 landscape 3:2 WALK cycle sprite atlas for Crown & Card. Image 1 is the EXACT character sprite to animate, keep her head and torso pixel-identical. Image 2 turnaround establishes her design only. Image 3 is the layout and motion template to paint over. Replace all eight mannequins in image 3 with image 1 in their exact poses. Output 4 equal columns by 2 rows. Flat solid #00FF00 key green everywhere else, no grid, text, markings, floor or shadows. Each 384x512 cell contains one complete figure on the same scale as input 1, crown y44 soles y474 hips centered x192. Leave plenty of green on both sides of each narrow sprite. \nSlender adult, seven and a half heads tall, small head, long legs. Match the exact standing reference's petite black finger-wave bob (70 pixels wide by 61 pixels high including hair, about ONE SEVENTH of total height), slim arms, narrow waist and very long skirt. 430 pixels tall. Lock the same head size, shoulders, upright torso and angle for all 8 frames. Reproduce the exact tiny pearl strand, deep V back with gold piping and diamond, fitted dark emerald-teal evening gown, narrow gold Art Deco V at hips, draped folds, thin gold hem pattern, ivory elbow-length gloves and black low pumps. Closed gown always ends at ankles, skirt sweeps following purple outline with only ankles and shoes visible. No train, slit or extra accessories. Copy the fine HD pixel art, dark pixel outlines, hard stepped pixel clusters, identical rich dark colors, shadows and highlights of image 1, no gradients, airbrush, blur, smooth vectors or exaggerated cartoon proportions.\nAll eight are SAME rear three-quarter view walking diagonally away to screen RIGHT. Keep image 1's angle, tiny glimpse of gold mask and cheek on right edge of bob, back and right shoulder visible. Her RIGHT arm is nearest us and must swing across the back of her dress and then OUT to the right. In guide orange=her right, blue=her left, do not render guide colors. Exact foot and hand choreography left to right:\nTOP row 1. widest stride. Right shoe way forward at screen right, left trailing at far left heel up, near glove hangs OVER her back hip, far glove hidden. 2. Right planted out right, left heel lifted higher behind at left, near glove over right hip. 3. Right flat below body, left toe behind with heel raised, near arm swings out to right. 4. Feet passing close together, left beyond right, near arm reaches diagonally out to right, far glove emerges at left.\nBOTTOM row 5. Opposite stride, near RIGHT heel back on screen left, left shoe ahead right, near arm fully swung forward out right, far arm visible beside left hip. 6. Near right heel lifts high behind left side, left foot flat, near arm still out right. 7. Right shoe passes across left partly covering it, near glove at hip. 8. Right steps out ahead to right, left shoe back at left, near glove swings BACK over dress, far hand hidden. Each frame distinct, calm stroll."
+    },
+    {
+      "view": "back-three-quarter",
+      "attempt": 2,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-back-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Image 4 is my source sprite sheet to EDIT. Animate its eight identical sprites into the eight different walking poses of image 3, read across top row then bottom. Change only arms and skirt folds, hem and feet. Keep the existing heads, shoulder span, torsos, hip width, palette, spacing and scale of image 4 EXACTLY as painted, with identical crisp chunky pixel clusters. Image 1 is a close reference for the original sprite, 2 is the costume turnaround. Output same 1536x1024 4x2 atlas, flat pure #00ff00 greenscreen, no grid, lettering, mannequin or shadows. Each lady is 430 px tall, tops at y44 and y556, soles y474 and y986, centers 192 576 960 1344. Slender adult, seven and a half heads tall, small head, long legs. 70 wide x 62 high fingerwave bob. Keep pearl necklace, V back with fine gold diamond trim and fitted waist, gold hip V, dark emerald drapery with narrow gold geometric hem, ivory gloves, tiny black heels. Long closed dress always to ankles. Follow the guide EXACTLY for shoe placement and arm swing. Small relaxed steps, shoulders stay square, arms relaxed, hands near hips. Do not lengthen torso, narrow the shoulders, enlarge head, or change viewing angle. No blur, gradients or antialiasing.\nRear 3/4 walking away toward screen RIGHT. Shoulders remain 94 pixels across, far shoulder visible on left in every cell. Right arm (orange in guide) closest to camera. Match modest stride distances and asymmetric feet of guide, hem sweeps with feet. \n1: right shoe lands out right, left back on toe at left. 105px ankle separation. Right glove hanging over back of dress. Far hand hidden.\n2: right planted, left heel high behind, 90px apart. Right hand over hip.\n3: right flat below body, left toe down tucked 45px behind. Right hand out beside hip.\n4: right flat center, left landing just beyond on right. Both shoes close and visible. Right hand swings diagonally forward gently, far hand now visible.\n5: right heel up behind, left foot ahead. 65px apart. Right arm forward, hand just 25px out from skirt, far arm back.\n6: right heel raised up higher, left planted, 55px apart. Right hand still slightly ahead.\n7: right crosses in front of planted left, heels nearly together. Right glove beside hip.\n8: right shoe forward again 60px ahead of left. Right hand over dress. No exaggerated reaching, never lift hands above hips."
+    },
+    {
+      "view": "back-three-quarter",
+      "attempt": 3,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-back-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit the fourth image, a 1536x1024 walking animation atlas. Preserve its precise scale and layout and every pixel of the eight upper bodies, shoulders, faces, hair and bodices, which match original standing image 1. Image 2 is the character turnaround. Image 3 is the walk guide, orange = her right limbs and blue = her left. The final output is image 4 with localized corrections below the hips only. Preserve 4 x 2 figures, uniform pure #00FF00 empty background with no text, lines or shadows, 430px tall in each 384x512 frame, same upright pose and direction. Slender adult, seven and a half heads tall, small head, long legs. Keep the fine crisp pixel art, stepped edges, black outline, tiny pearl necklace, ivory gloves, long dark emerald evening gown with thin gold V and diamond and Art Deco hem. Dress stays closed and covers legs to ankles, black low-heeled pumps. No blur or gradients. Rear three-quarter view walking to screen right in every frame exactly like fourth image. Correct the footwork of image 4 to show an unambiguous left and right stride. Keep top row LEFT trailing shoe seen from behind and RIGHT planted shoe in profile. Bottom row reverses which shoe is closer to camera. In bottom 1 and 2 the trailing shoe at image left is now her RIGHT shoe, closer to us. Show its SIDE profile pointing right, black low heel lifted and toe angled down-right, ankle visible. The planted left shoe at image right is farther away and thus foreshortened and seen more from the back. Bottom 3 near right shoe just crossing over far left shoe, toe angled down-right. Bottom 4 both shoes grounded, right shoe out in front but only 60px apart from left. Keep dress CLOSED and gold hem draping over ankles. Top 1 right heel landing at x235 and left trailing ankle x130. Follow purple silhouette in guide. Keep shape of gold hem and long side ornament on viewer's right at all times. Preserve the arm changes and do not mirror any characters."
+    },
+    {
+      "view": "back-three-quarter",
+      "attempt": 4,
+      "used": true,
+      "inputs": [
+        "guides/standing-lady-back-three-quarter.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back-three-quarter.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Image 4 is the 4 by 2 rear three-quarter view walking atlas to retouch. Image 1 is the matching standing sprite. Image 2 is the turnaround. Image 3 is the exact pose template. Make a precise local edit to the FEET and lower hem of image 4. Slightly shorten the steps so her feet follow image 3. Preserve the 8 upper bodies of image 4, the different arm swings, the dark blue-teal emerald gown, thin gold hem, gold detail down her right side, ivory opera gloves, pearl strand, bob, mask, outline and perfection of the pixel art in image 1. No green reflected light. Slender adult, seven and a half heads tall, small head, long legs. 430px from crown to sole. Keep exact 1536x1024 layout, 384x512 cells with x192 hips and y474 sole line, identical viewing angles walking to the right and away. Solid flat #00FF00 green background. No lines, text, shadows or gradients.\nImportant: we should see TWO distinct shoes under every hem. The exact black shoes and stumpy low heels of the standing sprite. Closed ankle-length hem always. Keep the top row sequence with left heel lifting behind and right shoe planted out to right, but reduce the width of the step in the first frame by 20%, and in the fourth frame let the far shoe peek out ahead of the near shoe. In bottom row first two frames the near shoe with its visible side profile steps back at left like in image 4 but make the step slightly shorter with the far shoe pointing diagonally RIGHT, not straight away. In bottom row third frame show the near right shoe lifted at an angle passing in front of the far planted shoe, two distinct black shoes partly overlapping, see guide. Bottom right leave alone. Retain all other details of 4, clean pixelated edges."
+    },
+    {
+      "view": "back",
+      "attempt": 1,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-back.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back.png"
+      ],
+      "prompt": "Paint one 1536x1024 landscape 3:2 WALK cycle sprite atlas for Crown & Card. Image 1 is the EXACT character sprite to animate, keep her head and torso pixel-identical. Image 2 turnaround establishes her design only. Image 3 is the layout and motion template to paint over. Replace all eight mannequins in image 3 with image 1 in their exact poses. Output 4 equal columns by 2 rows. Flat solid #00FF00 key green everywhere else, no grid, text, markings, floor or shadows. Each 384x512 cell contains one complete figure on the same scale as input 1, crown y44 soles y474 hips centered x192. Leave plenty of green on both sides of each narrow sprite. \nSlender adult, seven and a half heads tall, small head, long legs. Match the exact standing reference's petite black finger-wave bob (70 pixels wide by 61 pixels high including hair, about ONE SEVENTH of total height), slim arms, narrow waist and very long skirt. 430 pixels tall. Lock the same head size, shoulders, upright torso and angle for all 8 frames. Reproduce the exact tiny pearl strand, deep V back with gold piping and diamond, fitted dark emerald-teal evening gown, narrow gold Art Deco V at hips, draped folds, thin gold hem pattern, ivory elbow-length gloves and black low pumps. Closed gown always ends at ankles, skirt sweeps following purple outline with only ankles and shoes visible. No train, slit or extra accessories. Copy the fine HD pixel art, dark pixel outlines, hard stepped pixel clusters, identical rich dark colors, shadows and highlights of image 1, no gradients, airbrush, blur, smooth vectors or exaggerated cartoon proportions.\nStrict DIRECTLY FROM BEHIND in all 8. Walking straight away into depth. No face or mask visible, never turn sideways. Both arms stay fairly close to body. Keep the exact back view from image 1 including gold pattern and asymmetrical drape, 104 px across shoulders. Follow image 3: screen left is HER LEFT (blue guide), screen right is HER RIGHT (orange guide). Hide all guide colors. This is a full two-step cycle. Animate the alternating shoe soles, elbows, hands and skirt drape. Shoes point directly AWAY from viewer, separated by only a few pixels. A raised heel shows its foreshortened dark sole toward viewer. \nTOP row left to right: 1. LEFT foot trails heel lifting, RIGHT foot lands flat ahead. Right gloved hand swings back toward viewer and lower, left hand further away and higher. 2. Left heel lifts high, sole visible on left, right foot bears weight, right glove lower. 3. Left shoe passes right, elbows and hands becoming level. 4. Left shoe advances, right starts lifting, left hand comes back toward us, right arm swings away. \nBOTTOM row opposite half: 5. RIGHT foot trails heel lifting, LEFT foot lands ahead. Left glove closer and lower, right higher. 6. RIGHT heel lifted high sole visible on right, left planted, left glove lower. 7. Right foot passes left, hands near level. 8. Right advances, left starts lifting, right glove swings back toward us. Match identical head, hair, torso and waist in every frame, only limbs and long skirt change."
+    },
+    {
+      "view": "back",
+      "attempt": 2,
+      "used": false,
+      "inputs": [
+        "guides/standing-lady-back.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Image 4 is my source sprite sheet to EDIT. Animate its eight identical sprites into the eight different walking poses of image 3, read across top row then bottom. Change only arms and skirt folds, hem and feet. Keep the existing heads, shoulder span, torsos, hip width, palette, spacing and scale of image 4 EXACTLY as painted, with identical crisp chunky pixel clusters. Image 1 is a close reference for the original sprite, 2 is the costume turnaround. Output same 1536x1024 4x2 atlas, flat pure #00ff00 greenscreen, no grid, lettering, mannequin or shadows. Each lady is 430 px tall, tops at y44 and y556, soles y474 and y986, centers 192 576 960 1344. Slender adult, seven and a half heads tall, small head, long legs. 70 wide x 62 high fingerwave bob. Keep pearl necklace, V back with fine gold diamond trim and fitted waist, gold hip V, dark emerald drapery with narrow gold geometric hem, ivory gloves, tiny black heels. Long closed dress always to ankles. Follow the guide EXACTLY for shoe placement and arm swing. Small relaxed steps, shoulders stay square, arms relaxed, hands near hips. Do not lengthen torso, narrow the shoulders, enlarge head, or change viewing angle. No blur, gradients or antialiasing.\nExact view directly from behind. Shoulders 105 px across always. Keep shoes spaced as in image 4, 32 pixels center to center with green gap at ALL times. Both shoes visible in each cell, no crossing. Alternate showing sole of raised shoe. Left is screen left. Right is screen right. Gloves move in depth, hands low near the hips.\nTop row: 1 left foot trails on toe, right heel lands. Right hand swings back toward viewer, hanging slightly lower. Left arm swings away. 2 Left heel raised higher, sole toward us. Right planted. Right glove still lower. 3 Left foot passing, partially lifted. Hands level. 4 left foot settles, right begins to lift. Left glove lower, right swings away.\nBottom row: 5 Right foot trails on toe, left heel lands. Left glove swings back toward viewer hanging slightly lower, right arm swings away. 6 Right heel raised higher with sole toward us. Left planted. Left glove still lower. 7 Right foot passing partially lifted. Hands level. 8 Right foot settles, left begins to lift. Right glove lower, left swings away. Animate folds and hem over each raised heel, never show calf. Maintain gold edging details and hem width."
+    },
+    {
+      "view": "back",
+      "attempt": 3,
+      "used": true,
+      "inputs": [
+        "guides/standing-lady-back.png",
+        "guides/standing-lady.png",
+        "guides/guide-lady-back.png",
+        "an earlier attempt"
+      ],
+      "prompt": "Edit the fourth image, a 1536x1024 walking animation atlas. Preserve its precise scale and layout and every pixel of the eight upper bodies, shoulders, faces, hair and bodices, which match original standing image 1. Image 2 is the character turnaround. Image 3 is the walk guide, orange = her right limbs and blue = her left. The final output is image 4 with localized corrections below the hips only. Preserve 4 x 2 figures, uniform pure #00FF00 empty background with no text, lines or shadows, 430px tall in each 384x512 frame, same upright pose and direction. Slender adult, seven and a half heads tall, small head, long legs. Keep the fine crisp pixel art, stepped edges, black outline, tiny pearl necklace, ivory gloves, long dark emerald evening gown with thin gold V and diamond and Art Deco hem. Dress stays closed and covers legs to ankles, black low-heeled pumps. No blur or gradients. Direct back view in all eight frames. Correct the gold vertical sash and patterned trim on the BOTTOM four dresses. It must stay on the viewer's RIGHT side of the dress throughout the cycle exactly as in image 1 and the top row. Move the thin gold side detailing to the RIGHT side of the skirt in the lower row, where it belongs, and leave only dark teal fabric and folds on left edge. Maintain the motion of the hem. Keep exactly the sequence of feet and glove swings already present in image 4, left heel rises on left in top row, right heel rises on right in bottom row. Preserve two clearly separated shoes in each frame."
+    }
+  ]
+}

@@ -27,6 +27,9 @@ class WorldMesh {
 	var visibility = 1.0;
 	var sheltered = 0.0;
 
+	/** Textures whose grain follows the long side of whatever they're put on. **/
+	static final GRAINED = ["tableWood", "banisterWood"];
+
 	public function new(textures:WorldTextures, shadeLut:h3d.mat.Texture, defaultVisibility:Float, ?light:(x:Float, y:Float, z:Float) -> Float) {
 		this.textures = textures;
 		this.shadeLut = shadeLut;
@@ -39,6 +42,9 @@ class WorldMesh {
 		visibility = room == null || room.visibility == null ? 1 : room.visibility / defaultVisibility;
 		sheltered = baked && !StormLight.reachesRoom(map, room) ? 1 : 0;
 	}
+
+	/** Meters one repeat of a texture covers in this map. **/
+	public inline function span(key:String):Array<Float> return textures.span(key);
 
 	public function get(key:String):MeshBuilder {
 		var b = builders.get(key);
@@ -53,15 +59,21 @@ class WorldMesh {
 		return b;
 	}
 
-	/** A box in the current room, with each texture at its own scale when lights are baked. **/
+	/** A box in the current room, with each painted texture at its own scale. **/
 	public function box(topTex:String, sideTex:String, x0:Float, y0:Float, z0:Float, x1:Float, y1:Float, z1:Float, shade:Float):Void {
+		if (baked && topTex == "brass" && sideTex == "brass" && MeshBuilder.thin(x0, y0, z0, x1, y1, z1)) {
+			MeshBuilder.bar(get("brassBar"), x0, y0, z0, x1, y1, z1, shade, span("brassBar")[0]);
+			return;
+		}
 		var top = get(topTex), side = get(sideTex);
-		if (!baked) {
+		var topPainted = baked || textures.isPainted(topTex), sidePainted = baked || textures.isPainted(sideTex);
+		if (!topPainted && !sidePainted) {
 			MeshBuilder.box(top, side, x0, y0, z0, x1, y1, z1, shade);
 			return;
 		}
-		var t = WorldTextures.span(topTex), s = WorldTextures.span(sideTex);
-		MeshBuilder.litBox(top, side, x0, y0, z0, x1, y1, z1, shade, t[0], t[1], s[0], s[1]);
+		// The first manor's own textures repeat every meter on props, whatever they do on walls.
+		var t = topPainted ? span(topTex) : [1., 1.], s = sidePainted ? span(sideTex) : [1., 1.];
+		MeshBuilder.litBox(top, side, x0, y0, z0, x1, y1, z1, shade, t[0], t[1], s[0], s[1], GRAINED.indexOf(topTex) >= 0, GRAINED.indexOf(sideTex) >= 0);
 	}
 
 	/** Builds the meshes and returns their shaders. **/
@@ -80,7 +92,7 @@ class WorldMesh {
 				shader.opacity = .055;
 			}
 			if (key == "ropeBraid") shader.uvScale.set(8, 8);
-			if (key == "pillarMarble") shader.uvScale.set(1, .45);
+			if (key == "pillarMarble" && !baked) shader.uvScale.set(1, .45);
 			mat.mainPass.addShader(shader);
 			new h3d.scene.Mesh(b.toPrimitive(), mat, parent);
 			shaders.push(shader);

@@ -61,8 +61,11 @@ class BuildShader extends hxsl.Shader {
 		@param var stormGrid:Array<Vec4, 12>;
 		@param var stormBars:Array<Vec4, 12>;
 
+		/** Rows of windows: how far apart they start, and how wide each one is. **/
+		@param var stormRow:Array<Vec4, 12>;
+
 		/** Columns: center, radius, height. **/
-		@param var stormPosts:Array<Vec4, 20>;
+		@param var stormPosts:Array<Vec4, 28>;
 
 		/** 0 for objects standing where lightning can't reach. **/
 		@param var stormExposure:Float;
@@ -109,7 +112,7 @@ class BuildShader extends hxsl.Shader {
 			if (stormOpenAir) return storm.w * outside;
 			var indoors = 0., direct = 0., scattered = 0.;
 			for (i in 0...12) {
-				var room = stormRoom[i], pane = stormPane[i], grid = stormGrid[i], bars = stormBars[i];
+				var room = stormRoom[i], pane = stormPane[i], grid = stormGrid[i], bars = stormBars[i], row = stormRow[i];
 				if (p.x > room.x - .3 && p.y > room.y - .3 && p.x < room.z + .3 && p.y < room.w + .3) {
 					indoors = 1.;
 					// Follow the light back to the plane of the opening, and see whether it came through.
@@ -130,7 +133,7 @@ class BuildShader extends hxsl.Shader {
 						var a = hit.x, b = hit.z;
 						if (grid.x < .5) a = hit.y;
 						if (grid.x > 1.5) b = hit.y;
-						if (t > -.05 && a > pane.x && a < pane.y && b > pane.z && b < pane.w) {
+						if (t > -.05 && a > pane.x && a < pane.y && mod(a - pane.x, row.x) < row.y && b > pane.z && b < pane.w) {
 							var da = abs(fract((a - bars.x) / grid.z + .5) - .5) * grid.z;
 							var db = abs(fract((b - bars.y) / grid.w + .5) - .5) * grid.w;
 							if (min(da, db) > bars.z) direct = 1.;
@@ -138,7 +141,7 @@ class BuildShader extends hxsl.Shader {
 					}
 				}
 			}
-			if (direct > 0.) for (i in 0...20) {
+			if (direct > 0.) for (i in 0...28) {
 				var post = stormPosts[i];
 				var d = post.xy - p.xy;
 				var ahead = dot(d, l.xy), flat = max(.001, length(l.xy));
@@ -221,6 +224,7 @@ class BuildShader extends hxsl.Shader {
 		stormPane = from.panes;
 		stormGrid = from.grids;
 		stormBars = from.bars;
+		stormRow = from.rows;
 		stormPosts = from.posts;
 		stormOutside = outside;
 		stormOpenAir = openAir;
@@ -248,6 +252,7 @@ class StormUniforms {
 	public final panes = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 0, 0)];
 	public final grids = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 1, 1)];
 	public final bars = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(0, 0, 0, 1)];
+	public final rows = [for (_ in 0...world.StormLight.MAX_OPENINGS) new h3d.Vector4(1000, 1000, 0, 0)];
 	public final posts = [for (_ in 0...world.StormLight.MAX_POSTS) new h3d.Vector4(0, 0, 0, 0)];
 
 	public function new() {}

@@ -26,6 +26,10 @@ class BuildSprite {
 	final rows:Int;
 	/** Animation phase is independent of the camera-facing angle. **/
 	public var animationFrame:Int = 0;
+
+	/** The rows are a walk. Mirrored views swap left foot and right, so they show the step half a round on. **/
+	public var strides = false;
+
 	final halfWidth:Float;
 
 	/**
@@ -97,7 +101,7 @@ class BuildSprite {
 	function setFrame(frame:Int, mirrored:Bool):Void {
 		var w = 1 / frames;
 		var h = 1 / rows;
-		var row = ((animationFrame % rows) + rows) % rows;
+		var row = (((animationFrame + (strides && mirrored ? rows >> 1 : 0)) % rows) + rows) % rows;
 		if (mirrored) {
 			shader.uvScale.set(-w, h);
 			shader.uvOffset.set((frame + 1) * w, row * h);

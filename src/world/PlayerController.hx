@@ -45,6 +45,9 @@ class PlayerController {
 
 	public var pitch:Float = 0;
 
+	/** The optic magnifies the view and slows all three ways of aiming by the same amount. **/
+	public var zoom = 1.;
+
 	/** 0 disables head bob (motion comfort option, §11.4). **/
 	public var bobAmount:Float = 1;
 
@@ -106,23 +109,24 @@ class PlayerController {
 	}
 
 	public function look(dx:Float, dy:Float):Void {
-		yaw -= dx * MOUSE_SENSITIVITY;
-		pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy * MOUSE_SENSITIVITY));
+		yaw -= dx * MOUSE_SENSITIVITY / zoom;
+		pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy * MOUSE_SENSITIVITY / zoom));
 	}
 
 	public function update(dt:Float):Void {
-		if (Key.isDown(Key.LEFT)) yaw += TURN_SPEED * dt;
-		if (Key.isDown(Key.RIGHT)) yaw -= TURN_SPEED * dt;
-		if (Key.isDown(Key.PGUP)) pitch = Math.min(MAX_PITCH, pitch + PITCH_SPEED * dt);
-		if (Key.isDown(Key.PGDOWN)) pitch = Math.max(-MAX_PITCH, pitch - PITCH_SPEED * dt);
+		var turn = dt / zoom;
+		if (Key.isDown(Key.LEFT)) yaw += TURN_SPEED * turn;
+		if (Key.isDown(Key.RIGHT)) yaw -= TURN_SPEED * turn;
+		if (Key.isDown(Key.PGUP)) pitch = Math.min(MAX_PITCH, pitch + PITCH_SPEED * turn);
+		if (Key.isDown(Key.PGDOWN)) pitch = Math.max(-MAX_PITCH, pitch - PITCH_SPEED * turn);
 		if (Key.isPressed(Key.END)) pitch = 0;
 
 		var p = pad;
 		if (p.connected) {
 			// Squared response: fine aim near the centre, fast turns at full tilt.
 			var rx = p.rxAxis, ry = p.ryAxis;
-			yaw -= rx * Math.abs(rx) * PAD_TURN_SPEED * dt;
-			pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - ry * Math.abs(ry) * PAD_PITCH_SPEED * dt));
+			yaw -= rx * Math.abs(rx) * PAD_TURN_SPEED * turn;
+			pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - ry * Math.abs(ry) * PAD_PITCH_SPEED * turn));
 			if (p.isPressed(p.config.ranalogClick) || p.isPressed(p.config.Y))
 				pitch = 0;
 		}
@@ -175,8 +179,11 @@ class PlayerController {
 		bobPhase += speed * dt * 3.0;
 	}
 
-	public function applyTo(camera:h3d.Camera):Void {
-		var z = feetZ + EYE_HEIGHT + Math.abs(Math.sin(bobPhase)) * 0.035 * bobAmount;
+	public inline function eyeZ():Float return feetZ + EYE_HEIGHT + Math.abs(Math.sin(bobPhase)) * 0.035 * bobAmount;
+
+	public function applyTo(camera:h3d.Camera, recoil = 0., drift = 0.):Void {
+		var z = eyeZ(), pitch = this.pitch + recoil, yaw = this.yaw + drift;
+		camera.zoom = zoom;
 		camera.pos.set(x, y, z);
 		camera.up.set(0, 0, 1);
 		if (perspectiveLook) {
@@ -189,7 +196,7 @@ class PlayerController {
 			var shear = Math.max(-SHEAR_LIMIT, Math.min(SHEAR_LIMIT, pitch));
 			var tilt = pitch - shear, c = Math.cos(tilt);
 			camera.target.set(x + Math.cos(yaw) * c, y + Math.sin(yaw) * c, z + Math.sin(tilt));
-			camera.viewY = Math.tan(shear) / Math.tan(camera.fovY * Math.PI / 360);
+			camera.viewY = zoom * Math.tan(shear) / Math.tan(camera.fovY * Math.PI / 360);
 		}
 	}
 }

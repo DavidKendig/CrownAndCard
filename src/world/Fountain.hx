@@ -10,20 +10,25 @@ import render.Palette;
 /** Marble architecture, translucent pools and gravity-driven streams and spray. */
 class Fountain {
 	static inline var SEGMENTS=40;
-	public static function build(palette:Palette,lut:h3d.mat.Texture,parent:h3d.scene.Object,x:Float,y:Float):{shaders:Array<BuildShader>,water:Array<BuildShader>,animate:Float->Void} {
+
+	/** How often the marble goes round, whatever the ring. **/
+	static inline var ROUND=4;
+	public static function build(palette:Palette,lut:h3d.mat.Texture,parent:h3d.scene.Object,x:Float,y:Float,painted:Bool=false):{shaders:Array<BuildShader>,water:Array<BuildShader>,animate:Float->Void} {
 		var stone=new MeshBuilder(), brass=new MeshBuilder(), falls=new MeshBuilder(), spray=new MeshBuilder();
 		// Every profile is revolved around Z: the fountain holds its shape from every side.
 		lathe(stone,[{r:0.,z:0.},{r:1.62,z:0.},{r:1.72,z:.18},{r:1.66,z:.56},{r:1.5,z:.62},{r:1.46,z:.22}]);
-		lathe(brass,[{r:1.72,z:.15},{r:1.72,z:.21},{r:1.65,z:.23}]);
-		lathe(brass,[{r:1.67,z:.54},{r:1.7,z:.59},{r:1.5,z:.63},{r:1.48,z:.59}]);
+		// Painted brass goes round once a meter.
+		inline function rounds(r:Float) return painted ? Std.int(Math.max(1,Math.round(Math.PI*2*r))) : ROUND;
+		lathe(brass,[{r:1.72,z:.15},{r:1.72,z:.21},{r:1.65,z:.23}],rounds(1.7));
+		lathe(brass,[{r:1.67,z:.54},{r:1.7,z:.59},{r:1.5,z:.63},{r:1.48,z:.59}],rounds(1.6));
 		disc(stone,1.46,.23,5);
 		lathe(stone,[{r:.4,z:.2},{r:.35,z:.7},{r:.20,z:1.35},{r:.44,z:1.45},{r:.95,z:1.65},{r:1.02,z:1.82},{r:.9,z:1.87}]);
-		lathe(brass,[{r:1.02,z:1.78},{r:1.03,z:1.84},{r:.90,z:1.88}]);
+		lathe(brass,[{r:1.02,z:1.78},{r:1.03,z:1.84},{r:.90,z:1.88}],rounds(1.));
 		disc(stone,.94,1.72,5);
 		lathe(stone,[{r:.20,z:1.8},{r:.16,z:2.35},{r:.3,z:2.43},{r:.55,z:2.60},{r:.60,z:2.72},{r:.50,z:2.77}]);
-		lathe(brass,[{r:.6,z:2.69},{r:.62,z:2.74},{r:.50,z:2.78}]);
+		lathe(brass,[{r:.6,z:2.69},{r:.62,z:2.74},{r:.50,z:2.78}],rounds(.6));
 		disc(stone,.54,2.65,5);
-		lathe(brass,[{r:.12,z:2.74},{r:.16,z:2.94},{r:.08,z:3.08},{r:0.,z:3.24}]);
+		lathe(brass,[{r:.12,z:2.74},{r:.16,z:2.94},{r:.08,z:3.08},{r:0.,z:3.24}],rounds(.12));
 		for(i in 0...12) {
 			var a=i*Math.PI*2/12;
 			stream(falls,a,1.00,1.84,1.30,.48);
@@ -34,7 +39,7 @@ class Fountain {
 			}
 		}
 		var stoneTex=art.FoyerArt.surface("materials/fountain-marble.png",palette,256,256).toIndexTexture(false,true);
-		var brassTex=art.FoyerArt.material(Palette.GOLD,9).toIndexTexture(false,true);
+		var brassTex=(painted?art.FoyerArt.finished("manor/brass.png",palette):art.FoyerArt.material(Palette.GOLD,9)).toIndexTexture(false,true);
 		var waterTex=art.FoyerArt.surface("materials/fountain-water.png",palette,256,256).toIndexTexture(false,true);
 		var shaders:Array<BuildShader>=[], moving:Array<BuildShader>=[];
 		function mesh(b:MeshBuilder,tex:h3d.mat.Texture,opacity:Float=1):h3d.scene.Mesh {
@@ -62,7 +67,7 @@ class Fountain {
 		return {shaders:shaders,water:moving,animate:t -> motion.time=t};
 	}
 
-	static function lathe(m:MeshBuilder,rings:Array<{r:Float,z:Float}>):Void {
+	static function lathe(m:MeshBuilder,rings:Array<{r:Float,z:Float}>,rounds=ROUND):Void {
 		var distance=0.0;
 		for(j in 0...rings.length-1) {
 			var p=rings[j],q=rings[j+1];
@@ -71,7 +76,7 @@ class Fountain {
 			var a=i*Math.PI*2/SEGMENTS,b=(i+1)*Math.PI*2/SEGMENTS,p=rings[j],q=rings[j+1];
 			m.quad(new Point(Math.cos(a)*p.r,Math.sin(a)*p.r,p.z),new Point(Math.cos(b)*p.r,Math.sin(b)*p.r,p.z),
 				new Point(Math.cos(b)*q.r,Math.sin(b)*q.r,q.z),new Point(Math.cos(a)*q.r,Math.sin(a)*q.r,q.z),
-				new UV(i/10,distance),new UV((i+1)/10,distance),new UV((i+1)/10,next),new UV(i/10,next),new Point(Math.cos(a),Math.sin(a),.4),6+Math.cos(a)*3);
+				new UV(i*rounds/SEGMENTS,distance),new UV((i+1)*rounds/SEGMENTS,distance),new UV((i+1)*rounds/SEGMENTS,next),new UV(i*rounds/SEGMENTS,next),new Point(Math.cos(a),Math.sin(a),.4),6+Math.cos(a)*3);
 			}
 			distance=next;
 		}

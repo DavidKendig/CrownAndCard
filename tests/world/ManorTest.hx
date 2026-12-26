@@ -32,8 +32,123 @@ class ManorTest extends utest.Test {
 		Assert.isTrue(level.atDesk(53, 5, Math.PI / 2));
 		Assert.isTrue(level.atDoor(53, 1.5));
 		Assert.isTrue(level.atPrivateTable(7, 29.3, Math.PI / 2));
-		Assert.equals(4, level.map.windows.length);
+		Assert.equals(16, level.map.windows.length); // four beside the front doors and twelve in the ballroom
+		Assert.equals(53., level.frontX());
 		Assert.equals(1, level.lifts.length);
+	}
+
+	function testRangeLoanAndExit() {
+		var range = new TargetRange(level);
+		Assert.isFalse(range.atRack(58.5, 60.3, 0, 0));
+		Assert.isFalse(range.atRack(61, 60.3, 0, Math.PI));
+		Assert.isFalse(range.atRack(58, 57, 0, Math.PI));
+		range.take(58.5, 60.3, 0, Math.PI);
+		Assert.isTrue(range.equipped);
+		Assert.isFalse(range.fire(58.5, 60.3, 1.6, Math.PI, 0));
+		Assert.equals(30, range.ammo);
+		Assert.isTrue(range.fire(63.5, 56.45, 1.6, 0, -.009));
+		range.update(.01, level.map.roomAt(56.5, 56.5, 0)); // doorway
+		Assert.isFalse(range.equipped);
+		Assert.equals(0., range.kick);
+		range.update(.2, level.map.roomAt(63.5, 56.45, 0));
+		Assert.equals(0, range.score);
+		Assert.isFalse(range.fire(63.5, 56.45, 1.6, 0, 0));
+	}
+
+	function testFiveTargetFacesAndGravity() {
+		var range = new TargetRange(level), room = level.map.roomAt(63.5, 56.45, 0);
+		range.take(58.5, 60.3, 0, Math.PI);
+		var hits:Array<world.TargetRange.Impact> = [];
+		range.onHit = p -> hits.push(p);
+		for (i in 0...5) {
+			var y = 52.95 + 1.75 * i;
+			Assert.isTrue(range.fire(63.5, y, 1.32, 0, 0));
+			Assert.isTrue(range.kick > 0);
+			range.update(.02, room);
+			Assert.equals(i, hits.length);
+			Assert.isFalse(range.fire(63.5, y, 1.32, 0, 0));
+			range.update(.14, room);
+			Assert.equals(i + 1, hits.length);
+			Assert.floatEquals(y, hits[i].y);
+			Assert.floatEquals(94.26, hits[i].x);
+			Assert.isTrue(hits[i].z < 1.32 && hits[i].z > 1.31);
+		}
+		Assert.equals(25, range.score);
+		Assert.equals(25, range.ammo);
+		// On line for the center of the next lane, but behind its partition.
+		range.fire(63.5, 57.28, 1.32, Math.atan2(58.2 - 57.28, 94.26 - 63.5), 0);
+		range.update(.2, room);
+		Assert.equals("Miss", range.result);
+		Assert.equals(25, range.score);
+	}
+
+	function testRangeRingsAndReload() {
+		var range = new TargetRange(level), room = level.map.roomAt(63.5, 56.45, 0);
+		range.take(58.5, 60.3, 0, Math.PI);
+		for (i in 0...30) {
+			var before = range.score, offset = [0., .20, .30, .4, .5, .65][i % 6];
+			Assert.isTrue(range.fire(63.5, 56.45 + offset, 1.32, 0, 0));
+			range.update(.2, room);
+			Assert.equals(5 - i % 6, range.score - before);
+		}
+		Assert.isFalse(range.fire(63.5, 56.45, 1.32, 0, 0));
+		range.reload();
+		range.update(1, room);
+		Assert.isFalse(range.fire(63.5, 56.45, 1.32, 0, 0));
+		range.update(1, room);
+		Assert.equals(30, range.ammo);
+		range.putBack();
+		Assert.isFalse(range.equipped);
+		Assert.equals(0, range.score);
+	}
+
+	function testEveryWeaponOnTheRack() {
+		var room = level.map.roomAt(63.5, 56.45, 0), drops = [];
+		for (w in Weapon.ALL) {
+			var range = new TargetRange(level);
+			range.onHit = p -> drops.push(TargetRange.CENTER - p.z);
+			range.take(58.5, 60.3, 0, Math.PI, w);
+			Assert.equals(w, range.weapon);
+			Assert.equals(w.capacity, range.ammo);
+			Assert.isTrue(range.fire(63.5, 56.45, 1.32, 0, 0));
+			range.update(.2, room);
+			Assert.equals(5, range.score);
+			range.reload();
+			Assert.isFalse(range.fire(63.5, 56.45, 1.32, 0, 0));
+			range.update(w.reload - .01, room);
+			Assert.equals(w.capacity - 1, range.ammo);
+			range.update(.02, room);
+			Assert.equals(w.capacity, range.ammo);
+			range.putBack();
+			Assert.isNull(range.weapon);
+		}
+		// Slower rounds take longer to arrive, so they fall farther.
+		Assert.equals(4, drops.length);
+		for (i in 0...3) Assert.isTrue([drops[0], drops[1], drops[3], drops[2]][i] < [drops[1], drops[3], drops[2]][i]);
+		Assert.isTrue(drops[2] < .05);
+	}
+
+	/** Holding the trigger fires at the weapon's own rate, whatever the frame rate. **/
+	function testAutomaticFire() {
+		var room = level.map.roomAt(63.5, 56.45, 0);
+		for (w in [Weapon.M60, Weapon.P90]) for (fps in [30, 60, 144]) {
+			var range = new TargetRange(level), hits = 0, left = 0., right = 0., high = 0.;
+			range.onHit = _ -> hits++;
+			range.take(58.5, 60.3, 0, Math.PI, w);
+			for (_ in 0...fps * 2) {
+				range.fire(63.5, 56.45, 1.32, 0, 0);
+				left = Math.min(left, range.drift);
+				right = Math.max(right, range.drift);
+				high = Math.max(high, range.kick);
+				range.update(1 / fps, room);
+			}
+			var fired = w.capacity - range.ammo;
+			Assert.isTrue(Math.abs(fired - 2 / w.cycle) <= 1.5, '${w.name} fired $fired in two seconds at $fps fps');
+			Assert.isTrue(hits >= fired - 1);
+			Assert.isTrue(left < 0 && right > 0 && left >= -w.drift && right <= w.drift);
+			Assert.isTrue(high > w.kick && high < w.kick * 3);
+		}
+		Assert.isFalse(Weapon.M16A4.auto || Weapon.M9.auto);
 	}
 
 	/** Every room on the owner's plan is there. **/
@@ -108,6 +223,39 @@ class ManorTest extends utest.Test {
 				var x = g.x + (g.walkTo.x - g.x) * i / n, y = g.y + (g.walkTo.y - g.y) * i / n;
 				Assert.isFalse(level.map.blocked(x, y, .2, z), '${g.name} walks into something at $x, $y');
 			}
+		}
+	}
+
+	/** Claude Van Darn has the west spare room to himself, with a clear way round it. **/
+	function testLegionnaireGoesRoundTheSpareRoom() {
+		var claude = [for (g in level.data.guests) if (g.name == "Claude Van Darn") g];
+		Assert.equals(1, claude.length);
+		var g = claude[0];
+		Assert.equals("legionnaire", g.art);
+		Assert.isNull(GuestRounds.problem(level.map, g));
+		for (s in g.stops) Assert.equals("Spare Room (west)", level.map.roomAt(s.x, s.y, 0).name);
+		Assert.equals(1, [for (s in g.stops) if (s.sits == true) s].length);
+		Assert.isTrue([for (s in g.stops) if (s.sits != true && s.seconds > 0) s].length > 0);
+		// Run the actual map timings. A short stop can otherwise end before a gesture starts.
+		var route = new GuestRounds(g, 1.48, 8);
+		var tidy = false, twirl = false, walked = false, returned = false;
+		for (_ in 0...1800) {
+			route.update(.05, 0, 0, false);
+			switch route.pose {
+				case Standing: if (route.row == 7) tidy = true;
+				case Walking: walked = true;
+				case Seated:
+					if (route.row == 6) twirl = true;
+					if (walked) returned = true;
+			}
+			if (returned) break;
+		}
+		Assert.isTrue(tidy, "No time to straighten his tunic");
+		Assert.isTrue(twirl, "No time to twirl his mustache");
+		Assert.isTrue(returned, "Did not return to the chair");
+		for (other in level.data.guests) if (other != g) {
+			var room = level.map.roomAt(other.x, other.y, other.z == null ? 0 : other.z);
+			Assert.isTrue(room == null || room.name != "Spare Room (west)", '${other.name} is in his room');
 		}
 	}
 

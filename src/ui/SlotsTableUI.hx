@@ -12,8 +12,6 @@ import ui.TableKit;
 	Honest Games pillar.
 **/
 class SlotsTableUI extends h2d.Object {
-	static inline var FELT_H = 360;
-
 	public var onLeave:Void->Void = () -> {};
 
 	/** One line for the launcher's error reports. **/
@@ -21,7 +19,7 @@ class SlotsTableUI extends h2d.Object {
 
 	final game:Slots;
 	final wallet:core.Wallet;
-	final cabinet:h2d.Graphics;
+	final backdrop:TableSurface;
 	final machine:SlotMachineArt;
 	var resultMessage="";
 	var shownPurse=0;
@@ -41,7 +39,7 @@ class SlotsTableUI extends h2d.Object {
 		super(parent);
 		this.wallet = wallet;
 		game = new Slots(rng, wallet.sovereigns);
-		cabinet = new h2d.Graphics(this);
+		backdrop = new TableSurface("slots", this);
 		machine = new SlotMachineArt(this,palette);
 		machine.canPull=()->game.canBet(bet);
 		machine.onPull=spin;
@@ -73,7 +71,7 @@ class SlotsTableUI extends h2d.Object {
 
 	public function update(w:Int, dt:Float, input:MenuInput):Void {
 		var cx = w / 2;
-		drawCabinet(w);
+		backdrop.fit(w);
 		machine.x=cx-20;machine.y=38;
 		if(machine.update(dt)) message=resultMessage;
 
@@ -137,12 +135,5 @@ class SlotsTableUI extends h2d.Object {
 	}
 
 	function leave():Void {machine.cancelDrag();onLeave();}
-
-	function drawCabinet(w:Int):Void {
-		cabinet.clear();
-		cabinet.beginFill(0x101524, 1);
-		cabinet.drawRect(0, 0, w, FELT_H);
-		cabinet.endFill();
-	}
 
 }

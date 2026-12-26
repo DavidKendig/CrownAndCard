@@ -91,7 +91,7 @@ The whole game takes place inside the sprawling Dodriec Manor. You enter through
 ### 2.3 The Player
 
 - An anonymous initiate. You pick a **mask** (Venetian, animal, domino, plague-doctor, etc.) and attire in the cloakroom when you first check in. You can see both in mirrors.
-- **Masks are half-masks for everyone.** Mouths and eyebrows stay visible, which keeps NPC expressions readable (an art-budget win).
+- **Guests wear half-masks** that leave their mouths and eyebrows visible. Claude Van Darn is the exception. His face is uncovered in every pose.
 - **Central hook:** *Who sponsored your invitation?* The answer is revealed when you reach Crown rank.
 
 ### 2.4 Rank Ladder
@@ -253,18 +253,18 @@ flowchart TB
 
 ### 4.2 The Entrance Hall (Hub)
 
-**The Entrance Hall** is where every visit begins, and the hub every wing opens from. It's modelled on a château hall: a round, 9 m high room in cream panelling with a green marble dado and an inlaid compass floor.
+**The Entrance Hall** is where every visit begins, and the hub every wing opens from. It's modeled on a château hall: a round, 9 m high room in the first manor's colors, with deep red damask over dark carved paneling, a coffered mahogany ceiling, and a navy-and-ivory marble floor around an inlaid compass.
 
-- **Curved twin stairs** climb the round wall on both sides to a 4.5 m landing, with a cream balustrade. Both flights are walkable, and the landing leads to the Portrait Gallery and the rest of the upper floor.
-- **Set dressing:** green marble columns and tall bright windows behind the landing, statues on pedestals, lantern posts on the stair ends, and shields and spears on the walls.
+- **Curved twin stairs** climb the round wall on both sides to a 4.5 m landing, with an ivory balustrade, a mahogany rail and a red carpet held by brass rods. Both flights are walkable, and the landing leads to the Portrait Gallery and the rest of the upper floor.
+- **Set dressing:** ivory marble columns and lit stained-glass windows behind the landing, statues on pedestals, lantern posts on the stair ends, and shields and spears on the walls.
 - **Under the landing**, double doors lead to the Main Corridor. Doors west and east lead to the Ballroom Casino and the Conservatory.
 - **On arrival** the player stands just inside the front doors, facing the hooded, robed Mr. Quill at the front desk. The fountain stands behind him.
 
 - **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away.
 - **Current check-in implementation:** interact with Quill using E / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
-- **Entrance art:** drawn cream panelling and an inlaid marble floor feed the palette renderer (`res/manor/`). The first manor keeps its burgundy damask and mahogany. The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
+- **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The Card Room table uses an authored blackjack layout.
-- **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War and Solitaire (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
+- **Seated tabletop assets:** authored felt and brass/wood borders for Hold'em, five-card draw, Spades, Go Fish, Slapjack, War, Solitaire, Hearts, Euchre, Bridge, Canasta, Durak, Gin Rummy, Egyptian Rat Screw, Craps and Slots (`res/tabletops/`), palette-snapped at runtime. Blackjack retains its betting layout. The Mahjong art kit (`res/mahjong/`) includes 42 unique PNG faces, back, blank tile, and 136/144-tile manifests; Mahjong gameplay is not yet implemented.
 
 - **The Front Desk:** Mr. Ambrose Quill, the front desk clerk, keeps the **Guest Register**. **Checking in with him is the only way to save** (§13.7). Loading a save puts you back at the front desk.
 - **Greeting:** Quill greets you by name and rank, sometimes with a dry remark about your latest win or loss. There's no stats screen. Your records live in the Journal (§10.7).
@@ -272,7 +272,7 @@ flowchart TB
 
 **The hub's other jobs**, which the first design gave to a separate Rotunda, are spread over the rooms around the hall:
 
-- **The Counting House:** the cashier cage, in the Ballroom Casino. Buy-in, cash out and markers (loans).
+- **The Counting House:** the cashier cage, in the Ballroom Casino, against the Entrance Hall's wall in the corner by the Saloon. Buy-in, cash out and markers (loans).
 - **The Bar:** Otto the bartender, drinks, gossip and rumors. In the Saloon.
 - **The Band Stage:** in the Ballroom Casino. A diegetic band with sprite musicians who play stings for big moments anywhere in the house.
 - **Portrait Gallery:** upstairs, between the landing and the library. Past Crowns, lore and clues. One portrait is scratched out.
@@ -282,15 +282,15 @@ flowchart TB
 
 | Room | Theme & mood | Games |
 |---|---|---|
-| **Ballroom Casino** | Burgundy damask, marble columns, gilt chandeliers, a bandstand and a cashier's cage | Blackjack, Baccarat\*, Three Card Poker\*, Roulette, Craps, Texas Hold'em, Seven-Card Stud\*, Five-Card Draw, Chemin de Fer\*, Liar's Dice\*, Chuck-a-luck\*, Big Six Wheel\*, Slots, Video Poker\*, Classic Mahjong, Riichi Mahjong |
+| **Ballroom Casino** | Burgundy damask, marble columns, gilt chandeliers, a bandstand, a cashier's cage, and tall windows onto the storm in both outside walls | Blackjack, Baccarat\*, Three Card Poker\*, Roulette, Craps, Texas Hold'em, Seven-Card Stud\*, Five-Card Draw, Chemin de Fer\*, Liar's Dice\*, Chuck-a-luck\*, Big Six Wheel\*, Slots, Video Poker\*, Classic Mahjong, Riichi Mahjong |
 | **Library** | Two storeys of books, a gallery and a lift, hushed | Euchre, Hearts, Spades, Bridge, Canasta, Gin Rummy |
-| **Saloon** | Dark panelling, a long bar, a piano | Go Fish, Slapjack, War, Egyptian Rat Screw, Durak, Solitaire |
+| **Saloon** | Dark paneling, a long bar, a piano | Go Fish, Slapjack, War, Egyptian Rat Screw, Durak, Solitaire |
 | **Conservatory** | A 9 m glasshouse with a balcony, palms and rain on the glass | Garden games\*: croquet, giant chess, boules, shuffleboard, skittles and quoits |
-| **Target Range** | A 40 m brick gallery with sand underfoot | Archery\*, five targets |
+| **Target Range** | A 40 m brick gallery with sand underfoot | Practice at five targets with an M16A4, M60, M9 or P90 (§5.6), Archery\* |
 | **Private Party** | Behind two guards, off the ballroom | The multiplayer table (§13.13) |
 | **Dining Hall** | Green silk, two long tables | None: dinner and conversation |
 | **Garden Pavilion** | An open shelter at the back of the house, in the rain | None |
-| **Two spare rooms** | Finished but empty, off the Main Corridor | Unassigned |
+| **Two spare rooms** | Finished, off the Main Corridor. Claude Van Darn (§8.1) and his chair have the west one to themselves; the east one is empty | Unassigned |
 
 \* The station or set piece stands in the room at its real size, but can't be played yet. Facing a station says so.
 
@@ -384,7 +384,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 ### 5.4 Lighting & Palette Shading
 
 - **Indexed-color pipeline (Build-authentic):** all textures and sprites are authored in a **master 256-color palette** (Aseprite indexed mode) and stored as 8-bit index textures. *Ion Fury* shows 256 colors is enough for hi-detail art. Revisit per-room palettes if it proves limiting.
-- **Shade tables ("palookups"):** a LUT texture of **256 palette indices × 32 shade levels**. The shader resolves `color = shadeLUT[index, shade]`, which gives Build's characteristic banded falloff, including the "shade to black through hue shifts" look.
+- **Shade tables ("palookups"):** a LUT texture of **256 palette indices × 32 shade levels**. The shader resolves `color = shadeLUT[index, shade]`, which gives Build's characteristic banded falloff, including the "shade to black through hue shifts" look. Maps with painted surfaces use a steadier table, where a color changes ramp only when the new one is clearly closer, so dim wood and tile don't break into olive and lavender patches.
 - **Per-area shade and visibility:** each room or area has a base shade and a *visibility* value (how fast things darken with distance). Candlelit library: dark and short. Chandeliered salon: bright and long.
 - **Light sprites:** light sources lower the shade value in their radius. Flicker is animated by shade offsets.
 - **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction. It falls through windows, glass walls and roofs in the shape of their panes, throws the pavilion's columns across its floor, and leaves things standing against it in silhouette (`world.StormLight`).
@@ -407,6 +407,7 @@ Your hands are HUD sprites at the bottom of the screen, just like Duke's weapons
 | Context | Hands |
 |---|---|
 | Walking | Empty, or holding a drink, cigar holder or lucky charm (cosmetic) |
+| Target Range | Borrow a USMC M16A4, an M60, an M9 or an FN P90 at the rack. Returning it or leaving the room restores the same glass. |
 | Using | Reach out to open doors, pick up cards, knock on panels |
 | Poker / trick-taking | **Hold your hand of cards up, fanned.** Peek at hole cards with a lift gesture. |
 | Betting | Push chip stacks. Tap the felt to check. Wave off to stand. |
@@ -414,6 +415,26 @@ Your hands are HUD sprites at the bottom of the screen, just like Duke's weapons
 | Baccarat | **Squeeze** the card slowly on big bets (a tension mini-interaction) |
 | Slots | Pull the lever |
 | Cosmetics | Gloves, the rank signet ring, card protectors |
+
+**Size.** A hand is drawn as big as a real one held 35 cm from the eye. A glass 9 cm across is 82 pixels wide on the 640 × 360 screen, and the hand with its sleeve covers about a third of the screen's width.
+
+**The drink moves.** The painting is of a hand holding an *empty* glass. The game draws the drink inside it from a small water simulation (`src/held/`):
+
+- The surface leans when the player starts, stops or turns, then sloshes at the pace of a real drink this size and settles. Bubbles rise in it.
+- A careful wrist takes up most of the shaking. Strolling and looking around hardly ever spill a drop, and neither does running straight ahead; dodging about or doubling back at a run does. Drops fly off the rim, and the glass stays that much emptier.
+- The glass can be filled and sipped from, from full to empty. For now it starts half full, and nothing in the game fills or empties it except spilling.
+- The hand sway setting (0 to 100%) scales how much the hand moves, not the drink.
+
+**Target practice.** First-person PNGs show each weapon in the player's white gloves. They are rendered from rigged Blender models and reduced to the game's palette, so the action, the spent cases and the magazine or belt really move. A shot makes a flash and a short kick that settles back to the point of aim. Rounds take time to reach the targets and drop under gravity. Lane dividers stop them. Rings score from 1 at the edge to 5 in the gold. The practice score and shot marks clear when the weapon goes back.
+
+| Weapon | Fires | Rounds | Aiming | Reload |
+|---|---|---|---|---|
+| M16A4 | Once per press | 30 | 4× optic | 1.9 s: a new magazine, then an open palm smacks the bolt catch |
+| M60 | 550 a minute while held, with a heavy kick | 100 | Iron sights | 3.6 s: the feed cover opens, a fresh belt goes in, and the palm smacks the cover shut |
+| M9 | Once per press, with a sharp kick | 15 | Iron sights | 1.7 s: the magazine drops out, the palm smacks a new one home and the slide goes forward |
+| P90 | 900 a minute while held, with a light kick | 50 | Ring sight | 2.1 s: the clear magazine comes off the top, and the palm smacks a new one down flat |
+
+Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from side to side in a fixed rhythm, not by chance, so a player can learn to hold it on target.
 
 ### 5.7 The Seated Table View (DRAFT: validate in Phase 0 spike)
 
@@ -441,12 +462,18 @@ Your hands are HUD sprites at the bottom of the screen, just like Duke's weapons
 | Dialogue portrait (screen-space, 96×96) | 1:1 | 1 | 6–8 expressions |
 | **Total per main character** | | | **~200 frames** |
 
+**Walks keep the standing figure's proportions:** the same height, head, build and colors in every step and from every side. All steps of a view are reduced by the same amount, never fitted to their frame one by one, and the distance walked sets the step, so the feet don't slide (`tools/build_walk.py`, `world.GuestWalkPath`).
+
+**Guests on their rounds** (`world.GuestRounds`) follow a route with timed stops. Claude Van Darn uses three eight-row sprite sheets for standing, walking and sitting. He breathes, straightens his tunic and twirls his mustache. When the player approaches, he salutes if standing or nods if seated. Two intermediate poses show him sitting down and rising. The sprite builder (`tools/build_legionnaire.py`) uses the same chair artwork and position for every seated frame.
+
 **Cost savers:** mirrored angles, head overlays instead of full-body redraws per expression, front-only dealers, palette-swapped crowd, and modular masks and hats.
 
 ### 5.9 Environment Art Spec
 
 - Wall and floor textures at 64 texels/m. Typical tiles 64×64, 128×128 or 128×192 (a 3 m wall).
 - A **modular kit per room theme:** walls, trim, doors, windows, and 20–40 props.
+- **Every surface the player can see is painted art**, not a flat color or a drawn pattern: walls, floors, ceilings, furniture fronts and tops, table felts, machines, signs and portraits. New pieces match the existing art: 1990s Victorian-gothic HD pixel painting in burgundy, mahogany, navy, forest green, ivory and antique brass.
+- **From painting to game:** full-size masters and their exact prompts live in `art-source/manor/`. `tools/manor/import_art.py` crops each one to its real size in the house, at 64 texels/m or up to 160 for things seen up close, and snaps it to the master palette. It keeps metal off the brightest golds, which turn olive in shadow. `tools/manor/compose_felts.py` puts the later seated games' felts together from the earlier painted tables, and `compose_tables.py` lays out the card, round and mahjong tables on those felts, so a table in a room shows the same felt the player sits down to. The casino layouts come straight from the importer.
 - Tables are room-specific props (blackjack arc, craps tub, roulette layout, round poker table, card table).
 
 ### 5.10 UI & Fonts
@@ -816,6 +843,7 @@ At each new shoe or session, a brass plaque shows a **SHA-256 commitment** (`hax
 | **Pemberton** | Majordomo / butler | none | Impeccable, dry wit | Your first tour, escort (fast travel), markers. Discreetly appears when you go broke. |
 | **Otto Brandt** | Bartender | none | Warm gossip broker | Delivers rumors and hints. Remembers your drink. |
 | **Colonel Augustus Blythe** | Retired officer | Craps, Blackjack, Hold'em | Loud, superstitious, generous when winning | Blames you for "taking the dealer's bust card." Loves hardways. Salutes hot shooters. |
+| **Claude Van Darn** | Unmasked veteran in French Foreign Legion-inspired dress uniform, with a white kepi, sand tunic, fringed epaulettes and blue sash | Undecided | Undecided | Salutes when you come near. Twirls his mustache when he sits. |
 | **Baroness Ilse von Adler** | High roller | Baccarat, Roulette | Bored by small stakes, thrilled by chaos | Fan-snap on wins. Martingales after losses (a running joke). Tell: fans faster when bluffing. |
 | **Professor Marguerite Oyelaran** | Mathematician | Blackjack, Poker, Euchre | Precise, wry | Quotes odds. Tuts at bad basic-strategy plays. Counts cards, feuds with the Pit Boss, can teach you counting. |
 | **"Deacon" Josiah Crane** | Soft-spoken card player | Hold'em, Stud | Calm, aphoristic | Proverbs at showdown. Tell: checks his pocket watch when weak. |
@@ -1254,10 +1282,11 @@ enum GameEvent {
 - **Haxen authoring (decided 2026-09-28, replacing LDtk):** maps are made in **Haxen**, the project's own map editor (`src/haxen/`, built with `haxe haxen.hxml` into `web/haxen.html`). It runs in the browser and is opened from the launcher's HAXEN button. It edits a top-down plan:
   - **Rooms:** cells painted with room keys, each with floor and ceiling heights, textures and shade.
   - **Walls:** `#` cells.
-  - **Props:** boxes with base and top heights, textures, and solid / walk-on-top / invisible flags.
-  - **Fixtures:** built set pieces placed by an anchor. The front doors, front desk, fountain, grand stairs, curved twin stairs, lift, game tables, garden chess and archery targets each bring their geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters; the rest keep their manor orientation.
+  - **Props:** boxes with base and top heights, a shape (a plain box, a column, a railing, a round table and more, listed in `MapData.KINDS`), textures, and solid / walk-on-top / invisible flags.
+  - **Pictures:** portraits, signs, doors, rugs and the painted fronts of furniture, from `res/manor/`. They hang on walls and the sides of props, or lie flat on floors and tabletops. Pictures on a prop move, copy and delete with it.
+  - **Fixtures:** built set pieces placed by an anchor. The front doors, front desk, fountain, grand stairs, curved twin stairs, lift, game tables, garden chess, archery targets and windows each bring their geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation.
   - **Storeys:** one plan per storey, sharing the room list. A room's floor height sets how high it sits, and `#` on an upper or lower storey means no room there.
-  - **Everything else:** guests (art, facing, a walk route), point lights, chandelier sprites and the player start.
+  - **Everything else:** guests (art, facing, and a walk route or rounds with stops and chairs), point lights, chandelier sprites and the player start.
   - **Tools:** undo and redo, snapping, and a problems list that runs the same checks the game uses (`world.MapData.check`), with each problem locatable on the plan.
 - **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 2`; version 1 files still load). Version 2 added storeys, wall and floor pictures (decals), turned game tables and guest heights. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. The first manor is `res/maps/manor-original.json`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
 - **Playing a map:**
@@ -1562,8 +1591,16 @@ flowchart LR
 | 2026-09-29 | The launcher opens the web build in **Chrome, falling back to Edge**, because Edge's browsing controls take the controller from the game (§13.12). | David |
 | 2026-12-25 | **The manor is redesigned** from the owner's floor plan: a château entrance hall with curved twin stairs, a ballroom casino that holds every casino game, a conservatory with garden games, and an upper floor and wine cellar (§4.1–4.3). It replaces the first manor as the game's map; the first is **kept unchanged** as `manor-original`. | David |
 | 2026-12-25 | **Walkthrough mode** (F4) for checking the size of the house: measurements, a floor plan to jump around from, speed and ghost settings (§4.8). | David |
+| 2026-12-25 | **Painted art for every surface** of the new manor, reusing the game's existing art where it fits and painting the rest in the same style (§5.9). The Entrance Hall goes back to the first manor's **deep red**, replacing the redesign's cream and green (§4.2). | David |
 | 2026-12-25 | Each game has **its own table in the world** instead of the Card Room's one menu table (§4.3). The map format moves to version 2, with storeys, pictures and turned tables (§13.6). | Proposed |
+| 2026-12-25 | The player's hand is **drawn at real size** (about half again as big as before), holding an empty glass that the game pours a **moving drink** into: it sloshes, spills over the rim, and can be filled and sipped (§5.6). | David (request), details proposed |
 | 2026-12-25 | **Better rain and lightning:** the storm gets branching bolts, clouds lit from inside, and light through the windows (§5.4). Its synthesized sounds are replaced by **field recordings**, limited to public-domain and CC0 ones so the repo can redistribute them and builds can be sold (§12.2, §13.11). | David (request), details proposed |
+| 2026-12-25 | The **cashier moves** to the ballroom corner by the Entrance Hall and the Saloon, and the ballroom's two outside walls get **windows** like the hall's, as a fixture that custom maps can use too (§4.2, §4.3). **New walking guests** keep the standing guests' proportions, with eight steps instead of four (§5.8). | David |
+| 2026-12-25 | **Claude Van Darn** joins the cast, in a dress uniform inspired by the French Foreign Legion. He stands, walks and sits in the west spare room (§4.3, §5.8, §8.1). His role, personality and games are undecided. | David |
+| 2026-12-25 | The **Target Range** rack lends a USMC M16A4. First-person PNGs replace the drink while the rifle is out. Stepping through the doorway returns it automatically (§5.6). | David (request), details proposed |
+| 2026-12-25 | The M16A4's sprites come from a **rigged, realistic Blender model** instead of hand-painted layers. Its HD renders are reduced to the game's pixels and palette, with animated firing and reloading (§5.6). | David |
+| 2026-12-25 | The M16A4's reload will end with the left hand **smacking the bolt catch with an open palm**. The HD key poses are done (`art-source/weapons/reload-stills`), and the sprite frames come later (§5.6). | David |
+| 2026-12-26 | The Target Range's rack also lends an **M60**, an **M9** and an **FN P90**, made like the M16A4: a rigged, realistic Blender model for each, reduced to sprites. The M60 and P90 fire automatically, and every reload has its own open-palm smack (§5.6). | David (request), details proposed |
 
 ---
 

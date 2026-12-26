@@ -55,16 +55,71 @@ class FoyerTest extends utest.Test {
 	}
 	function testWindowOpeningsKeepCollisionAndRequireExteriorWall() {
 		var m=map();
-		var windows=FoyerWindows.layout(m,13,1);
+		var windows=HouseWindows.besideDoors(m,13,1);
 		Assert.equals(4,windows.length);
 		for(w in windows) {
-			Assert.equals(2.0,w.x1-w.x0);
+			Assert.equals(2.0,w.a1-w.a0);
 			Assert.isTrue(w.bottom>1 && w.top<8);
-			Assert.isTrue(m.blocked((w.x0+w.x1)/2,.95,.25));
-			Assert.isTrue(m.slide((w.x0+w.x1)/2,2,0,-3,.25).y>=1.25);
+			Assert.isTrue(m.blocked((w.a0+w.a1)/2,.95,.25));
+			Assert.isTrue(m.slide((w.a0+w.a1)/2,2,0,-3,.25).y>=1.25);
 		}
-		Assert.equals(0,FoyerWindows.layout(m,13,5).length);
-		Assert.equals(0,FoyerWindows.layout(m,100,1).length);
+		Assert.equals(0,HouseWindows.besideDoors(m,13,5).length);
+		Assert.equals(0,HouseWindows.besideDoors(m,100,1).length);
+	}
+	function testWindowsGoInAnyOutsideWall() {
+		var m=map();
+		for(f in [{x:1.,y:10.,facing:0.,dx:-1,dy:0},{x:25.,y:10.,facing:180.,dx:1,dy:0},{x:9.,y:1.,facing:90.,dx:0,dy:-1},{x:9.,y:23.,facing:270.,dx:0,dy:1}]) {
+			var w=HouseWindows.inWall(m,f.x,f.y,f.facing);
+			Assert.notNull(w,'facing ${f.facing}');
+			if(w==null) continue;
+			m.windows.resize(0);
+			m.windows.push(w);
+			// It covers two cells of its own wall, and no other side of them.
+			var found=0;
+			for(cy in 0...24) for(cx in 0...26) for(d in [[1,0],[-1,0],[0,1],[0,-1]]) if(HouseWindows.on(m,cx,cy,d[0],d[1])!=null) {
+				found++;
+				Assert.equals(f.dx,d[0]); Assert.equals(f.dy,d[1]);
+				Assert.notNull(m.sectorAt(cx,cy)); Assert.isNull(m.sectorAt(cx+d[0],cy+d[1]));
+			}
+			Assert.equals(2,found);
+			Assert.equals("Foyer",HouseWindows.room(m,w).name);
+			Assert.isNull(HouseWindows.inWall(m,f.x,f.y,f.facing+180),"it can't look the other way");
+		}
+		// Not in the open floor, past a corner, or in a low room.
+		Assert.isNull(HouseWindows.inWall(m,13,10,90));
+		Assert.isNull(HouseWindows.inWall(m,1,1,0));
+		m.sectorAt(5,5).ceilZ=5;
+		Assert.isNull(HouseWindows.inWall(m,9,1,90));
+	}
+	function testTheNearestWallTakesAWindow() {
+		var m=map(), w=HouseWindows.nearest(m,1.6,9.8,2);
+		Assert.same({x:1.,y:10.,facing:0.},w);
+		Assert.same({x:14.,y:1.,facing:90.},HouseWindows.nearest(m,14.2,.3,2));
+		Assert.isNull(HouseWindows.nearest(m,13,12,2));
+	}
+	function testWindowsShowTheHouseAcrossACourt() {
+		// A U-shaped house round a court to the north, with a window at the bottom of the court.
+		var s={name:"House",floorZ:0.,ceilZ:8.,floorTex:"",ceilTex:"",wallTex:"",upperTex:"",shade:0.};
+		var rows=[for(y in 0...24) [for(x in 0...30) x==0 || x==29 || y==0 || y==23 || (y<15 && x>8 && x<21) ? "#" : "e"].join("")];
+		var m=new GridMap(rows,["e"=>s]); // the first row is the north end
+		var w=HouseWindows.inWall(m,15,9,270);
+		Assert.notNull(w);
+		m.windows.push(w);
+		HouseWindows.settle(m);
+		Assert.equals(0.,w.depth);
+		// From behind it, the inner sides of both wings show, but not their outer sides or their far ends.
+		Assert.isTrue(HouseWindows.seen(m,null,9,15,1,0) && HouseWindows.seen(m,null,20,15,-1,0));
+		Assert.isFalse(HouseWindows.seen(m,null,29,15,1,0) || HouseWindows.seen(m,null,0,15,-1,0));
+		Assert.isFalse(HouseWindows.seen(m,null,5,23,0,1));
+		Assert.isFalse(HouseWindows.seen(m,null,9,5,1,0),"nothing behind the window's own wall");
+		// Two that look at each other across the court go right through their walls.
+		m.windows.push({axis:0,at:21,inward:1,a0:15,a1:17,bottom:1.15,top:5.7,depth:0});
+		m.windows.push({axis:0,at:9,inward:-1,a0:15,a1:17,bottom:1.15,top:5.7,depth:0});
+		HouseWindows.settle(m);
+		Assert.equals(1.,m.windows[1].depth); Assert.equals(1.,m.windows[2].depth);
+		// Beside a wing's wall there's no open ground for a window to look out on.
+		Assert.isNull(HouseWindows.inWall(m,10,9,270));
+		Assert.notNull(HouseWindows.inWall(m,11,9,270));
 	}
 	function testFountainStreamsAccelerateAndLandInsideBowls() {
 		for(tier in [{r0:1.,z0:1.84,r1:1.30,z1:.48,bowl:1.46},{r0:.56,z0:2.74,r1:.79,z1:1.84,bowl:.94}]) {

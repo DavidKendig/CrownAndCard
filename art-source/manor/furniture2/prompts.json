@@ -1,0 +1,183 @@
+{
+  "generator": "built-in image_gen",
+  "model": "gpt-6.3-astra (Codex)",
+  "assets": [
+    {
+      "file": "kitchen-cupboards.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Make a very wide panoramic horizontal strip, 10:3. ONLY the flat front of wall-mounted kitchen cupboards, perfectly straight-on elevation. A run of exactly six tall glazed cupboard doors in three identical pairs, warm ivory cream-painted wood, a fine stepped cornice and narrow lower rail, bevels, small brass hinges, pairs of polished round brass knobs low on the meeting edges. Behind each clear pane two tiers of fine blue-and-ivory transferware on dark navy shelf backing: stacks of dishes, several face-on plates with cobalt floral borders, round-bellied handled milk jugs, cups and bowls, varied but balanced. Very subtle glass glints. Repeats sideways with half a stile at both ends. Straight uninterrupted rails level across full width. Let the cabinet fill the image width completely, no side faces or wall. If canvas is less wide than 10:3, put the whole short wide band across the middle with plain spare margins above and below for cropping. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-sink.png",
+        "ref-main/kitchen-shelves.png"
+      ],
+      "finishing": "Crop (16.0, 50.0, 2156.0, 692.0) from 2172 x 724. Lanczos to 2140 x 642 RGB. Matched the wrap through a 10 px feather on each side. Inspected three copies side by side. Cut through the outside stiles and upper and lower mouldings."
+    },
+    {
+      "file": "kitchen-base.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Extreme wide horizontal band, aspect 3.26:1, showing ONLY the front elevation of a continuous run of cream-painted Victorian base units. Three equal broad bays each with two shallow drawers side by side above a matching pair of tall rectangular fielded panel cupboard doors with a narrow stepped ogee moulding. Six drawers in one row with substantial glinting half-moon antique brass cup handles, small paired round brass knobs on the doors, neat little brass hinges. Warm buttery ivory painted wood with fine restrained brush grain and subtle worn edges, navy blue recessed kickboard along the bottom 9%. No work surface visible. Perfectly straight and square. Half stile at either end for seamless horizontal repeats. Cabinet fills entire width. If needed use flat spare margin only above and below to crop the extra wide 3.26:1 band. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-freezer.png",
+        "ref-main/kitchen-sink.png"
+      ],
+      "finishing": "Crop (18.0, 13.36, 2220.0, 688.64) from 2238 x 703. Lanczos to 2100 x 644 RGB. Matched the wrap through a 12 px feather on each side. Inspected three copies side by side. Matched the outside stiles and navy plinth."
+    },
+    {
+      "file": "range-top.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Portrait 4:5 rectangle FULL BLEED. Create the companion TOP surface of the supplied kitchen range. Strict orthographic directly overhead plan view of a polished blue-black cast iron hotplate. Exactly TWO equal round stove lids, arranged one directly above the other on the vertical centerline, each diameter 55 percent of canvas WIDTH. Each lid built of several removable concentric circular iron rings with a small lifting slot. Very clear silvery burnished edges on the graphite rings, delicate circular polish marks, restrained scratches and mottled gunmetal-blue patina. A narrow fitted antique brass rim flush against all four image edges, riveted little corner fittings. Entire canvas filled edge to edge with this flat iron cooktop, no surrounds. No fire, handles, controls, doors, utensils or pots. Match the supplied style reference in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-range.png"
+      ],
+      "finishing": "Crop (0.2, 0.0, 1121.8, 1402) from 1122 x 1402. Lanczos to 1120 x 1400 RGB."
+    },
+    {
+      "file": "wine-rack.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Nearly square 13:12, full bleed, straight-on elevation of a cellar wine rack. A continuous dense wall of warm medium oak DIAMOND lattice, straight crossed diagonal battens with authentic edge grain, pegged intersections and rubbed bevels, about five complete diamond widths across and five high. Dark green and smoky olive glass wine bottles lying horizontally in small close-packed piles in every diamond, round dusty punts and some outward neck ends with oxblood red or amber wax seals. A few small faded parchment tags hanging from string, entirely blank. Exceptionally readable mid-tone highlights on the gold-brown oak, blue-green glass rings and dusty necks for a very dim cellar. Even distribution of colors and detail throughout. Seamless sideways repeat with identical lattice phase left and right. The diagonal lattice runs off all four edges, no outer frame, borders, vertical posts or plinth. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-shelves.png",
+        "ref-main/library-bookshelf.png"
+      ],
+      "finishing": "Selected three diamond periods across 1040 x 960. Registered opposing oak strips at their brass pins, feathered a 20 px zigzag join along the grain, offset 475 px to put unbroken bottle detail at the edges. Inspected a 3 x 1 repeat."
+    },
+    {
+      "file": "barrel-end.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Square 1:1 full bleed straight-on elevation of the head of one great round oak wine cask in a dark timber cradle. One huge circle centered, entire circumference almost touching all four edges. Warm tawny medium oak head of vertical boards with fine patina, pores, joints and grain, end-grain staves all around, heavy riveted worn blue-grey iron hoop with silvery edges. Large bold dark heat-branded royal crown burnt into the upper middle of the oak like the shape of the desk crown, with no lettering. Small wooden bung and a prominent turned golden brass tap with a T handle and a curved downspout below center. Corners and all gaps solid dark brown planked wood of the braced cradle. Rich mid-tone wood for a dark cellar. No other barrels, wall, ground, shadows outside or free space. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "res/foyer/welcome-desk.png",
+        "ref-main/kitchen-shelves.png"
+      ],
+      "finishing": "Crop (0, 0, 1254, 1254) from 1254 x 1254. Lanczos to 1254 x 1254 RGB."
+    },
+    {
+      "file": "gun-cabinet.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Wide 25:11 rectangle full bleed. Flat straight-on elevation of a single long locked Victorian mahogany sporting gun cabinet covering the entire canvas, no wall or free space. Four bays. TWO central wide glazed bays side by side, with clear subtle diagonal glass glints. In each, an orderly rack of five antique hunting rifles standing upright side by side with polished walnut stocks down and slender blued steel barrels up against bottle-green baize lining. Slim horizontal brass retaining rails. A tall SOLID closed raised panel door of figured reddish mahogany with a substantial antique brass keyhole lock plate and hinges at EACH far side. Exquisite narrow fluted pilasters, restrained gilded corner flourishes, continuous carved cornice and stepped plinth. Straight parallel verticals and level horizontals. Brass and steel glints on dark wood, readable contrast. No other items or decorations. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/library-bookshelf.png",
+        "res/foyer/welcome-desk.png"
+      ],
+      "finishing": "Crop (24.0, 10.54, 1867.0, 821.46) from 1891 x 832. Lanczos to 1525 x 671 RGB. Trimmed to the fluted outer posts."
+    },
+    {
+      "file": "lockers.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Wide 2:1 landscape, full bleed straight-on elevation. Fill frame precisely with a row of EIGHT matching tall narrow closed bottle-green steel staff lockers, all eight equal width from edge to edge, each door four times as tall as wide. One single tier. Pressed steel with folded bevels and narrow seams, horizontal louvred vent slots top and bottom of each door, small BLANK rectangular antique brass nameplates riveted below upper vents, neat brass latch handles halfway down. Just ONE substantial closed padlock hanging on the latch of the fifth door. Well cared for but aged with discreet flecks of rubbed metal, scuffs in the forest-green enamel, deep teal shadow steps, medium green lit faces. Slim green metal plinth. No legs, no floor, no space above or beside the lockers. No labels, numbers or markings. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-freezer.png",
+        "ref-main/kitchen-range.png"
+      ],
+      "finishing": "Crop (0, 0, 1774, 887) from 1774 x 887. Lanczos to 1536 x 768 RGB."
+    },
+    {
+      "file": "security-desk-top.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Wide 3.4:1 landscape guard desk tabletop texture. Copy the flat map projection of the card table and sink references. CAMERA DIRECTLY ABOVE THE DESK LOOKING STRAIGHT DOWN, perfectly vertical parallel projection, no angle anywhere, absolutely all circles are round, no ellipses or front faces. Full-bleed forest green grained leather plane, fine gilt rectangular rule and narrow dark polished mahogany edging all around. Guard sits just off the bottom. At center an open ivory logbook with faint cursive scribbles too small to read, red ribbon. At left a black-and-brass Victorian candlestick telephone viewed straight down its axis so the upright shaft is completely foreshortened and hidden: perfectly circular black base, concentric turned brass mount, brass trumpet mouthpiece pointing toward bottom edge, separate black earpiece on side cradle viewed from its round top, looping fabric cord. At upper right a brass reading lamp seen from the top, one fluted dome of chased brass with a finial viewed as a circle from overhead, no stem showing. Below it a wooden-handled magnifying glass and a separate ring of brass skeleton keys fanned out on the leather. All props medium-sized, contained within the middle 65% of image HEIGHT. Visible green space between props. Precise handsome details. No other objects. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "res/materials/private-table-top.png",
+        "ref-main/kitchen-sink.png",
+        "ref-main/salon-round.png"
+      ],
+      "finishing": "Trimmed 7 px vertically from each edge. Extended the green leather and rails along four clear strips with mirrored grain and 9 px feathering, preserving the size and proportions of each object. Cropped to 2414 x 710, then Lanczos to 2159 x 635 RGB."
+    },
+    {
+      "file": "security-desk-front.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Paint a companion security desk FRONT, strictly flat front elevation. A very long low horizontal band with aspect 4.36:1, much wider and shorter than the reference. Use the entire width. IMPORTANT paint the whole desk front in the middle strip of canvas, height only 23 percent of image width, leaving empty charcoal margins above and below for cropping. Exactly three broad carved rectangular panel bays of lustrous deep reddish figured mahogany separated by two slender fluted pilasters and brass rosettes. Middle panel: one highly legible burnished gold open EYE with a dark iris surrounded by short radiant rays, surmounted by a small but distinct gold royal CROWN. Both centered one above the other. Matching side panels have shallow carved acanthus scroll relief in the wood, fine gold corners. Thin continuous brass trim rails. Rich and restrained, no card suits, no free standing feet or desk top. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "Revise this supplied security desk front. Keep this beautiful precise eye, crown, scrolls, three bays, antique brass, carved mahogany and pixel art rendering. The front is currently too shallow. Increase the HEIGHT of the strip by 40 percent, retaining full width. Target a rectangular desk front occupying 70% of canvas HEIGHT, on a 3:1 very wide panoramic canvas. Add a deep graded mahogany cornice above and a substantial moulded mahogany plinth beneath, echoing the welcome desk in the second reference. Make the panel fields taller, preserving the complete center crest inside the middle field. Flat straight-on orthographic elevation. All edges straight and parallel. No letters or numbers. Keep empty margins only above and below.",
+      "reference": [
+        "res/foyer/welcome-desk.png",
+        "ref-main/bed-surface-atlas.png"
+      ],
+      "finishing": "Crop (62.0, 111.58, 2110.0, 581.42) from 2172 x 724. Lanczos to 2040 x 468 RGB. Trimmed to the two long brass rails inside the cornice and plinth."
+    },
+    {
+      "file": "washstand-top.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Ultra-wide 4.73:1 washstand countertop texture. Strict perfectly vertical TOP DOWN plan view, user's side along bottom. Full width polished midnight navy marble slab with delicate branching blue-white and warm gold veins. Exactly THREE identical circular ivory porcelain inset washbasins in a straight horizontal row. Center the drains precisely at x=18%, 50%, 82% across. Each basin outside diameter 15% of image width, perfectly round, rolled white rim, subtle cool grey inner shading, centered brass strainer. A compact antique brass mixer with two cross taps behind EACH bowl at the top, spout towards bottom over rim. No objects, no toiletries or cloth. Match the kitchen-sink reference's overhead projection and materials. Place the three complete fixtures and sinks within the central horizontal strip only 21 percent as high as the image is wide. Extend uninterrupted navy marble off every edge with generous extra marble above and below for cropping. No border. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-sink.png",
+        "ref-main/salon-round.png"
+      ],
+      "finishing": "Crop (44.0, 121.0, 2124.0, 561.0) from 2172 x 724. Lanczos to 2080 x 440 RGB. Aligned outer drains to 18 and 82 percent with central drain at the midpoint."
+    },
+    {
+      "file": "washstand-front.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. 3:1 wide landscape FULL BLEED. Straight-on front elevation only of a luxurious Victorian bathroom washstand base unit. Cream-painted woodwork, exactly three pairs of matching tall rectangular fielded cabinet doors, well-defined stepped moulding, little brass hinges, paired round polished brass knobs and slim fluted stiles, shallow ivory plinth. One long horizontal antique brass towel rail with fine turned end brackets mounted across the central doors. Two folded soft ivory hand towels side by side draped over it, woven navy stripe bands near the hems with short fringe. Keep side doors clear. Fine warm painted wood grain and gentle rubbed edges. Entire cabinet fills frame precisely edge to edge, no worktop, no sink, no legs, no margins. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "kitchen-base.png",
+        "ref-main/kitchen-sink.png"
+      ],
+      "finishing": "Crop (4.0, 4.11, 2168.0, 719.89) from 2172 x 724. Lanczos to 2080 x 688 RGB."
+    },
+    {
+      "file": "cubicle-door.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Very tall narrow portrait 73:200. Single solid mahogany toilet cubicle door surface, perfectly straight-on flat front elevation. Fill frame completely with ONLY the rectangular door leaf edge-to-edge, no wall, surround, threshold or empty space. Deep warm reddish brown finely figured mahogany, restrained rubbed bevels, traditional Edwardian joinery. Top quarter has a recessed rectangular ventilation panel with closely spaced horizontal wooden louvres. Remaining area two raised and fielded rectangular panels, one tall and one short, with simple ogee mouldings. Ornate little aged brass double coat hook high up on the center stile just below the louvres. Large and legible antique brass privacy slide bolt and thumbturn near right edge at waist height, slim hinges on left. No words, no sign, no knob. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/bed-surface-atlas.png",
+        "res/foyer/welcome-desk.png"
+      ],
+      "finishing": "Crop (5.0, 14.71, 752.0, 2061.29) from 757 x 2076. Lanczos to 511 x 1400 RGB."
+    },
+    {
+      "file": "cubicle-side.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Portrait 170:205 rectangle FULL BLEED. Paint the matching fixed wooden SIDE partition for the cubicle in the reference. Same rich reddish mahogany with lustrous fine feathered wood grain, narrow wood bevel highlights and square ogee panel mouldings. Straight-on, a solid panelled screen filling the entire image, naturally about as wide as two of those doors. Two equal width bays each with a single tall rectangular raised panel over a short rectangular bottom panel. Match the height of the bottom panels and base rail of the reference. Only solid wood: remove ALL the hardware and ventilation slats, no hinges, brass, lock, hook, knobs, opening, cutout, wall, floor or surround. Straight parallel verticals and horizontal rails. Match the supplied style reference in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "cubicle-door.png"
+      ],
+      "finishing": "Crop (5.0, 5.97, 1137.0, 1371.03) from 1142 x 1377. Lanczos to 1122 x 1353 RGB."
+    },
+    {
+      "file": "toilet.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. A single isolated full-length Victorian porcelain toilet sprite, narrow upright portrait. Exact straight-on frontal elevation at eye level with the bowl, absolutely symmetrical, very little upper surface visible. Slim tall proportions: width 48% of height from base to top. A low rectangular warm ivory porcelain cistern with moulded lid just behind the seat, a shiny brass flush lever near the upper right, thick polished reddish mahogany oval seat with closed wood lid shown edge-on. Cream earthenware bowl with restrained faint blue floral transferware band around the upper lip, curving into a narrow gracefully fluted ceramic pedestal and solid foot. Warm highlights with blue-grey stepped shadows for the glazed china. Show the whole object, centered, nothing cropped. Transparent background all around, no floor or cast shadow, no wall, pipes or additional accessories. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Clean isolated silhouette on real transparency.",
+      "revision": "",
+      "reference": [
+        "ref-main/kitchen-sink.png",
+        "ref-main/kitchen-freezer.png"
+      ],
+      "finishing": "Trimmed alpha noise and normalized solid porcelain, median-cleaned the silhouette, centered the full foot and cistern on a 720 x 1500 transparent canvas."
+    },
+    {
+      "file": "bow-rack.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Landscape 10:7. A period sporting goods display in a Victorian manor, front view. One open, beautifully made oak storage rack with a green felt backing and brass fittings. Traditional English lawn archery equipment is arranged tidily in the rack for storage. Longbows hanging vertically across the center, their graceful curves in pale polished yew with dark leather grips silhouetted against the green. To either side, tooled leather quivers of arrows with burgundy and ivory feathers showing, and chestnut leather arm guards on hooks. Quiet still life, just the equipment at rest in the cabinet. Full bleed, oak shelf rails and edge posts fill the frame, straight orthographic front. Match the supplied style reference in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/library-bookshelf.png"
+      ],
+      "finishing": "Crop (4.5, 3.0, 1494.5, 1046.0) from 1499 x 1049. Lanczos to 1490 x 1043 RGB."
+    },
+    {
+      "file": "firing-counter.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. Wide 215:94 landscape FULL BLEED. Front elevation of ONE oak shooting counter bay. All the way along the TOP 17 percent a thick oxblood leather elbow pad folded over the edge, continuous fine seam stitching, rubbed lighter leather, neat evenly spaced antique brass tacks. Pad goes straight off left and right. Below it a single broad recessed panel with a stepped moulding and finely figured quarter-sawn warm brown oak grain. At its center one simple round completely BLANK satin brass disc with a narrow raised rim and four small screw heads, diameter 33 percent of image height, no emblem, no engraving. Narrow oak base rail. Perfectly level parallel rails. Half a simple oak post on each side, repeats seamlessly left to right. Flat vertical face only, no countertop surface, no surroundings. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "res/foyer/welcome-desk.png",
+        "ref-main/bed-surface-atlas.png"
+      ],
+      "finishing": "Crop (4.0, 2.49, 1891.0, 827.51) from 1895 x 830. Lanczos to 1505 x 658 RGB. Matched the wrap through a 10 px feather on each side. Inspected three copies side by side. Joined outer posts and continuous leather pad."
+    },
+    {
+      "file": "quoits-board.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. SQUARE 1:1 straight overhead view, garden quoits board, surface fills canvas entirely. A single square of weathered medium honey oak made from five straight planks with restrained sun-bleached grain and pegged corners. Exactly THREE distinct concentric broad painted circular outlines on the wood, meticulously centered, largest deep oxblood red, middle warm ivory, smallest midnight navy. Generous exposed oak between them, slightly chipped paint follows the grain. Outer ring diameter about 87% of square. In the exact center a small round dark drilled hole for the peg with a worn wood inner bevel. Precise simple bold game markings readable at 45x45. No actual peg, quoits, scoring, writing, ornamental motifs, edging, extra lines or surrounding ground. Match the supplied style reference in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Opaque flat game surface.",
+      "revision": "",
+      "reference": [
+        "ref-main/bed-surface-atlas.png"
+      ],
+      "finishing": "Crop (0, 0, 1254, 1254) from 1254 x 1254. Lanczos to 1254 x 1254 RGB."
+    },
+    {
+      "file": "tea-table.png",
+      "prompt": "Use case: stylized-concept. Original Crown & Card texture, a grand Victorian secret society manor in richly detailed painterly 1990s Build-engine HD pixel art. SQUARE 1:1 isolated round Victorian garden tea table TOP only. Orthographic plan view directly DOWN from the zenith. A geometrically perfect complete CIRCLE nearly touching all four sides, 97% of width, narrow brass rim, elegant warm ivory marble with fine taupe veins. Small circular fine scalloped lace doily at center. A graceful blue-and-ivory floral porcelain teapot with lid, spout and looping handle, exactly TWO matching dainty teacups full of amber tea on saucers facing opposite sides and one round fluted cake stand laden with little berry-topped sponge cakes and iced petits fours. Make a balanced loose radial arrangement seen exactly from above so there is no dominant viewing direction. Delightful, elegant large shapes readable at miniature size. No overhang, no table side, legs, ground, shadow outside or other objects. Perfectly round unbroken silhouette, fully transparent corners. Match the supplied style references in craftsmanship, color and scale of deliberate crisp visible pixel clusters. Real material structure, stepped highlights and fine hand-placed wear. Bold silhouettes legible at 64 pixels per metre. Readable warm midtones even in dim game lighting. Flat neutral even light, no perspective, no reflected scenery, no vignette, no external shadows, no room, people, letters, numerals, logos or watermark. No photo or smooth 3D rendering. Clean isolated silhouette on real transparency.",
+      "revision": "",
+      "reference": [
+        "ref-main/salon-round.png",
+        "ref-main/kitchen-sink.png"
+      ],
+      "finishing": "Fitted the generated alpha edge, cut a centered 1197 px antialiased circle just inside the rim, and cleared the corners. Diameter 97% of the 1234 px canvas."
+    }
+  ]
+}

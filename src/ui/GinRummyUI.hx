@@ -18,7 +18,7 @@ class GinRummyUI extends CardGameScreen {
 	var note = "";
 
 	public function new(parent:h2d.Object, faces:CardFaces, shuffle:rng.IRng) {
-		super(parent, faces, "draw");
+		super(parent, faces, "gin-rummy");
 		this.shuffle = shuffle;
 		newGame();
 	}

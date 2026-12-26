@@ -29,7 +29,9 @@ class PrivateTable {
     // Fine pleats have actual depth; the gently scalloped hem clears the floor.
     var fold=Math.sin(t*repeats*Math.PI*12)*.018;
     // Spaces matter: `bottom?.028` parses as Haxe's `?.` safe-navigation operator.
-    return new Point(ax+(bx-ax)*t+nx*(bottom ? .028+fold : 0),ay+(by-ay)*t+ny*(bottom ? .028+fold : 0),
+    // The hem runs on past the corners by as much as it stands out, so neighboring sides meet.
+    var out=bottom ? .028+fold : 0,past=bottom ? (t*2-1)*.028/length : 0;
+    return new Point(ax+(bx-ax)*(t+past)+nx*out,ay+(by-ay)*(t+past)+ny*out,
      bottom ? .16+.045*(1-Math.cos(t*repeats*Math.PI*4)) : z);
    }
    for(i in 0...steps) {

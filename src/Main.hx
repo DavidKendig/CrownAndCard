@@ -38,8 +38,12 @@ class Main extends hxd.App {
 	/** Guests that turn to face the player (a map guest's "turns"). **/
 	final turners:Array<BuildSprite> = [];
 	final walkers:Array<{sprite:BuildSprite, path:world.GuestWalkPath, z:Float}> = [];
+
+	/** Guests on their rounds: a sprite for each of their poses, and an empty chair for each stop they sit at. **/
+	final rounds:Array<{name:String, path:world.GuestRounds, z:Float, sprites:Array<BuildSprite>, chairs:Map<Int, BuildSprite>}> = [];
 	final securityGuards:Array<BuildSprite> = [];
-	var hands:h2d.Bitmap;
+	var hands:ui.PlayerHand;
+	var rangeUI:ui.RangeUI;
 	var crosshair:h2d.Bitmap;
 	var info:h2d.Text;
 	var time = 0.0;
@@ -111,13 +115,14 @@ class Main extends hxd.App {
 	function buildWorld(options:Map<String, String>, data:MapFile):Void {
 		level = new Level(data);
 		var palette = new Palette();
-		var shadeLut = h3d.mat.Texture.fromPixels(palette.buildShadeLut());
+		// The shader draws eight lights; maps with more have theirs baked in and use the painted surfaces.
+		var baked = data.lights.length > BuildShader.MAX_LIGHTS;
+		var shadeLut = h3d.mat.Texture.fromPixels(palette.buildShadeLut(baked));
 		shadeLut.filter = Nearest;
 		shadeLut.wrap = Clamp;
 
 		map = level.map;
-		// The shader draws eight lights; maps with more have theirs baked in.
-		if (data.lights.length > BuildShader.MAX_LIGHTS) lightField = new world.LightField(map, data.lights);
+		if (baked) lightField = new world.LightField(map, data.lights);
 		var textures = new WorldTextures(palette, lightField != null);
 		var glow = lightField == null ? null : lightField.reduce;
 		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(map, palette, shadeLut, glow);
@@ -149,18 +154,34 @@ class Main extends hxd.App {
 		// Cache by character identity; keep authored colors (no implicit brown swap).
 		var characterSheets = [for (name in SpriteArt.CHARACTERS) name => SpriteArt.characterSheet(name, palette)];
 		var texturesByCharacter = new Map<String, h3d.mat.Texture>();
+		function character(art:String, x:Float, y:Float, z:Null<Float>, facing:Float):BuildSprite {
+			if (!texturesByCharacter.exists(art)) {
+				var sheet = characterSheets.exists(art) ? characterSheets.get(art) : SpriteArt.sheet(art, palette);
+				texturesByCharacter.set(art, sheet.toIndexTexture(true, false));
+			}
+			var s = new BuildSprite(texturesByCharacter.get(art), shadeLut, BuildSprite.DRAWN_ANGLES,
+				SpriteArt.frameWidth(art) / SpriteArt.density(art), SpriteArt.frameHeight(art) / SpriteArt.density(art),
+				s3d, SpriteArt.animationRows(art));
+			s.setPosition(x, y, z == null ? 0 : z);
+			s.facing = facing * Math.PI / 180;
+			s.strides = SpriteArt.walks(art);
+			sprites.push(s);
+			return s;
+		}
+		final poses:Array<world.GuestRounds.Pose> = [Standing, Walking, Seated];
 		for (g in data.guests) {
 			if (!SpriteArt.known(g.art)) continue;
-			if (!texturesByCharacter.exists(g.art)) {
-				var sheet = characterSheets.exists(g.art) ? characterSheets.get(g.art) : SpriteArt.sheet(g.art, palette);
-				texturesByCharacter.set(g.art, sheet.toIndexTexture(true, false));
+			if (g.stops != null && world.MapData.ROUNDS.indexOf(g.art) >= 0) {
+				rounds.push({
+					name: g.name,
+					path: new world.GuestRounds(g, SpriteArt.stride(SpriteArt.sheetFor(g.art, Walking)), SpriteArt.WALK_STEPS),
+					z: g.z == null ? 0. : g.z,
+					sprites: [for (pose in poses) character(SpriteArt.sheetFor(g.art, pose), g.x, g.y, g.z, g.facing)],
+					chairs: [for (i => stop in g.stops) if (stop.sits == true) i => character("party_chair", stop.x, stop.y, g.z, stop.facing)],
+				});
+				continue;
 			}
-			var s = new BuildSprite(texturesByCharacter.get(g.art), shadeLut, BuildSprite.DRAWN_ANGLES,
-				SpriteArt.frameWidth(g.art) / SpriteArt.density(g.art), SpriteArt.frameHeight(g.art) / SpriteArt.density(g.art),
-				s3d, SpriteArt.animationRows(g.art));
-			s.setPosition(g.x, g.y, g.z == null ? 0 : g.z);
-			s.facing = g.facing * Math.PI / 180;
-			sprites.push(s);
+			var s = character(g.art, g.x, g.y, g.z, g.facing);
 			if (g.art != "party_chair" && !SpriteArt.STATUES.exists(g.art)) crowd.push(s);
 			if (StringTools.startsWith(g.art, "security_")) securityGuards.push(s);
 			if (g.turns == true && g.walkTo == null)
@@ -168,7 +189,7 @@ class Main extends hxd.App {
 			if (g.spins == true)
 				spinners.push(s);
 			if (g.walkTo != null)
-				walkers.push({sprite: s, path: new world.GuestWalkPath(g.x, g.y, g.walkTo.x, g.walkTo.y), z: g.z == null ? 0. : g.z});
+				walkers.push({sprite: s, path: new world.GuestWalkPath(g.x, g.y, g.walkTo.x, g.walkTo.y, SpriteArt.stride(g.art)), z: g.z == null ? 0. : g.z});
 		}
 
 		var chandeliers:Array<BuildSprite> = [];
@@ -183,7 +204,7 @@ class Main extends hxd.App {
 		for (s in sprites)
 			shaders.push(s.shader);
 		if(map.windows.length>0) {
-			storm=new world.FoyerStorm(map,textures,shadeLut,s3d,settings,palette);
+			storm=new world.FoyerStorm(map,level.frontX(),textures,shadeLut,s3d,settings,palette);
 			for(sh in storm.frames) shaders.push(sh);
 			storm.lightWorld(shaders,lightField!=null);
 		}
@@ -252,7 +273,8 @@ class Main extends hxd.App {
 		view = new LowResView(s2d);
 		view.integerScaling = settings.scaling == Integer;
 		view.resize(s2d.width, s2d.height);
-		hands = new h2d.Bitmap(SpriteArt.playerHands(palette).toColorTile(palette), view.hud);
+		hands = new ui.PlayerHand(palette, view.hud);
+		rangeUI = new ui.RangeUI(view.hud, s3d, level, player, settings);
 		crosshair = new h2d.Bitmap(h2d.Tile.fromColor(0xE8E0C8, 2, 2), view.hud);
 		info = new h2d.Text(hxd.res.DefaultFont.get(), view.hud);
 		info.textColor = 0xE8D8A8;
@@ -309,6 +331,20 @@ class Main extends hxd.App {
 			state: () -> {x: player.x, y: player.y, z: player.feetZ, walk: walkthrough.status(), seat: table.status, yawDeg: player.yaw * 180 / Math.PI, pitchDeg: player.pitch * 180 / Math.PI,
 				pad: {connected: player.pad.connected, x: player.pad.xAxis, y: player.pad.yAxis, bridge: bridge.pad.connected}},
 			padPrompts: (on:Bool) -> InputMode.forcePad = on,
+			range: () -> {rack: rangeUI.atRack(), open: rangeUI.open, equipped: rangeUI.range.equipped, weapon: rangeUI.range.equipped ? rangeUI.range.weapon.name : null, ready: rangeUI.ready, ammo: rangeUI.range.ammo,
+				score: rangeUI.range.score, result: rangeUI.range.result, zoom: player.zoom, drink: hands.visible},
+			// The drink in the player's hand: pours in (or, below 0, takes out) part of a full glass. Returns how full it is, how it leans and what it stands at.
+			drink: (?part:Float) -> {
+				if (part != null) if (part < 0) hands.drink.sip(-part) else hands.drink.fill(part);
+				return {full: hands.drink.fullness(), right: hands.drink.tiltX, away: hands.drink.tiltY, level: hands.drink.level / hands.drink.depth};
+			},
+			// Where the strolling guests are, which way they face and which step of the walk shows.
+			walkers: () -> [for (w in walkers) {x: w.path.x, y: w.path.y, z: w.z, facing: w.path.facing * 180 / Math.PI, step: w.path.phase}],
+			// The guests on their rounds: where they are, their pose (0 standing, 1 walking, 2 seated), the row of its sheet, and the stop they're at. `skip` lets that many seconds go by for them first.
+			rounds: (skip = 0.) -> [for (r in rounds) {
+				for (_ in 0...Math.round(skip * 20)) r.path.update(.05, 0, 0, false);
+				{name: r.name, x: r.path.x, y: r.path.y, facing: r.path.facing * 180 / Math.PI, pose: r.path.pose, row: r.path.row, stop: r.path.stop, greeted: r.path.greeted};
+			}],
 			// A strike on demand: kind 0-3 (near, middle, crawler, sheet), direction in degrees, and an age in seconds to freeze it at.
 			strike: (kind:world.Lightning.StrikeKind, azimuthDeg:Float, ?age:Float) -> if (storm != null) storm.summon(kind, azimuthDeg * Math.PI / 180, age),
 		});
@@ -391,9 +427,10 @@ class Main extends hxd.App {
 
 	/** E / A (or a click on the prompt): whatever the player is standing at. **/
 	function interact():Void {
-		if (entrance.open || table.open || privateTable.open) return;
+		if (entrance.open || table.open || privateTable.open || rangeUI.open || walkthrough.planOpen) return;
 		var lift = liftAction();
-		if (lift != null) lift.go();
+		if (rangeUI.atRack()) rangeUI.interact();
+		else if (lift != null) lift.go();
 		else if (level.atDesk(player.x,player.y,player.yaw)) checkIn();
 		else if (level.atTable(player.x,player.y,player.yaw)) {
 			hxd.Window.getInstance().mouseMode=Absolute;
@@ -414,6 +451,17 @@ class Main extends hxd.App {
 	/** The game table in front of the player, if they're on the floor with it. **/
 	function stationHere():Null<world.GameTables.Station>
 		return Math.abs(player.feetZ) < .5 ? level.stationAt(player.x, player.y, player.yaw) : null;
+
+	/** The name of a guest on their rounds, up close and looking at them. **/
+	function guestHere():Null<String> {
+		if (!walkthrough.crowd) return null;
+		for (r in rounds) {
+			var dx = r.path.x - player.x, dy = r.path.y - player.y, away = Math.sqrt(dx * dx + dy * dy);
+			if (away < 2.6 && Math.abs(r.z - player.feetZ) < .5 && dx * Math.cos(player.yaw) + dy * Math.sin(player.yaw) > away * .92
+				&& roomHere() == map.roomAt(r.path.x, r.path.y, r.z)) return r.name;
+		}
+		return null;
+	}
 
 	/** What E does at a lift: ride it from the platform, step onto it from a landing, or call it there. **/
 	function liftAction():Null<{label:String, go:Void->Void}> {
@@ -516,7 +564,7 @@ class Main extends hxd.App {
 		telemetry.update(dt);
 		choosePad();
 		InputMode.update(player.pad);
-		var seated = table.open || privateTable.open;
+		var seated = table.open || privateTable.open || rangeUI.open;
 		if (!entrance.open && !seated && hxd.Key.isPressed(hxd.Key.F4)) {
 			if (walkthrough.active) walkthrough.stop();
 			else walkthrough.start();
@@ -524,6 +572,7 @@ class Main extends hxd.App {
 		walkthrough.update(view.width, dt, player.pad, !entrance.open && !seated);
 		if (table.open) table.update(view.width,dt,player.pad);
 		if (privateTable.open) privateTable.update(view.width,dt,player.pad);
+		rangeUI.updateMenu();
 		if (!entrance.open) updateLifts(dt);
 		if (!entrance.open && !seated && !walkthrough.planOpen) {
 			updateMouseLook();
@@ -538,7 +587,8 @@ class Main extends hxd.App {
 			if(!entrance.open && (hxd.Key.isPressed(hxd.Key.E) || (player.pad.connected && player.pad.isPressed(player.pad.config.A))))
 				interact();
 		}
-		player.applyTo(s3d.camera);
+		rangeUI.update(dt, view.width, !entrance.open && !seated && !walkthrough.planOpen, roomHere());
+		player.applyTo(s3d.camera, rangeUI.recoil(), rangeUI.drift());
 		if(storm!=null) storm.update(dt,player.x,player.y,player.feetZ,player.yaw);
 		if(!entrance.open) {
 			waterTime+=dt;
@@ -569,15 +619,22 @@ class Main extends hxd.App {
 			securityGuards[i].animationFrame = (time + i * 5) % 13 >= 10.5 ? 1 : 0;
 		}
 		for (s in crowd) s.shown = walkthrough.crowd;
+		for (r in rounds) {
+			if (!entrance.open) r.path.update(dt, player.x, player.y, roomHere() == map.roomAt(r.path.x, r.path.y, r.z));
+			for (pose => s in r.sprites) {
+				s.shown = walkthrough.crowd && pose == cast r.path.pose;
+				if (!s.shown) continue;
+				s.setPosition(r.path.x, r.path.y, r.z);
+				s.facing = r.path.facing;
+				s.animationFrame = r.path.row;
+				shadeSprite(s);
+			}
+			// The seated sheet has the chair in it.
+			for (i => chair in r.chairs) chair.shown = !walkthrough.crowd || i != r.path.chairTaken();
+		}
 		for (s in sprites)
 			s.update(player.x, player.y, player.yaw);
 
-		// Hands sway and bob with walking, Duke-style (§5.6).
-		var sway = player.isMoving ? Math.sin(time * 6.2) : 0.0;
-		var bob = player.isMoving ? Math.abs(Math.cos(time * 6.2)) : 0.0;
-		// Overscan the sleeve so the alpha gutter never floats above the screen edge.
-		hands.x = view.width - 150 + 10 + Math.round(sway * 5);
-		hands.y = LowResView.HEIGHT - 112 + 4 + Math.round(bob * 4);
 		crosshair.x = Std.int(view.width / 2) - 1;
 		crosshair.y = Std.int(LowResView.HEIGHT / 2) - 1;
 
@@ -597,21 +654,27 @@ class Main extends hxd.App {
 			var here=roomHere();
 			info.text=level.data.name.toUpperCase()+"\n"+(here==null?"":here.name);
 		}
-		spritePreview.hideToggle(seated || walkthrough.active);
-		if(!entrance.open && !seated && !walkthrough.planOpen) spritePreview.update(view.width, dt);
-		crosshair.visible=hands.visible=!entrance.open && !seated && !walkthrough.planOpen;
+		var holding = rangeUI.range.equipped, free = !entrance.open && !seated && !rangeUI.open && !walkthrough.planOpen;
+		spritePreview.hideToggle(!free || holding || walkthrough.active);
+		if (free && !holding) spritePreview.update(view.width, dt);
+		crosshair.visible = free && player.zoom == 1;
+		hands.visible = free && !holding;
+		// The hand sways with walking, Duke-style, and the drink sloshes (§5.6).
+		hands.update(dt, view.width, player, settings.headBob / 100, holding);
 		info.visible=!entrance.open && !seated && !walkthrough.active;
 		var atDesk=level.atDesk(player.x,player.y,player.yaw), atTable=level.atTable(player.x,player.y,player.yaw);
 		var atPrivate=level.atPrivateTable(player.x,player.y,player.yaw);
-		var lift=liftAction(), station=stationHere(), busy=seated || walkthrough.planOpen;
+		var lift=liftAction(), station=stationHere(), busy=seated || rangeUI.open || walkthrough.planOpen, rack=rangeUI.atRack();
 		var prompt=busy ? ""
+			: rack ? (holding ? 'Return the ${rangeUI.range.weapon.name}' : "Choose a weapon")
 			: lift != null ? lift.label
 			: atDesk ? (register.busy?"Signing the Guest Register...":"Check in with Mr. Quill - save your visit")
 			: atTable ? "Sit down at the card table"
 			: atPrivate ? "Take the empty chair - play with friends"
 			: station != null ? (ui.CardTableUI.has(station.play) ? 'Play ${station.label}' : '${station.label} - not open yet')
+			: guestHere() != null ? guestHere()
 			: level.belowStairs(player.x,player.y) ? "The upper floor is closed. Please use the side aisles." : "";
-		entrance.update(view.width,dt,player.pad,prompt,!busy && (lift != null || (atDesk && !register.busy) || atTable || atPrivate || station != null));
+		entrance.update(view.width,dt,player.pad,prompt,!busy && (rack || lift != null || (atDesk && !register.busy) || atTable || atPrivate || station != null));
 	}
 
 	override function render(e:h3d.Engine) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package world;
 
-/** The turned marble pieces of the garden chess set. **/
+/** The turned pieces of the garden chess set, marble against mahogany. **/
 class GardenChessArt {
 	/** A piece's turned outline as (radius, height) from its foot up. **/
 	static function profile(piece:String):Array<{r:Float, z:Float}> {
@@ -19,8 +19,8 @@ class GardenChessArt {
 
 	public static function build(mesh:WorldMesh, ax:Float, ay:Float, shade:Float):Void {
 		for (m in GardenChess.PIECES) {
-			var p = GardenChess.place(m, ax, ay), tex = m.white ? "creamStone" : "greenMarble", s = m.white ? shade - 1 : shade + 1, h = GardenChess.height(m.piece);
-			mesh.get(tex).lathe(p.x, p.y, [for (q in profile(m.piece)) {r: q.r, z: q.z + .02}], 10, s);
+			var p = GardenChess.place(m, ax, ay), tex = m.white ? "creamStone" : "banisterWood", s = m.white ? shade - 1 : shade + 1, h = GardenChess.height(m.piece);
+			mesh.get(tex).lathe(p.x, p.y, [for (q in profile(m.piece)) {r: q.r, z: q.z + .02}], 10, s, mesh.span(tex)[0], mesh.span(tex)[1]);
 			if (m.piece == "n") {
 				// A blocky horse's head looking up the board.
 				var d = m.white ? 1 : -1;

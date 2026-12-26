@@ -28,15 +28,26 @@ class FixtureArt {
 		for (f in level.data.fixtures) {
 			var room = map.sectorAtWorld(f.x, f.y), own:Array<BuildShader> = [], shade = room == null ? 8. : room.shade;
 			switch f.type {
+				case "frontDoors" if (mesh.baked):
+					// At the picture's own proportions.
+					own.push(FoyerArt.panel("manor/front-doors.png", 290, 435, f.x - 2.265, f.x + 2.265, f.y + .025, 0, 6.8, true, palette, lut, parent));
 				case "frontDoors":
 					own.push(FoyerArt.panel("foyer/grand-doors.png", 256, 384, f.x - 2.6, f.x + 2.6, f.y + .025, 0, 6.8, true, palette, lut, parent));
+				case "frontDesk" if (mesh.baked):
+					// Carved panels all round, and the Guest Register.
+					decals.wall("manor/welcome-desk.png", f.x, f.y - .615, .10, 4.4, .98, -Math.PI / 2, room, visibility);
+					for (side in [-1, 1])
+						decals.wall("manor/desk-end.png", f.x + side * 2.215, f.y, .10, 1.2, .98, side > 0 ? 0 : Math.PI, room, visibility);
+					// The clerk's side: drawers, pigeonholes and the keys.
+					decals.wall("manor/desk-back.png", f.x, f.y + .615, .10, 4.4, .98, Math.PI / 2, room, visibility);
+					decals.flat("manor/register.png", f.x, f.y - .02, 1.206, .7, .45, -Math.PI / 2, room, visibility);
 				case "frontDesk":
 					own.push(FoyerArt.panel("foyer/welcome-desk.png", 256, 80, f.x - 2.2, f.x + 2.2, f.y - .615, .10, 1.08, false, palette, lut, parent));
 				case "grandStairs":
 					// The upper doorway is a visual destination for the future second floor.
 					own.push(FoyerArt.panel("foyer/grand-doors.png", 192, 288, f.x - 1.5, f.x + 1.5, f.y + 6.475, 3.6, 7.8, false, palette, lut, parent));
 				case "fountain":
-					var fountain = Fountain.build(palette, lut, parent, f.x, f.y);
+					var fountain = Fountain.build(palette, lut, parent, f.x, f.y, mesh.baked);
 					own = fountain.shaders;
 					built.water = built.water.concat(fountain.water);
 					built.animations.push(fountain.animate);
@@ -55,7 +66,12 @@ class FixtureArt {
 					mesh.enter(map, room);
 					GardenChessArt.build(mesh, f.x, f.y, shade);
 				case "target":
-					decals.wall("manor/target.png", f.x - .04, f.y, .72, 1.2, 1.2, Math.PI, room, visibility);
+					// A thick straw boss leaning on its stand: painted rings toward the archer, coils behind.
+					mesh.enter(map, room);
+					var r = TargetRange.RADIUS, z = TargetRange.CENTER;
+					PropArt.drum(mesh, "sandbags", f.x - .135, f.x - .035, f.y, z, r - .01, shade);
+					decals.wall("manor/target.png", f.x - TargetRange.FACE, f.y, z - r, 2*r, 2*r, Math.PI, room, visibility);
+					decals.wall("manor/target-back.png", f.x - .03, f.y, z - r, 2*r, 2*r, 0, room, visibility);
 				default:
 			}
 			if (own.length > 0) {
@@ -65,6 +81,7 @@ class FixtureArt {
 		}
 		if (level.data.decals != null) for (d in level.data.decals) {
 			var angle = d.facing * Math.PI / 180, path = DecalArt.path(d.art);
+			if (!hxd.Res.loader.exists(path)) continue; // MapData.check has already said so
 			// Wall pictures belong to the room in front of them.
 			var room = map.roomAt(d.x + Math.cos(angle) * .3, d.y + Math.sin(angle) * .3, d.z + .05);
 			if (d.flat == true) decals.flat(path, d.x, d.y, d.z, d.w, d.h, angle, map.roomAt(d.x, d.y, d.z), visibility);
