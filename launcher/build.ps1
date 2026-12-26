@@ -15,8 +15,8 @@
   at run time: behavior-based antivirus treats that pattern as malware.
 
   -Package also assembles dist\CrownAndCard\ (the launcher, the native build
-  in native\ when there is one, the web build and Haxen, the music and the
-  licenses; run `haxe build-hl.hxml`, tools\fetch_hashlink.ps1,
+  in native\, the web build and Haxen, the music and the licenses, checked by
+  tools\check_package.py; run `haxe build-hl.hxml`, tools\fetch_hashlink.ps1,
   `haxe build-js.hxml` and `haxe haxen.hxml` first), zips it as
   dist\CrownAndCard-<version>-win64.zip (+ .sha256), and builds the installer
   dist\CrownAndCard-Setup-<version>.exe with Inno Setup (installer\CrownAndCard.iss).
@@ -127,10 +127,13 @@ if ($Package) {
     if ((Test-Path (Join-Path $native "game.hl")) -and (Test-Path (Join-Path $native "hl.exe"))) {
         Copy-Item $native (Join-Path $dist "native") -Recurse
     } else {
-        Write-Warning "No native build (native\game.hl + hl.exe): run 'haxe build-hl.hxml' and tools\fetch_hashlink.ps1. Packaging the web build only."
+        throw "No native build (native\game.hl + hl.exe): run 'haxe build-hl.hxml' and tools\fetch_hashlink.ps1 first."
     }
     Copy-Item (Join-Path $repo "res\audio\music\menu-loop-dark.ogg") (Join-Path $dist "music")
     Copy-Item (Join-Path $repo "LICENSE"), (Join-Path $repo "LICENSE-ASSETS"), (Join-Path $repo "version.json") $dist
+    # Everything a player's PC won't have by itself must be in there.
+    python (Join-Path $repo "tools\check_package.py") $dist
+    if ($LASTEXITCODE -ne 0) { throw "The package isn't complete." }
     Write-Host "Packaged $dist"
 
     # Portable zip (for players who'd rather not install), plus its SHA-256.

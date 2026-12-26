@@ -24,12 +24,42 @@ sealed class GameSession
 	const int HangSeconds = 20;
 	const int LostSeconds = 30;
 	const int NeverStartedSeconds = 60;
+
+	/** How long the game may load once its page has reported in: a slow PC needs a minute or two. **/
+	const int LoadingSeconds = 300;
+
 	const int QuitGraceSeconds = 8;
 
 	public SessionRecorder Recorder { get; }
 
-	/** Raised once, on any thread, with the final status. **/
-	public event Action<string>? Ended;
+	/**
+		Raised once, on any thread, with the final status. A game that can't run
+		may be gone before anyone listens; who comes late is told right away.
+	**/
+	public event Action<string> Ended
+	{
+		add
+		{
+			lock (endedGate)
+			{
+				if (finalStatus == null)
+				{
+					endedHandlers += value;
+					return;
+				}
+			}
+			value(finalStatus);
+		}
+		remove
+		{
+			lock (endedGate)
+				endedHandlers -= value;
+		}
+	}
+
+	readonly object endedGate = new();
+	Action<string>? endedHandlers;
+	string? finalStatus;
 
 	readonly LocalServer server;
 	readonly GameKind kind;
@@ -42,6 +72,14 @@ sealed class GameSession
 	volatile Process? process;
 	int endedFlag;
 	bool hangNoted;
+
+	/** The exit code of a native game that can't start on this PC (CANT_START in Main.hx). **/
+	const int CantStart = 3;
+
+	int? endCode;
+
+	/** The native game ended before it was up and running, and nobody asked it to. **/
+	public bool NativeNeverStarted => kind == GameKind.Native && Recorder.QuitAt == null && (Recorder.Heartbeats == 0 || endCode == CantStart);
 
 	/** False when there's no process to watch, so the session is tracked by heartbeat alone. **/
 	volatile bool processTracked;
@@ -92,7 +130,9 @@ sealed class GameSession
 		if (p != process)
 			return;
 		var code = SafeExitCode(p);
-		if (kind == GameKind.Web && code == 0 && (DateTime.Now - Recorder.StartedAt).TotalSeconds < 10)
+		// A browser whose page has been loading for a while didn't hand over: the player closed it.
+		var wasLoading = Recorder.LoadingAt is { } since && (DateTime.Now - since).TotalSeconds > 2;
+		if (kind == GameKind.Web && code == 0 && !wasLoading && (DateTime.Now - Recorder.StartedAt).TotalSeconds < 10)
 		{
 			// Edge and Chrome often relaunch themselves: the process we started quits straight
 			// away and another one opens the window. Follow the game's heartbeats from here on.
@@ -208,8 +248,8 @@ sealed class GameSession
 		{
 			if (Recorder.Heartbeats > 0 && (now - Recorder.LastContact).TotalSeconds > LostSeconds)
 				Finish(null, $"lost contact (no heartbeat for {LostSeconds} s)");
-			else if (Recorder.Heartbeats == 0 && (now - Recorder.StartedAt).TotalSeconds > NeverStartedSeconds)
-				Finish(null, "lost contact (the game never reported in)");
+			else if (Recorder.Heartbeats == 0 && (now - Recorder.StartedAt).TotalSeconds > (Recorder.LoadingAt != null ? LoadingSeconds : NeverStartedSeconds))
+				Finish(null, Recorder.LoadingAt != null ? "lost contact (the game didn't finish loading)" : "lost contact (the game never reported in)");
 			return;
 		}
 		if (!hangNoted && Recorder.Heartbeats > 0 && (now - Recorder.LastContact).TotalSeconds > HangSeconds)
@@ -227,8 +267,15 @@ sealed class GameSession
 		if (Interlocked.Exchange(ref endedFlag, 1) == 1)
 			return;
 		server.Posted -= Recorder.OnPost;
+		endCode = exitCode;
 		var status = Recorder.End(exitCode, reason);
-		Ended?.Invoke(status);
+		Action<string>? handlers;
+		lock (endedGate)
+		{
+			finalStatus = status;
+			handlers = endedHandlers;
+		}
+		handlers?.Invoke(status);
 	}
 
 	static int? SafeExitCode(Process p)

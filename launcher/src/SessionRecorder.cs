@@ -49,6 +49,9 @@ sealed class SessionRecorder
 	public int Errors { get; private set; }
 	public string LastRoom { get; private set; } = "";
 	public DateTime? QuitAt { get; private set; }
+
+	/** When the web build's page opened and began to load the game. **/
+	public DateTime? LoadingAt { get; private set; }
 	public bool Ended { get; private set; }
 
 	/** Warnings and errors in the game's own log (native builds), counted apart from reported errors. **/
@@ -228,6 +231,10 @@ sealed class SessionRecorder
 						Json.Str(parsed, "message") ?? "(no message)", kind == "error" ? Json.Str(parsed, "stack") : null);
 				switch (kind)
 				{
+					case "loading":
+						LoadingAt ??= DateTime.Now;
+						QuitAt = null;
+						break;
 					case "start":
 						QuitAt = null; // a page reload sends quit, then start again
 						info["platform"] = Json.Get(parsed, "extra", "platform");

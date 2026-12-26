@@ -7,6 +7,9 @@
 ; Per-user install (no administrator rights) into %LOCALAPPDATA%\Programs\CrownAndCard,
 ; with Start menu / optional desktop shortcuts and a normal uninstaller. The
 ; launcher offers newer releases by downloading and running this same setup.
+;
+; It takes one click: a single page with the desktop shortcut's checkbox and
+; Install, then the launcher opens. (/DIR="..." on the command line installs elsewhere.)
 
 #ifndef AppVersion
   #error Pass /DAppVersion=0.YY.BBB (launcher\build.ps1 does this)
@@ -29,7 +32,10 @@ VersionInfoProductName=Crown & Card
 VersionInfoDescription=Crown & Card Setup
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\CrownAndCard
+DisableDirPage=yes
 DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -56,4 +62,16 @@ Name: "{autoprograms}\Crown & Card"; Filename: "{app}\CrownAndCardLauncher.exe";
 Name: "{autodesktop}\Crown & Card"; Filename: "{app}\CrownAndCardLauncher.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\CrownAndCardLauncher.exe"; Description: "{cm:LaunchProgram,Crown & Card}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\CrownAndCardLauncher.exe"; Flags: nowait runasoriginaluser skipifsilent
+
+[Code]
+// The shortcut page is the last one, so its button installs.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID in [wpSelectTasks, wpReady] then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall)
+  else if CurPageID = wpFinished then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish)
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+end;

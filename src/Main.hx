@@ -135,9 +135,26 @@ class Main extends hxd.App {
 	/** Heartbeats and error reports to the launcher (§13.12). **/
 	var telemetry:Telemetry;
 
+	/** Shown until the world is built. **/
+	var loading:ui.LoadingScreen;
+
 	static function main() {
+		#if hl
+		// Without this the player gets Heaps' own message box, and the launcher no reason.
+		var standard = sdl.Sdl.onGlContextError, underLauncher = LaunchOptions.read().get("telemetry") != null;
+		sdl.Sdl.onGlContextError = () -> {
+			core.GameLog.error("window", 'The graphics driver offers no OpenGL ${sdl.Sdl.requiredGLMajor}.${sdl.Sdl.requiredGLMinor}, which the game\'s own window needs');
+			if (!underLauncher) standard();
+			Sys.exit(CANT_START);
+		};
+		#end
 		new Main();
 	}
+
+	#if hl
+	/** Exit code when the native game can't start on this PC; the launcher then offers the browser window. **/
+	static inline var CANT_START = 3;
+	#end
 
 	override function init() {
 		var options = LaunchOptions.read();
@@ -149,12 +166,20 @@ class Main extends hxd.App {
 		Resolution.set(settings.renderHeight);
 		telemetry = new Telemetry(options.get("telemetry"));
 		#if hl
+		// An error before the first picture would leave a black window behind: say what it was, and end.
+		var report = hxd.System.reportError;
+		hxd.System.reportError = e -> {
+			report(e);
+			if (loading == null || !loading.finished) Sys.exit(CANT_START);
+		};
 		setUpWindow();
 		#end
+		loading = new ui.LoadingScreen(engine);
 
 		hxd.Res.initEmbed();
 		core.MapSource.load(options.get("map"), options.get("telemetry"), (data, notice) -> {
 			buildWorld(options, data);
+			loading.built();
 			if (notice != null) {
 				telemetry.event("map", notice);
 				entrance.notify(notice, 10);
@@ -174,10 +199,13 @@ class Main extends hxd.App {
 
 		map = level.map;
 		if (baked) lightField = new world.LightField(map, data.lights);
+		loading.show(.06);
 		var textures = new WorldTextures(palette, lightField != null);
+		loading.show(.07);
 		var glow = lightField == null ? null : lightField.reduce;
 		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(map, palette, shadeLut, glow);
 		WorldBuilder.build(map, mesh);
+		loading.show(.19);
 		for (ch in data.chandeliers) if (glow != null) {
 			// Tall rooms hang theirs on a rod.
 			var room = map.roomAt(ch.x, ch.y, ch.z), hook = ch.z + ch.width * .74;
@@ -186,6 +214,7 @@ class Main extends hxd.App {
 			mesh.box("brass", "brass", ch.x - .02, ch.y - .02, hook, ch.x + .02, ch.y + .02, room.ceilZ, 6);
 		}
 		var fixtureArt = world.FixtureArt.build(level, palette, shadeLut, s3d, mesh, decals, VISIBILITY);
+		loading.show(.26);
 		var shaders = mesh.finish(s3d).concat(decals.finish(s3d)).concat(fixtureArt.shaders);
 		fountainWater = fixtureArt.water;
 		fountainAnimations = fixtureArt.animations;
@@ -204,8 +233,10 @@ class Main extends hxd.App {
 
 		for (fixture in world.BathroomArt.build(map, palette, shadeLut, s3d)) sprites.push(fixture);
 
+		loading.show(.38);
 		// Cache by character identity; keep authored colors (no implicit brown swap).
 		var characterSheets = [for (name in SpriteArt.CHARACTERS) name => SpriteArt.characterSheet(name, palette)];
+		loading.show(.7);
 		var texturesByCharacter = new Map<String, h3d.mat.Texture>();
 		function character(art:String, x:Float, y:Float, z:Float, facing:Float):BuildSprite {
 			if (!texturesByCharacter.exists(art)) texturesByCharacter.set(art, SpriteArt.texture(art, palette, characterSheets.get(art)));
@@ -254,6 +285,7 @@ class Main extends hxd.App {
 
 		for (s in sprites)
 			shaders.push(s.shader);
+		loading.show(.78);
 		if(level.hasStorm()) {
 			storm=new world.FoyerStorm(map,level.frontX(),textures,shadeLut,s3d,settings,palette);
 			for(sh in storm.frames) shaders.push(sh);
@@ -282,6 +314,7 @@ class Main extends hxd.App {
 			}
 		}
 
+		loading.show(.92);
 		var cam = s3d.camera;
 		// World is right-handed with Z up: facing north (+Y), east (+X) is on the right.
 		cam.rightHanded = true;
@@ -729,6 +762,7 @@ class Main extends hxd.App {
 
 	override function update(dt:Float) {
 		if (level == null) return;
+		loading.frame();
 		#if hl
 		pacer.wait();
 		if (time - refreshCheckedAt > 2) {

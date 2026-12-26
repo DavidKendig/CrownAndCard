@@ -455,10 +455,16 @@ sealed class LauncherForm : Form
 		catch (Exception e)
 		{
 			Log.Write("Launch failed: " + e);
+			if (plan.Kind == GameKind.Native && OfferBrowserWindow())
+			{
+				Play(mapOverride, walkthrough);
+				return;
+			}
 			MessageBox.Show(this, $"The game couldn't be started:\n\n{e.Message}", "Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			return;
 		}
-		session.Ended += status => BeginInvoke(new Action(() => OnSessionEnded(status)));
+		var started = session;
+		session.Ended += status => BeginInvoke(new Action(() => OnSessionEnded(status, started, mapOverride, walkthrough)));
 		// The native window has no browser console; its log opens beside it (§13.12).
 		if (plan.Kind == GameKind.Native && settings.ShowGameLog)
 			GameLogWindow.ShowLive(session.Recorder, activate: false);
@@ -498,7 +504,7 @@ sealed class LauncherForm : Form
 		sessionLabel.Text = $"Playing  ·  {room}  ·  {contact}" + (r.Errors > 0 ? $"  ·  {r.Errors} error(s) recorded" : "");
 	}
 
-	void OnSessionEnded(string status)
+	void OnSessionEnded(string status, GameSession ended, string? mapOverride, bool walkthrough)
 	{
 		session = null;
 		minimizePending = false;
@@ -516,12 +522,37 @@ sealed class LauncherForm : Form
 		ShowLastSession();
 		if (status is "crashed" or "errors" or "lost-contact")
 		{
+			if (ended.NativeNeverStarted && OfferBrowserWindow())
+			{
+				Play(mapOverride, walkthrough);
+				return;
+			}
 			ShowView(reports);
 			MessageBox.Show(this, $"The last session ended with a problem ({Theme.StatusText(status).ToLowerInvariant()}). A report was saved; see the Reports tab.",
 				"Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 		}
 		else if (content.Controls.Count == 1 && content.Controls[0] == reports)
 			reports.Reload();
+	}
+
+	/**
+		The game's own window ended before the game was running (a graphics driver
+		without OpenGL 3.2, for one). The web build may still work on that PC:
+		offers it, and remembers the answer if it's yes.
+	**/
+	bool OfferBrowserWindow()
+	{
+		if (GameLocator.Find(settings.GamePath, preferNative: false) is not { Kind: GameKind.Web })
+			return false;
+		var answer = MessageBox.Show(this, "The game couldn't start in its own window on this PC.\n\nPlay in a browser window instead? "
+			+ "The launcher will remember that; you can change it back in Settings.",
+			"Crown & Card", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+		if (answer != DialogResult.Yes)
+			return false;
+		settings.GameWindow = "browser";
+		settings.Save();
+		settingsView.Reload();
+		return true;
 	}
 
 	void ShowLastSession()
