@@ -17,7 +17,7 @@ class WeaponArt {
 	public static inline var CENTER = 160;
 
 	/** The muzzle in a held frame, then in an aimed one. **/
-	public static final MUZZLES = ["m16a4" => [189, 207, 0, 0], "m60" => [189, 209, 430, 215], "m9" => [200, 230, 430, 205], "p90" => [189, 215, 430, 240]];
+	public static final MUZZLES = ["m16a4" => [189, 207, 0, 0], "m60" => [182, 205, 430, 240], "m9" => [190, 203, 430, 214], "p90" => [197, 252, 430, 240]];
 
 	public final weapon:Weapon;
 	/** At rest, then four frames of a shot: flash, action open, action closing and settling. The last frame, if any, is the empty weapon. **/

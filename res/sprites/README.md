@@ -32,7 +32,7 @@ Run `haxe tests-sprites.hxml` to validate the assets and importer.
 
 ## Target Range
 
-The [M16A4](../../art-source/weapons/README.md) is a rigged Blender model rendered in HD, then reduced to the game's pixels and palette by `tools/weapons`. The game reads five 580 × 408 frames from `m16a4_v2.png` and 32 wider 860 × 408 frames from `m16a4_reload_v2.png` for the magazine change. The muzzle flash and the optic's reticle are drawn at game resolution. A pixel of these pictures is one unit of the 360-line layout grid; `render.EvenPixels` keeps them even at 480 and 720 lines.
+The [M16A4, M60, M9 and P90](../../art-source/weapons/README.md) are rigged Blender models rendered in HD, then reduced to the game's pixels and palette by `tools/weapons`. Each has a sheet of 580 × 408 held frames and one of wider 860 × 408 reload frames. The M60, M9 and P90 also have a sheet seen over their sights, and the M16A4 has the view through its optic. The muzzle flashes, the optic's reticle and the P90's ring are drawn at game resolution. A pixel of these pictures is one unit of the 360-line layout grid; `render.EvenPixels` keeps them even at 480 and 720 lines.
 
 ## Exact generation prompts
 

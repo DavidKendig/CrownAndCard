@@ -36,7 +36,10 @@ class VerifySprites {
 		if (rifle) return;
 		same(name, sheets[held], columns, 5, sheets[reload], 0);
 		var aimed = sheet(weapon.id + "_aim", ui.WeaponArt.WIDE, 3, 2);
-		if (!aimed(0, wide, middle + 2) || aimed(0, wide, middle - 8)) throw 'The sights of the $name miss the crosshair';
+		// The P90 aims with a small ring, the others with the tip of a front sight.
+		var ring = [for (s in [[-4, 0], [4, 0], [0, -4], [0, 4]]) if (aimed(0, wide + s[0], middle + s[1])) 1].length == 4 && !aimed(0, wide, middle);
+		var tip = aimed(0, wide, middle + 2) && !aimed(0, wide, middle - 8);
+		if (weapon == world.Weapon.P90 ? !ring : !tip) throw 'The sights of the $name miss the crosshair';
 	}
 
 	static final sheets = new Map<String, hxd.Pixels>();
