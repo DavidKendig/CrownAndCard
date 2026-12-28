@@ -13,7 +13,10 @@ import ui.TableKit;
 **/
 class BlackjackTableUI extends h2d.Object {
 	static inline var STEP_SECONDS = 0.3;
-	static inline var HAND_SPACING = 92;
+
+	/** Room for "soft 20  ·  bet 100" under each of four split hands on the narrowest screen (480). **/
+	static inline var HAND_SPACING = 116;
+
 	static inline var FELT_W = 720;
 	static inline var FELT_H = 360;
 
@@ -160,7 +163,7 @@ class BlackjackTableUI extends h2d.Object {
 	}
 
 	function messageText(betting:Bool, broke:Bool):String {
-		if (broke) return "Your purse is empty. Pemberton can advance a marker of "
+		if (broke) return (game.purse == 0 ? "Your purse is empty" : "Your purse is too light for this table") + ". Pemberton can advance a marker of "
 			+ core.Wallet.MARKER_ADVANCE + " Sovereigns.";
 		if (game.phase == Insurance) return "The dealer shows an ace. Insurance?";
 		if (game.phase == PlayerTurn) {
@@ -251,7 +254,10 @@ class BlackjackTableUI extends h2d.Object {
 			var activeHand = game.phase == PlayerTurn && hi == game.active && !dealing;
 			var t = TableKit.text(labels, activeHand ? TableKit.GOLD : TableKit.CREAM);
 			var total = visible.length > 0 ? totalLabel(visible, Blackjack.isSoft(visible)) : "";
-			var result = !dealing && h.outcome != null ? '  ${resultWord(h)}' : "";
+			// Split hands stand side by side, so there the result goes on a line of its own.
+			var result = !dealing && h.outcome != null ? (n > 1 ? "\n" : "  ") + resultWord(h) : "";
+			t.textAlign = MultilineCenter;
+			t.lineSpacing = -4; // two lines fit above the bet
 			t.text = (activeHand ? "> " : "") + '$total  ·  bet ${h.bet}' + result;
 			if (h.outcome != null && !dealing)
 				t.textColor = h.payout > h.bet ? TableKit.GOOD : h.payout == h.bet ? TableKit.CREAM : TableKit.BAD;

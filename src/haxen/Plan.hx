@@ -2,6 +2,7 @@
 package haxen;
 
 import world.CurvedStairs;
+import world.Dumbwaiter;
 import world.Fixtures;
 import world.GameTables;
 import world.GridMap.Prop;
@@ -141,6 +142,7 @@ class Plan {
 	/** Whether a storey shows a fixture: the one it stands on, and those that stairs or a lift lead to from there. **/
 	public static function showsFixture(map:MapFile, storey:Int, f:FixtureDef):Bool {
 		if (storeyOfFixture(map, f) == storey) return true;
+		if (f.type == "dumbwaiter") return room(map, storey, f.x + Dumbwaiter.HALF + .5, f.y) != null || room(map, storey, f.x, f.y - Dumbwaiter.HALF - .5) != null;
 		if (f.type == "lift") return room(map, storey, f.x + Lift.HALF + .5, f.y) != null;
 		var rise = switch f.type {
 			case "curvedStairs": CurvedStairs.RISE;

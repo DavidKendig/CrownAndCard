@@ -51,6 +51,21 @@ class PadBridge {
 			lastActivity = haxe.Timer.stamp();
 	}
 
+	/**
+		Call before going over from one pad to the other. They're usually the
+		same controller, which one of them saw first: a button that's down on
+		the first counts as held on the second, not as pressed once more.
+	**/
+	@:access(hxd.Pad)
+	public static function carryOver(from:hxd.Pad, to:hxd.Pad):Void {
+		if (!from.connected || !to.connected) return;
+		var was = buttonsOf(from.config), now = buttonsOf(to.config);
+		for (i in 0...was.length) if (from.buttons[was[i]] == true) to.prevButtons[now[i]] = true;
+	}
+
+	static function buttonsOf(c:hxd.Pad.PadConfig):Array<Int>
+		return [c.A, c.B, c.X, c.Y, c.LB, c.RB, c.LT, c.RT, c.back, c.start, c.analogClick, c.ranalogClick, c.dpadUp, c.dpadDown, c.dpadLeft, c.dpadRight];
+
 	/** True when a pad (the browser's own) was touched this frame. **/
 	public static function active(p:hxd.Pad):Bool {
 		if (!p.connected) return false;

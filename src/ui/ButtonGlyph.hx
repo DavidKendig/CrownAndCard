@@ -172,6 +172,12 @@ class MenuInput {
 		stickY = sy;
 	}
 
+	/** Call when a menu opens: a key, button or stick that's already held down then isn't a choice in it. **/
+	public function open(pad:hxd.Pad):Void {
+		update(pad);
+		clear();
+	}
+
 	/** Swallows this frame's input (for example the press that opened a menu). **/
 	public function clear():Void {
 		up = down = left = right = confirm = back = alt = false;

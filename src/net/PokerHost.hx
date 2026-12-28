@@ -22,6 +22,9 @@ class HostSeat {
 	/** A player who left mid-hand; the seat opens once the hand is over. **/
 	public var leaving = false;
 
+	/** Whoever sits here now was dealt into the last hand. False for anyone who took the seat since, or had no chips. **/
+	public var dealtIn = false;
+
 	public function new() {}
 }
 
@@ -64,6 +67,12 @@ class PokerHost {
 
 	/** Guests' replay checks of the last hand: seat → "ok" or the reason it failed. **/
 	public final checks = new Map<Int, String>();
+
+	/** How many guests were asked to check it. **/
+	var asked = 0;
+
+	/** Guests who get a house player's or a leaver's seat when the hand is over. **/
+	var waiting:Array<Int> = [];
 
 	/** Called whenever something visible changed. **/
 	public var onChange:Void->Void = () -> {};
@@ -126,7 +135,8 @@ class PokerHost {
 			// Take a house player's chair if the table is full of them.
 			free = firstSeat(s -> s.kind == House && !inHand(s));
 			if (free < 0) {
-				link.send(peer, {t: "full"});
+				if (firstSeat(s -> s.kind == House || s.leaving) < 0) link.send(peer, {t: "full"});
+				else if (waiting.indexOf(peer) < 0) waiting.push(peer);
 				return;
 			}
 		}
@@ -137,7 +147,10 @@ class PokerHost {
 		s.stack = STACK;
 		s.style = null;
 		s.leaving = false;
+		s.dealtIn = false;
 		note = '${s.name} sits down.';
+		// In time for the next hand, and so for its shuffle.
+		if (stage == Seeding) askForSeed(peer);
 		afterSeating();
 	}
 
@@ -155,9 +168,11 @@ class PokerHost {
 	function playerLeft(i:Int):Void {
 		var s = seats[i];
 		note = '${s.name} leaves the table.';
-		if (inHand(s) && table != null && (stage == Playing)) {
-			actions.push({seat: i, a: "forfeit"});
-			table.forfeit(i);
+		if (inHand(s)) {
+			if (table.seats[i].live) {
+				actions.push({seat: i, a: "forfeit"});
+				table.forfeit(i);
+			}
 			s.leaving = true;
 			s.peer = -1;
 			afterMove();
@@ -173,14 +188,11 @@ class PokerHost {
 		s.name = "";
 		s.stack = 0;
 		s.style = null;
-		s.leaving = false;
+		s.leaving = s.dealtIn = false;
 	}
 
-	function inHand(s:HostSeat):Bool {
-		if (table == null || !(stage == Playing || stage == Seeding)) return false;
-		var i = seats.indexOf(s);
-		return stage == Seeding || (table.seats[i].live);
-	}
+	/** Whether a hand is being played with this seat in it. A player who has folded still counts: their chips and cards are part of it to the end. **/
+	function inHand(s:HostSeat):Bool return stage == Playing && s.dealtIn;
 
 	function firstSeat(ok:HostSeat->Bool):Int {
 		for (i in 1...SEATS) if (ok(seats[i])) return i;
@@ -258,11 +270,12 @@ class PokerHost {
 		stage = Seeding;
 		wait = 0;
 		note = "Shuffling: every player adds to the seed.";
-		for (i in 1...SEATS) if (seats[i].kind == Human && seats[i].stack > 0)
-			link.send(seats[i].peer, {t: "commit", hand: hand, commit: Fairness.commit(hostSeed)});
+		for (i in 1...SEATS) if (seats[i].kind == Human && seats[i].stack > 0) askForSeed(seats[i].peer);
 		if (seedsIn()) start();
 		else broadcast();
 	}
+
+	function askForSeed(peer:Int):Void link.send(peer, {t: "commit", hand: hand, commit: Fairness.commit(hostSeed)});
 
 	function seedsIn():Bool {
 		for (i in 1...SEATS) if (seats[i].kind == Human && seats[i].stack > 0 && !guestSeeds.exists(i)) return false;
@@ -270,6 +283,14 @@ class PokerHost {
 	}
 
 	function start():Void {
+		for (s in seats) s.dealtIn = s.kind != Open && s.stack > 0;
+		if (Lambda.count(seats, s -> s.dealtIn) < 2) {
+			// The others left while the seeds were coming in.
+			stage = Lobby;
+			note = "Waiting for players.";
+			broadcast();
+			return;
+		}
 		var seeds = [for (i in 0...SEATS) guestSeeds.exists(i) ? guestSeeds.get(i) : ""];
 		var seed = Fairness.handSeed(hostSeed, seeds);
 		var names = [for (s in seats) s.kind == Open ? "" : s.name];
@@ -305,7 +326,10 @@ class PokerHost {
 			return;
 		}
 		var seat = seatOf(from);
-		if (seat <= 0) return;
+		if (seat <= 0) {
+			if (body.t == "leave") waiting.remove(from);
+			return;
+		}
 		switch (body.t : String) {
 			case "leave":
 				playerLeft(seat);
@@ -362,18 +386,19 @@ class PokerHost {
 	function finish():Void {
 		stage = HandOver;
 		// Only the players dealt into this hand take their stacks from it (not anyone who sat down mid-hand).
-		var names:Array<String> = setup.names, kinds:Array<String> = setup.kinds;
-		for (i in 0...SEATS) {
-			var s = seats[i];
-			if (s.kind != Open && (s.kind : String) == kinds[i] && s.name == names[i]) s.stack = table.seats[i].stack;
-		}
+		for (i => s in seats) if (s.dealtIn) s.stack = table.seats[i].stack;
 		var lines = [for (r in table.results) '${table.seats[r.seat].name} wins ${r.amount}' + (r.hand == "" ? "" : ' with ${r.hand.toLowerCase()}')];
 		note = lines.join(". ") + ".";
 		var reveal = {t: "reveal", hand: hand, hostSeed: hostSeed, seeds: guestSeedsForReveal, setup: setup, actions: actions};
 		// Views first, so each guest has the final table before it checks the hand.
 		broadcast();
-		for (i in 1...SEATS) if (seats[i].kind == Human && seats[i].peer >= 0) link.send(seats[i].peer, reveal);
+		asked = 0;
+		for (i in 1...SEATS) if (seats[i].kind == Human && seats[i].peer >= 0 && seats[i].dealtIn) {
+			asked++;
+			link.send(seats[i].peer, reveal);
+		}
 		for (s in seats) if (s.leaving) clear(s);
+		for (peer in waiting.splice(0, waiting.length)) seatPeer(peer);
 	}
 
 	/** Call every frame: house players' turns and the timers. **/
@@ -417,21 +442,22 @@ class PokerHost {
 		var seatViews = [];
 		for (i in 0...SEATS) {
 			var s = seats[i];
-			var ts = live ? t.seats[i] : null;
+			var ts = live && s.dealtIn ? t.seats[i] : null;
 			var cards = [];
-			if (ts != null && !ts.sittingOut && s.kind != Open) {
+			if (ts != null) {
 				var visible = i == seat || (showAll && ts.live);
 				cards = visible ? codes(ts.cards) : [for (_ in ts.cards) ""];
 			}
 			seatViews.push({
 				name: s.name,
 				kind: (s.kind : String),
-				stack: ts != null && !ts.sittingOut && s.kind != Open ? ts.stack : s.stack,
+				// After the hand the seat has it, and what's been bought since.
+				stack: ts != null && stage == Playing ? ts.stack : s.stack,
 				bet: ts != null ? ts.bet : 0,
 				total: ts != null ? ts.total : 0,
 				folded: ts != null && ts.folded,
 				allIn: ts != null && ts.allIn,
-				out: ts == null || ts.sittingOut,
+				out: ts == null,
 				cards: cards,
 			});
 		}
@@ -449,10 +475,12 @@ class PokerHost {
 			board: live ? codes(t.board) : [],
 			seats: seatViews,
 			legal: myTurn ? t.legal(seat) : null,
-			results: live && stage == HandOver ? t.results : [],
+			// A winner may have left since, and their chair may be somebody else's.
+			results: live && stage == HandOver ? [for (r in t.results) {seat: seats[r.seat].dealtIn ? r.seat : -1, name: t.seats[r.seat].name, amount: r.amount, hand: r.hand}] : [],
 			showdown: live && stage == HandOver && t.showdown,
 			note: note,
 			checks: [for (k => v in checks) {seat: k, result: v}],
+			asked: asked,
 		};
 	}
 

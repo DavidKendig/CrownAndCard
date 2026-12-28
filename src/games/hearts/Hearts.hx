@@ -29,9 +29,9 @@ typedef Play = {seat:Int, card:Card};
 	Each heart scores 1 point; the queen of spades scores 13. Whoever holds
 	the two of clubs after passing leads it to start play, and must follow
 	suit if able. Hearts can't be led until broken (played to an earlier
-	trick, or led because nothing else is held), and neither the two of
-	clubs' trick nor a hand with no hearts broken yet may be opened with the
-	queen of spades unless nothing else is held.
+	trick, or led because nothing else is held); the queen of spades can be
+	led at any time. Neither hearts nor the queen may be thrown on the first
+	trick unless nothing else is held.
 
 	Shooting the moon: taking every heart and the queen in one hand scores
 	the shooter 0 and everyone else 26 instead of the usual tally. Lowest

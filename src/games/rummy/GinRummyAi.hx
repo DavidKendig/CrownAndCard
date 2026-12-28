@@ -16,7 +16,7 @@ class GinRummyAi {
 
 	/** The card whose discard leaves the least deadwood. **/
 	public static function chooseDiscard(game:GinRummy, seat:Int):Card {
-		var hand = game.hands[seat];
+		var hand = [for (c in game.hands[seat]) if (game.canDiscard(seat, c)) c];
 		var best = hand[0], bestValue = game.deadwoodIfDiscarding(seat, best);
 		for (c in hand) {
 			var v = game.deadwoodIfDiscarding(seat, c);

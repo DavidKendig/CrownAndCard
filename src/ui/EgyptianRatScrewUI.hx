@@ -44,7 +44,7 @@ class EgyptianRatScrewUI extends CardGameScreen {
 		game = new EgyptianRatScrew(4, shuffle);
 		timer = pause = patternTime = 0;
 		armedLen = -1;
-		note = "Cards dealt all around. Slap the jacks, doubles, sandwiches and marriages!";
+		note = "Slap doubles, sandwiches, top-bottoms and marriages!";
 	}
 
 	override public function status():String {
@@ -53,7 +53,7 @@ class EgyptianRatScrewUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.winner >= 0) newGame();
+		newGame(); // the last one was abandoned, or won
 	}
 
 	override public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -112,7 +112,8 @@ class EgyptianRatScrewUI extends CardGameScreen {
 		var canPlay = game.turn == 0 && game.count(0) > 0 && pause <= 0 && slapAt.length == 0;
 		if (canPlay) hint(Confirm, "Play a card");
 		hint(Alt, "Slap!");
-		if (game.challenge != null) {
+		// A slap is told while it's settled, even in the middle of a challenge.
+		if (game.challenge != null && pause <= 0) {
 			var c = game.challenge;
 			label('${NAMES[c.responder]} must beat it: ${c.remaining} chance${c.remaining == 1 ? "" : "s"} left.', cx, 196, TableKit.GOLD, 1);
 		} else if (note != "") label(note, cx, 196, TableKit.GOLD, 1);
@@ -174,7 +175,7 @@ class EgyptianRatScrewUI extends CardGameScreen {
 			switch i {
 				case 0: label(NAMES[i] + tag, cx, 222, color, 1);
 				case 2: label(NAMES[i] + tag, cx, 20, color, 1);
-				default: label(NAMES[i] + tag, s.x + 20, 102, color, 1);
+				default: plate(NAMES[i] + tag, s.x + 20, 102, color);
 			}
 		}
 		hit(101, cx - 20, 236, CardFaces.W, CardFaces.H);

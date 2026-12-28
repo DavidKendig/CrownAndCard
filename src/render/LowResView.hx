@@ -17,7 +17,8 @@ package render;
 	  is another shape.
 	- **Fullscreen:** the frame fills the whole screen. It stays 360 grid
 	  units tall and its width follows the screen's aspect ratio (16:10, 21:9
-	  and so on), with no bars.
+	  and so on), with no bars. Only a screen narrower than 4:3 gets bars, above
+	  and below (`FrameFit`).
 **/
 class LowResView {
 	/** Height of the layout grid. **/
@@ -71,9 +72,9 @@ class LowResView {
 
 	public function resize(screenW:Int, screenH:Int):Void {
 		if (fillScreen) {
-			// Fill the height exactly and let the width follow the screen, so nothing is left black.
-			scale = Math.max(1, screenH) / HEIGHT;
-			width = Std.int(Math.max(320, Math.ceil(screenW / scale)));
+			var fit = FrameFit.whole(screenW, screenH);
+			scale = fit.scale;
+			width = fit.width;
 		} else {
 			// Fit the 16:9 frame inside the window; whole-number scaling when there's room for 2× (§5.2).
 			var fit = Math.min(Math.max(1, screenW) / WIDE, Math.max(1, screenH) / HEIGHT);

@@ -17,7 +17,7 @@ class SpritePreview extends h2d.Object {
 	var animationTime = 0.0;
 	final palette:Palette;
 	var mask = -1;
-	var tuxedos = false;
+	var group = 0; // original cast, dresses, tuxedos, staff
 	var dress = 0;
 	var pose = 0;
 	var guestTile:h2d.Tile;
@@ -25,7 +25,7 @@ class SpritePreview extends h2d.Object {
 	var guestOrder:Array<Int>;
 	static final NAMES = ["Player", "Male guest standing", "Female guest standing", "Male staff", "Female staff",
 		"Male guest seated", "Female guest seated", "Male guest walking", "Female guest walking", "Hooded keeper",
-		"Guard in black", "Guard in white", "Chair", "Claude Van Darn standing", "Claude Van Darn walking", "Claude Van Darn sitting",
+		"Guard in black", "Guard in white", "Chair", "Claude Van Darn saluting", "Claude Van Darn walking", "Claude Van Darn sitting", "Claude Van Darn talking",
 		"Chef", "Bartender", "Salon singer"];
 
 	public function new(art:Map<String, IndexCanvas>, palette:Palette, parent:h2d.Object) {
@@ -46,7 +46,7 @@ class SpritePreview extends h2d.Object {
 		button(this, "C: Next", 8, 264, () -> next());
 		button(this, "R: Rotate", 92, 264, () -> nextAngle());
 		button(this, "F2: Close", 184, 264, () -> visible = false);
-		button(this, "H: Guests", 8, 282, toggleGuests);
+		button(this, "H: Cast", 8, 282, toggleGuests);
 		button(this, "J: Dress", 92, 282, nextDress);
 		button(this, "K: Pose", 184, 282, nextPose);
 		toggle = new h2d.Object(parent);
@@ -62,7 +62,7 @@ class SpritePreview extends h2d.Object {
 		var id = SpriteArt.CHARACTERS[selection];
 		var title = NAMES[selection], tile = sheets[selection], order = sequences[selection];
 		if (mask >= 0) {
-			var base = tuxedos ? Masquerade.GENTS[mask] : 'lady_${Masquerade.MASKS[mask]}_${Masquerade.COLORS[dress]}';
+			var base = group == 3 ? world.Staff.ALL[mask] : group == 2 ? Masquerade.GENTS[mask] : 'lady_${Masquerade.MASKS[mask]}_${Masquerade.COLORS[dress]}';
 			id = base + Masquerade.POSES[pose];
 			// Only allocate the combination shown.
 			if (id != guestId) {
@@ -72,7 +72,7 @@ class SpritePreview extends h2d.Object {
 				guestId = id;
 				animationTime = 0;
 			}
-			title = '${mask+1}/${guestCount()} ' + id.substr(5).split("_").join(" ");
+			title = '${mask+1}/${guestCount()} ' + id.substr(group == 3 ? 0 : 5).split("_").join(" ");
 			tile = guestTile;
 			order = guestOrder;
 		}
@@ -109,24 +109,23 @@ class SpritePreview extends h2d.Object {
 		if (hidden) visible = false;
 	}
 
-	function guestCount():Int return tuxedos ? Masquerade.GENTS.length : Masquerade.MASKS.length;
+	function guestCount():Int return group == 3 ? world.Staff.ALL.length : group == 2 ? Masquerade.GENTS.length : Masquerade.MASKS.length;
 
 	function toggleGuests() {
-		var done = tuxedos;
-		tuxedos = mask >= 0 && !tuxedos;
-		mask = done ? -1 : 0;
+		group = (group + 1) % 4;
+		mask = group == 0 ? -1 : 0;
 		refresh();
 	}
 
 	function nextDress() {
-		if (mask < 0 || tuxedos) mask = 0;
-		tuxedos = false;
+		if (group != 1) mask = 0;
+		group = 1;
 		dress = (dress + 1) % Masquerade.COLORS.length;
 		refresh();
 	}
 
 	function nextPose() {
-		if (mask < 0) mask = 0;
+		if (mask < 0) { mask = 0; group = 1; }
 		pose = (pose + 1) % Masquerade.POSES.length;
 		refresh();
 	}
@@ -155,7 +154,7 @@ class SpritePreview extends h2d.Object {
 		animationTime += dt;
 		if (SpriteArt.animationRows(mask >= 0 ? guestId : SpriteArt.CHARACTERS[selection]) > 1) refresh();
 		x = Math.floor((width - 280) / 2);
-		y = 48;
+		y = 12; // so that its buttons end above the prompt (ui.EntranceUI)
 		if (hxd.Key.isPressed(hxd.Key.C)) {
 			next();
 		}

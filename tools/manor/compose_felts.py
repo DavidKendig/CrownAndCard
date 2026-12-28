@@ -209,7 +209,7 @@ _letters = {}
 
 
 def letter(ch):
-    """One painted capital, CAP tall. The table never needed a G, an H or a W, so those are made of its other strokes."""
+    """One painted capital, CAP tall. The table never needed a G, an H, an L or a W, so those are made of its other strokes."""
     if ch in _letters:
         return _letters[ch]
     if ch in LETTERS:
@@ -240,6 +240,13 @@ def letter(ch):
             a[y, int(left + 13):int(right - 8), 3] = 0
         v = Image.fromarray(a, "RGBA")
         im = joined((v, 0, 0), (v, round(v.width * .66), 0))
+    elif ch == "L":
+        # An I with the foot of an E.
+        stem, foot = letter("I"), letter("E")
+        im = joined((foot.crop((round(foot.width * .3), CAP - 16, foot.width, CAP)), stem.width - 6, CAP - 16), (stem, 0, 0))
+    elif ch == "'":
+        tick = letter("I").crop((0, 0, letter("I").width, 20)).resize((round(letter("I").width * .55), 18), Image.LANCZOS)
+        im = joined((tick, 0, 0))
     else:
         raise KeyError(ch)
     _letters[ch] = im
@@ -474,7 +481,245 @@ def slots():
     return table(a, bare, ("navy", "night"), [])
 
 
+# The casino's newer games have painted tables of their own in the manor (art-source/manor/tables). Their seated felts
+# take the rail, the corners, the dye and the title from those.
+TABLES = ROOT / "art-source" / "manor" / "tables"
+
+
+def title(name, box, cap):
+    """A line of print off a manor table's painting: RGBA, `cap` pixels tall, clear where the cloth was."""
+    return scaled(print_of(load(TABLES / (name + ".png")).crop(box)), cap)
+
+
+def print_of(im):
+    """The light print in a piece of a painting, off its cloth and cropped to it: RGBA."""
+    a = np.asarray(im.convert("RGB")).astype(float)
+    light = a @ np.array([.3, .59, .11])
+    dark = np.median(light)
+    alpha = np.clip((light - dark - 45) / 70, 0, 1)
+    rgb = (a - np.median(a.reshape(-1, 3), 0) * (1 - alpha[..., None])) / np.maximum(alpha, .25)[..., None]
+    im = Image.fromarray(np.dstack([rgb.clip(0, 255), alpha * 255]).round().astype(np.uint8), "RGBA")
+    return im.crop(im.getchannel("A").point(lambda v: 255 if v > 100 else 0).getbbox())
+
+
+def from_table(name, dye, ramps, prints=(), corner=56, scale=.8, edge=(13, 13, 13, 14), keep=(36, 36), calm=.6, rails=()):
+    """
+    A manor table's painting, cleared of its print and brought to the seated shape. `rails` are places along the top and
+    bottom rails (left, right) whose ornament comes off, for the score and the button hints to lie there.
+    """
+    a = frame(TABLES / (name + ".png"), corner, scale)
+    for x0, x1 in rails:
+        for y0, y1 in ((0, edge[1] + 8), (H - edge[3] - 8, H)):
+            plain_rail(a, (x0, y0, x1, y1), dx=x1 - x0)
+    a, bare = cloth(a, dye, edge, corners(*keep), calm, turn=keep)
+    return table(a, bare, ramps, prints)
+
+
+def baccarat():
+    """The three betting lanes of the manor's table, straightened, with a place for a guest at each side of the player's (ui.BaccaratTableUI)."""
+    name, top, lane, places = "table-baccarat", 184, 26, (32, 192, 448, 608)
+    a = frame(TABLES / (name + ".png"), 56, .8)
+    for y0, y1 in ((0, 21), (H - 22, H)):
+        plain_rail(a, (300, y0, 340, y1), dx=40)
+    # The ends of the first and last seats' rings, too near the corners to be cleared with the print.
+    for x, dx in ((22, 55), (W - 38, -55)):
+        plain_rail(a, (x, 320, x + 16, 330), dx)
+    a, bare = cloth(a, (8, 44, 24), (13, 13, 13, 14), corners(36, 36), turn=(36, 36))
+    rules = np.zeros((3 * lane + 1, places[-1] - places[0] + 1, 4), np.uint8)
+    rules[::lane] = rules[:, [x - places[0] for x in places]] = (232, 190, 104, 255)
+    prints = [(Image.fromarray(rules, "RGBA"), (places[0] + places[-1] + 1) / 2, top + rules.shape[0] / 2)]
+    for box, cap, x, y in (((716, 36, 798, 98), 15, 320, 27), ((530, 100, 985, 176), 16, 320, 46), ((225, 98, 435, 145), 11, 173, 26), ((1070, 98, 1295, 145), 11, 467, 26)):
+        prints.append((title(name, box, cap), x, y))
+    for i, box in enumerate(((585, 264, 930, 311), (615, 324, 897, 369), (618, 384, 892, 426))):
+        im = title(name, box, 11)
+        prints.append((im, places[1] + 8 + im.width / 2, top + lane * (i + .5) + 1))
+    return table(a, bare, ("felt", "teal"), [(aged(im), x, y) for im, x, y in prints])
+
+
+def chemin_de_fer():
+    """BANQUE and PONTE stand over the two hands (ui.CheminDeFerTableUI)."""
+    name, prints = "table-chemin-de-fer", []
+    # The Q's tail counts toward its line's height.
+    for box, cap, x, y in (((445, 97, 1065, 163), 15, 320, 32), ((270, 215, 540, 272), 13, 230, 57), ((1000, 215, 1230, 272), 11, 410, 56)):
+        prints.append((aged(title(name, box, cap)), x, y))
+    return from_table(name, (16, 24, 58), ("navy", "night"), prints, rails=[(300, 340)])
+
+
+def three_card_poker():
+    # A wider rail than the others', so its gold line runs inside the purse and the button hints instead of through them.
+    a = frame(TABLES / "table-three-card.png", 112, 1.7)
+    # Without the ornaments in the middle of its sides.
+    for y0, y1 in ((0, 36), (H - 36, H)):
+        plain_rail(a, (280, y0, 360, y1), dx=80)
+    for x0, x1 in ((0, 36), (W - 36, W)):
+        plain_rail(a, (x0, 150, x1, 200), dy=50)
+    a, bare = cloth(a, (14, 24, 62), (26, 27, 26, 28), corners(88, 82), turn=(88, 82))
+    # The title lies between the dealer's cards and the bets, as on the table itself.
+    return table(a, bare, ("navy", "night"), [(aged(title("table-three-card", (392, 248, 1148, 318), 17)), 320, 97)])
+
+
+def unbent(im, middle, top, foot):
+    """
+    Print set on an arch, on one straight line. `top` and `foot` are the heights of the letters' tops and feet, at the
+    `middle` and at the left end: letters that grow toward the ends are brought back to one size.
+    """
+    a = np.asarray(im.convert("RGB")).astype(float)
+    bend = ((np.arange(a.shape[1]) - middle) / middle) ** 2
+    y0, y1 = top[0] + (top[1] - top[0]) * bend, foot[0] + (foot[1] - foot[0]) * bend
+    tall = foot[0] - top[0]
+    # Columns as wide as they're high: where each one comes to stand, and from which each pixel is taken.
+    at = np.cumsum(tall / (y1 - y0))
+    cols = np.searchsorted(at, np.arange(int(at[-1])))
+    pad = 4
+    rows = y0[cols] + (np.arange(-pad, tall + pad)[:, None] / tall) * (y1 - y0)[cols]
+    rows = np.clip(rows, 0, a.shape[0] - 1.01)
+    low = rows.astype(int)
+    part = (rows - low)[..., None]
+    return Image.fromarray((a[low, cols] * (1 - part) + a[low + 1, cols] * part).round().astype(np.uint8), "RGB")
+
+
+def stud():
+    """The title is arched over the pot in the manor; here it goes in the strip of cloth between the hands."""
+    a = frame(TABLES / "table-stud.png", 60, .8)
+    for y0, y1 in ((0, 24), (H - 24, H)):
+        plain_rail(a, (300, y0, 340, y1), dx=40)
+    # The scrolls stay in the lower corners. The upper ones lie under the other players' names, and the spade clears without a trace.
+    a[:64, W - 64:] = a[:64, 63::-1]
+    scrolls = [(0, H - 60, 38, H), (0, H - 38, 60, H), (W - 38, H - 60, W, H), (W - 60, H - 38, W, H)]
+    a, bare = cloth(a, (62, 14, 26), (19, 20, 19, 20), scrolls, turn=(30, 30))
+    words = print_of(unbent(load(TABLES / "table-stud.png").crop((340, 88, 1200, 240)), 430, (10, 56), (73, 148)))
+    prints = [suit("spade", 12), suit("heart", 12), scaled(words, 16), suit("diamond", 14), suit("club", 12)]
+    return table(a, bare, ("red",), [(aged(row(prints, 11)), 320, 133)])
+
+
+def deep_rails(a, bare, top, bottom, was=11, cut=250):
+    """
+    Makes the leather rails along the top and bottom `top` and `bottom` pixels deep instead of `was`, and a little
+    darker, so that the score and the button hints lie on them and not across the gold line inside. The rows it
+    costs come out of the plain cloth at `cut`.
+    """
+    def rail(rows, deep):
+        at = np.linspace(0, len(rows) - 1, deep)
+        low, part = np.floor(at).astype(int), (at % 1)[:, None, None]
+        return (rows[low] * (1 - part) + rows[np.minimum(low + 1, len(rows) - 1)] * part) * .7
+
+    more = top + bottom - 2 * was
+    inner, clear = np.delete(a[was:H - was], np.s_[cut:cut + more], 0), np.delete(bare[was:H - was], np.s_[cut:cut + more], 0)
+    edge = np.zeros((1, W), bool)
+    return np.vstack([rail(a[:was], top), inner, rail(a[H - was:], bottom)]), np.vstack([edge.repeat(top, 0), clear, edge.repeat(bottom, 0)])
+
+
+def chuck_a_luck():
+    a = frame(TABLES / "table-chuck.png", 56, .8)
+    for y0, y1 in ((0, 21), (H - 22, H)):
+        plain_rail(a, (300, y0, 340, y1), dx=40)
+    # The boxes come off, since they're drawn over the felt (compose_spots.py). Their pips are too near the cloth's color
+    # to be told from it, so the part above goes over the dice.
+    a[274:328, 40:W - 40] = a[220:274, 40:W - 40][::-1].copy()
+    # Their outer corners reach into the felt's.
+    for x0, x1 in ((32, 46), (W - 46, W - 32)):
+        plain_rail(a, (x0, 314, x1, 330), dy=-124)
+    a, bare = cloth(a, (70, 14, 24), (13, 13, 13, 14), corners(44, 44), turn=(44, 44))
+    a, bare = deep_rails(a, bare, 17, 22)
+    # Small and right at the top: the cage stands in the middle.
+    return table(a, bare, ("rose", "red"), [(aged(title("table-chuck", (372, 126, 1168, 206), 12), .9), 320, 28)])
+
+
+def oval(path, middle, reach, rail):
+    """
+    A round table's painting seen from a chair: an oval round `middle` that reaches `reach` pixels to the sides and up and
+    down, its wood drawn in to the outer `rail` of the way from the middle. Also how far out each pixel lies, 1 at the edge.
+    """
+    im = load(path).convert("RGB")
+    a = np.asarray(im).astype(float)
+    half, wood = im.width * .4865, .846  # the painted table's own size, and where its wood starts
+    out, far = np.zeros((H, W, 3)), np.zeros((H, W))
+    for v in range(3):
+        for u in range(3):
+            y, x = np.mgrid[:H, :W]
+            dx, dy = (x + (u + .5) / 3 - middle[0]) / reach[0], (y + (v + .5) / 3 - middle[1]) / reach[1]
+            r = np.hypot(dx, dy)
+            to = np.where(r < 1 - rail, r / (1 - rail) * wood, wood + (r - 1 + rail) / rail * (1 - wood))
+            k = to / np.maximum(r, 1e-6) * half
+            px, py = (im.width / 2 + dx * k).astype(int).clip(0, im.width - 1), (im.height / 2 + dy * k).astype(int).clip(0, im.height - 1)
+            out += a[py, px] / 9
+            far += r / 9
+    return out, far
+
+
+def arched(text, cap, middle, reach, spread):
+    """A title set along an oval, over its top, as wide as `spread` (radians): one picture of the whole table, to print over it."""
+    letters = [(None if c == " " else letter(c)) for c in text]
+    widths = [24 if l is None else l.width + 9 for l in letters]
+    out = Image.new("RGBA", (W * 4, H * 4))
+    at = 0
+    for l, w in zip(letters, widths):
+        t = ((at + (0 if l is None else l.width / 2)) / (sum(widths) - 9) - .5) * spread
+        at += w
+        if l is None:
+            continue
+        x, y = middle[0] + reach[0] * np.sin(t), middle[1] - reach[1] * np.cos(t)
+        lean = np.degrees(np.arctan2(reach[1] * np.sin(t), reach[0] * np.cos(t)))
+        im = l.resize((round(l.width * cap * 4 / CAP), cap * 4), Image.LANCZOS).rotate(-lean, Image.BICUBIC, expand=True)
+        out.alpha_composite(im, (round(x * 4 - im.width / 2), round(y * 4 - im.height / 2)))
+    return reduce(out, W, H)
+
+
+def liars_dice():
+    """The round table that stands in the manor, from the player's chair: the same rail and the same two brass rings."""
+    a, far = oval(TABLES / "round-top.png", (320, 180), (322, 178), .1)
+    light = a @ np.array([.3, .59, .11])
+    weave = light / np.maximum(soften(light, 6), 1)
+    cloth_ = far < .895
+    k = (1 + .35 * (weave - 1)) * (1.08 - .5 * np.clip(far, 0, 1) ** 3)
+    a = np.where(cloth_[..., None], np.clip(k, .3, 1.6)[..., None] * np.array((19, 29, 70.)), a)
+    # The room's floor, dark, with the table's shadow.
+    edge = np.clip((1 - far) * 120 + .5, 0, 1)[..., None]
+    a = a * .82 * edge + np.array((9, 9, 20.)) * (1 - edge)
+    y, x = np.mgrid[:H, :W]
+    for w, h in ((138, 41), (131, 38)):
+        r = np.hypot((x + .5 - 320) / w, (y + .5 - 135) / h)
+        ring = np.abs(r - 1) * np.hypot((x + .5 - 320) / r, (y + .5 - 135) / r) < (1 if w > 135 else .75)
+        a[ring] = (118, 82, 38)
+        cloth_ &= ~ring
+    return table(a, cloth_, ("navy", "night"), [(aged(arched("LIAR'S DICE", 13, (320, 135), (160, 51.5), 1.1)), W / 2, H / 2)])
+
+
+def big_six():
+    """The ballroom's burgundy damask behind the wheel, and the green betting counter in front of it."""
+    a = frame(TABLES / "table-baccarat.png", 56, .8)
+    for y0, y1 in ((0, 21), (H - 22, H)):
+        plain_rail(a, (300, y0, 340, y1), dx=40)
+    # Baccarat's outer seats reach into the corners that stay.
+    for x0, x1 in ((24, 84), (W - 84, W - 24)):
+        plain_rail(a, (x0, 262, x1, 330), dy=-68)
+    a, bare = cloth(a, (12, 40, 26), (13, 13, 13, 14), corners(38, 37), turn=(38, 37))
+    a, bare = deep_rails(a, bare, 17, 22, cut=100)
+    wall = load("materials/manor-wall.png")
+    top = 200
+    strip = reduce(wall.crop((0, 40, wall.width, 40 + round(top * 3.2))), 320, top).convert("RGB")
+    damask = np.tile(np.asarray(strip).astype(float), (1, 2, 1)) @ np.array([.3, .59, .11])
+    # Darker toward the ceiling, so that the score reads and the wheel stands out.
+    a[:top] = ((damask / np.median(damask)) ** .5 * np.linspace(.7, 1, top)[:, None])[..., None] * np.array((54, 10, 22.))
+    # The counter's polished edge, and its shadow on the cloth.
+    lip = reduce(load("materials/banister-wood.png").crop((0, 270, 1200, 400)), W, 9).convert("RGB")
+    a[top:top + 9] = np.asarray(lip)
+    a[top + 9:top + 13] *= np.array([.45, .6, .75, .9])[:, None, None]
+    bare[:top] = True
+    bare[top:top + 13] = False
+    felt = table(a, bare, ("felt", "teal"), [])
+    out = np.asarray(felt).copy()
+    out[:top] = snap(a[:top], ("rose", "red"))
+    return Image.fromarray(out, "RGB")
+
+
+def video_poker():
+    return slots()
+
+
 FELTS = {
+    "baccarat": baccarat, "chemin-de-fer": chemin_de_fer, "three-card-poker": three_card_poker, "stud": stud, "chuck-a-luck": chuck_a_luck,
+    "liars-dice": liars_dice, "big-six": big_six, "video-poker": video_poker,
     "bridge": bridge, "hearts": hearts, "euchre": euchre, "canasta": canasta, "gin-rummy": gin_rummy, "rat-screw": rat_screw, "durak": durak,
     "craps": craps, "slots": slots,
 }

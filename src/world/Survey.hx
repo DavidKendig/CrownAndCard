@@ -7,7 +7,7 @@ import world.GridMap.Sector;
 typedef SurveyedRoom = {
 	var name:String;
 
-	/** Below ground, ground floor or above: -1, 0 or 1. **/
+	/** Which floor it's on: 0 is the ground floor, 1 the one above it, -1 the one below. **/
 	var storey:Int;
 
 	/** Outline of its cells. **/
@@ -33,6 +33,9 @@ typedef SurveyedRoom = {
 
 	/** Meters on foot from the map's start, or null if you can't walk there. **/
 	var walk:Null<Float>;
+
+	/** Not a room to list: a dumbwaiter's shaft, or a secret room that mustn't be given away. **/
+	@:optional var unlisted:Bool;
 }
 
 /**
@@ -45,23 +48,82 @@ class Survey {
 	final level:Level;
 	final map:GridMap;
 
-	/** The room of each cell, per storey (index `(storey + 1) * cells + cell`), or null. **/
+	/** How high each floor is, from the lowest to the highest, and which of them is the ground floor. **/
+	final levels:Array<Float>;
+
+	final ground:Int;
+
+	/** The lowest and the highest floor with rooms on them, counted from the ground floor. **/
+	public var lowest(get, never):Int;
+
+	public var highest(get, never):Int;
+
+	/** The room of each cell, floor by floor from the lowest (see `key`), or null. **/
 	final owner:Array<Null<SurveyedRoom>>;
 
 	/** Meters on foot to each cell of each storey, once `measureWalks` has run. **/
 	var far:Array<Float> = [];
 
-	public static function storeyOf(floorZ:Float):Int return floorZ < -1 ? -1 : floorZ > 2 ? 1 : 0;
+	/** Rooms whose floors are closer together than this are on the same floor of the house. **/
+	static inline var SPLIT = 1.8;
 
-	public static function storeyName(storey:Int):String return storey < 0 ? "Cellar" : storey > 0 ? "Upper floor" : "Ground floor";
+	/** Which floor a height is on, for someone's feet or a room's floor. Halfway up the stairs the next one begins. **/
+	public function storeyOf(z:Float):Int {
+		var i = 0;
+		while (i < levels.length - 1 && z > (levels[i] + levels[i + 1]) / 2) i++;
+		return i - ground;
+	}
+
+	/** Whether a curved flight or landing is on a floor, or leads to it. **/
+	public function touches(a:GridMap.Arc, storey:Int):Bool
+		return storey >= storeyOf(Math.min(a.z0, a.z1)) && storey <= storeyOf(Math.max(a.z0, a.z1));
+
+	/** What the map calls a floor: the name of the storey most of its cells are painted on. **/
+	public function storeyName(storey:Int):String {
+		if (storey == 0) return "Ground floor";
+		var best = storey < 0 ? "Cellar" : "Upper floor", most = 0, sectors = [for (s in level.data.sectors) s.key => s];
+		if (level.data.storeys != null) for (plan in level.data.storeys) {
+			var cells = 0;
+			for (row in plan.rows) for (i in 0...row.length) {
+				var s = sectors.get(row.charAt(i));
+				if (s != null && storeyOf(s.floorZ) == storey) cells++;
+			}
+			if (cells <= most) continue;
+			most = cells;
+			best = plan.name;
+		}
+		return best;
+	}
+
+	inline function get_lowest():Int return -ground;
+
+	inline function get_highest():Int return levels.length - 1 - ground;
+
+	/** The heights most cells of each floor are at. Zero is always one of them. **/
+	static function floorsOf(map:GridMap):Array<Float> {
+		var heights:Array<{z:Float, cells:Int}> = [];
+		for (cy in 0...map.height) for (cx in 0...map.width) for (s in map.stackAt(cx, cy)) {
+			var known = Lambda.find(heights, h -> h.z == s.floorZ);
+			if (known == null) heights.push({z: s.floorZ, cells: 1}) else known.cells++;
+		}
+		heights.sort((a, b) -> b.cells - a.cells);
+		var found = [0.];
+		for (h in heights) if (!Lambda.exists(found, z -> Math.abs(z - h.z) < SPLIT)) found.push(h.z);
+		found.sort(Reflect.compare);
+		return found;
+	}
 
 	public function new(level:Level) {
 		this.level = level;
 		map = level.map;
-		owner = [for (_ in 0...map.width * map.height * 3) null];
-		for (storey in [0, 1, -1]) for (cy in 0...map.height) for (cx in 0...map.width) {
+		levels = floorsOf(map);
+		ground = levels.indexOf(0);
+		owner = [for (_ in 0...map.width * map.height * levels.length) null];
+		var order = [for (i in 0...levels.length) i - ground];
+		order.sort((a, b) -> Std.int(Math.abs(a) - Math.abs(b)) * 2 + (a < b ? 1 : -1)); // the ground floor first, then up before down
+		for (storey in order) for (cy in 0...map.height) for (cx in 0...map.width) {
 			var s = sectorOn(cx, cy, storey);
-			if (s != null && owner[key(cx, cy, storey)] == null) flood(cx, cy, storey, s.name);
+			if (s != null && owner[key(cx, cy, storey)] == null) flood(cx, cy, storey, s);
 		}
 		for (f in level.data.fixtures) if (f.type == "gameTable") {
 			var s = GameTables.get(f.game), room = at(f.x, f.y, f.z == null ? 0 : f.z);
@@ -80,7 +142,7 @@ class Survey {
 		}
 	}
 
-	inline function key(cx:Int, cy:Int, storey:Int):Int return ((storey + 1) * map.height + cy) * map.width + cx;
+	inline function key(cx:Int, cy:Int, storey:Int):Int return ((storey + ground) * map.height + cy) * map.width + cx;
 
 	public function sectorOn(cx:Int, cy:Int, storey:Int):Null<Sector> {
 		for (s in map.stackAt(cx, cy)) if (storeyOf(s.floorZ) == storey) return s;
@@ -95,18 +157,19 @@ class Survey {
 
 	/** The room holding a cell on a storey. **/
 	public function on(cx:Int, cy:Int, storey:Int):Null<SurveyedRoom> {
-		if (cx < 0 || cy < 0 || cx >= map.width || cy >= map.height) return null;
+		if (cx < 0 || cy < 0 || cx >= map.width || cy >= map.height || storey < lowest || storey > highest) return null;
 		var r = owner[key(cx, cy, storey)];
 		return r != null && isRoom(r) ? r : null;
 	}
 
 	/** Doorways and archways are one cell deep. **/
-	static inline function isRoom(r:SurveyedRoom):Bool return r.x1 - r.x0 > 1 && r.y1 - r.y0 > 1;
+	static inline function isRoom(r:SurveyedRoom):Bool return r.unlisted != true && r.x1 - r.x0 > 1 && r.y1 - r.y0 > 1;
 
-	function flood(cx:Int, cy:Int, storey:Int, name:String):Void {
-		var room:SurveyedRoom = {
+	function flood(cx:Int, cy:Int, storey:Int, first:Sector):Void {
+		var name = first.name, room:SurveyedRoom = {
 			name: name, storey: storey, x0: cx, y0: cy, x1: cx + 1, y1: cy + 1, area: 0, tall: 0, spot: null, stations: [], gap: null, walk: null
 		};
+		if (level.isShaft(first) || level.hides(first)) room.unlisted = true;
 		var open = [{x: cx, y: cy}];
 		owner[key(cx, cy, storey)] = room;
 		while (open.length > 0) {
@@ -171,7 +234,7 @@ class Survey {
 		so locked-off rooms stay null.
 	**/
 	public function measureWalks():Void {
-		far = [for (_ in 0...map.width * map.height * 3) Math.POSITIVE_INFINITY];
+		far = [for (_ in 0...map.width * map.height * levels.length) Math.POSITIVE_INFINITY];
 		var sx = Math.floor(level.data.start.x) + .5, sy = Math.floor(level.data.start.y) + .5;
 		var queue = [{x: sx, y: sy, z: map.floorAt(sx, sy, level.startFeetZ()), d: 0.}], next = 0;
 		far[slot(sx, sy, queue[0].z)] = 0;
@@ -195,8 +258,8 @@ class Survey {
 		}
 	}
 
-	/** Which storey a height belongs to for walking. Stairs pass from one to the other half way up. **/
-	inline function slot(x:Float, y:Float, z:Float):Int return key(Math.floor(x), Math.floor(y), z < -1.6 ? -1 : z > 2.4 ? 1 : 0);
+	/** A cell's place in `far`, on the floor a height belongs to. **/
+	inline function slot(x:Float, y:Float, z:Float):Int return key(Math.floor(x), Math.floor(y), storeyOf(z));
 
 	/** Meters on foot from the start to a cell, or null if it can't be walked to. Needs `measureWalks`. **/
 	public function walkTo(x:Float, y:Float, z:Float):Null<Float> {

@@ -74,9 +74,6 @@ class FixtureArt {
 				case "gameTable":
 					var station = GameTables.get(f.game);
 					if (station != null) GameTableArt.build(decals, station, f.x, f.y, f.facing, room, visibility, floor);
-				case "gardenChess":
-					mesh.enter(map, room);
-					GardenChessArt.build(mesh, f.x, f.y, shade, floor);
 				case "target":
 					// A thick straw boss leaning on its stand: painted rings toward the archer, coils behind.
 					mesh.enter(map, room);
@@ -96,8 +93,17 @@ class FixtureArt {
 			if (!hxd.Res.loader.exists(path)) continue; // MapData.check has already said so
 			// Wall pictures belong to the room in front of them.
 			var room = map.roomAt(d.x + Math.cos(angle) * .3, d.y + Math.sin(angle) * .3, d.z + .05);
-			if (d.flat == true) decals.flat(path, d.x, d.y, d.z, d.w, d.h, angle, map.roomAt(d.x, d.y, d.z), visibility);
-			else decals.wall(path, d.x, d.y, d.z, d.w, d.h, angle, room, visibility, HouseWindows.painted(map, d) != null);
+			if (d.flat == true) {
+				decals.flat(path, d.x, d.y, d.z, d.w, d.h, angle, map.roomAt(d.x, d.y, d.z), visibility);
+				continue;
+			}
+			var hole = HouseWindows.behindPicture(map, d);
+			if (hole == null) decals.wall(path, d.x, d.y, d.z, d.w, d.h, angle, room, visibility, HouseWindows.painted(map, d) == null ? null : Painted);
+			else {
+				// Close against the wall, so that the hole never shows past the frame.
+				var at = hole.at + hole.inward * HouseWindows.STANDS_OFF;
+				decals.wall(path, hole.axis == 0 ? at : d.x, hole.axis == 0 ? d.y : at, d.z, d.w, d.h, angle, room, visibility, Clear);
+			}
 		}
 		return built;
 	}

@@ -31,6 +31,8 @@ class BridgeTableUI extends h2d.Object {
 	final faces:CardFaces;
 	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
+	final handHits:Array<h2d.Interactive> = [];
+	final scoreStrip:h2d.Bitmap;
 	final scoreText:h2d.Text;
 	final plates:Array<h2d.Text>;
 	final message:h2d.Text;
@@ -56,13 +58,21 @@ class BridgeTableUI extends h2d.Object {
 		this.rng = rng;
 		tableArt = new TableSurface("bridge", this);
 		cardLayer = new h2d.Object(this);
+		for (i in 0...Bridge.HAND_SIZE) {
+			var hit = new h2d.Interactive(CardFaces.W, CardFaces.H, this);
+			hit.cursor = Button;
+			hit.onOver = _ -> cursor = i;
+			hit.onClick = _ -> if (i < game.hands[game.turn].length) clickedCard = game.hands[game.turn][i];
+			handHits.push(hit);
+		}
+		scoreStrip = TableKit.strip(this);
 		scoreText = TableKit.text(this, TableKit.CREAM);
 		plates = [for (_ in 0...4) TableKit.text(this, TableKit.CREAM)];
 		message = TableKit.text(this, TableKit.GOLD);
 		panel = new h2d.Graphics(this);
 		panelTitle = TableKit.text(this, TableKit.GOLD);
 		panelBody = TableKit.text(this, TableKit.CREAM);
-		choices = new ChoiceRow(this, true);
+		choices = new ChoiceRow(this);
 		choices.onChoose = choose;
 		hints = new HintBar(this);
 	}
@@ -73,6 +83,7 @@ class BridgeTableUI extends h2d.Object {
 	public function sit():Void {
 		game.newGame();
 		confirmLeave = false;
+		actions = [];
 		deal();
 		started = true;
 	}
@@ -106,7 +117,7 @@ class BridgeTableUI extends h2d.Object {
 						game.bid(game.turn, call.level, call.strain);
 					} else {
 						note = '${NAMES[game.turn]} passes.';
-						game.pass(game.turn);
+						pass(game.turn);
 					}
 				});
 				else {
@@ -123,6 +134,7 @@ class BridgeTableUI extends h2d.Object {
 				title = over ? (game.winner == 0 ? "YOU WIN" : "THE VASQUEZ TWINS WIN") : 'HAND ${game.handNumber}';
 				body = summary();
 				opts = [over ? "New game" : "Next hand", "Leave table"];
+				note = "";
 		}
 		clickedCard = null;
 
@@ -187,8 +199,8 @@ class BridgeTableUI extends h2d.Object {
 		}
 		if (legal.indexOf(hand[cursor]) < 0 && legal.length > 0) cursor = hand.indexOf(legal[0]);
 		var pick = clickedCard != null ? clickedCard : input.confirm ? hand[cursor] : null;
-		if (pick != null && legal.indexOf(pick) >= 0) play(acting, pick);
 		note = acting == game.dummy ? "Play from the dummy." : game.trick.length == 0 ? "Your lead." : "Your play.";
+		if (pick != null && legal.indexOf(pick) >= 0) play(acting, pick); // which clears the note
 		items.push({glyph: Confirm, label: "Play card"});
 		items.push({glyph: null, label: InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"});
 	}
@@ -200,16 +212,44 @@ class BridgeTableUI extends h2d.Object {
 		act();
 	}
 
+	/** Passes, and tells what was settled if that was the last call. **/
+	function pass(seat:Int):Void {
+		game.pass(seat);
+		if (game.phase != Playing) return;
+		note = game.dummy == 0 ? "The Colonel plays both hands: yours is the dummy."
+			: '${NAMES[game.declarer]} ${game.declarer == 0 ? "declare" : "declares"} ${game.contractLevel}${strainLabel(game.contractStrain)}.';
+	}
+
 	function play(seat:Int, card:Card):Void {
-		var before = game.tricksPlayed;
+		var before = game.tricksPlayed, by = game.controllerOf(seat);
 		game.play(seat, card);
+		note = by == 0 ? "" : '${NAMES[by]} plays ${cardName(card)}${seat == game.dummy ? " from the dummy" : ""}.';
 		if (game.tricksPlayed != before) hold = TRICK_HOLD_SECONDS;
 		timer = 0;
 	}
 
+	static function cardName(c:Card):String {
+		var rank = switch c.rank {
+			case Card.JACK: "jack";
+			case Card.QUEEN: "queen";
+			case Card.KING: "king";
+			case Card.ACE: "ace";
+			case r: Std.string(r);
+		}
+		var suit = switch c.suit {
+			case Clubs: "clubs";
+			case Diamonds: "diamonds";
+			case Hearts: "hearts";
+			case Spades: "spades";
+		}
+		return 'the $rank of $suit';
+	}
+
 	function choose(i:Int):Void {
+		var label = actions[i];
+		if (label == null) return;
+		actions = []; // one choice to a row: a second click before the next frame would act on a table that has moved on
 		if (confirmLeave || game.phase == HandOver || game.phase == GameOver) {
-			var label = actions[i];
 			switch label {
 				case "Stay": confirmLeave = false;
 				case "Leave", "Leave table": onLeave();
@@ -223,15 +263,15 @@ class BridgeTableUI extends h2d.Object {
 		}
 		switch mode {
 			case Menu:
-				if (actions[i] == "Bid") mode = PickLevel else if (actions[i] == "Pass") game.pass(0);
+				if (label == "Bid") mode = PickLevel else if (label == "Pass") pass(0);
 			case PickLevel:
-				if (actions[i] == "Cancel") mode = Menu;
+				if (label == "Cancel") mode = Menu;
 				else {
-					pendingLevel = Std.parseInt(actions[i]);
+					pendingLevel = Std.parseInt(label);
 					mode = PickStrain;
 				}
 			case PickStrain:
-				if (actions[i] == "Cancel") mode = Menu;
+				if (label == "Cancel") mode = Menu;
 				else {
 					var strains = legalStrains(pendingLevel);
 					game.bid(0, pendingLevel, strains[i]);
@@ -254,33 +294,44 @@ class BridgeTableUI extends h2d.Object {
 		scoreText.text = 'Us ${game.scores[0]}   Them ${game.scores[1]}' + (game.phase == Playing ? '   ·   ${game.contractLevel}${strainLabel(game.contractStrain)} by ${NAMES[game.declarer]}' : "");
 		scoreText.x = Math.round(w / 2 - scoreText.textWidth / 2);
 		scoreText.y = 4;
+		TableKit.fitStrip(scoreStrip, scoreText, w / 2);
 	}
+
+	function count(seat:Int):String return game.hands[seat].length == 1 ? "1 card" : '${game.hands[seat].length} cards';
 
 	function drawCards(w:Int, cx:Float):Void {
 		cardLayer.removeChildren();
 		var back = faces.back();
-		var dummyRevealed = game.phase == Playing;
+		var myTurn = game.phase == Playing && game.controllerOf(game.turn) == 0 && hold <= 0 && !confirmLeave;
+		for (hit in handHits) hit.visible = false;
+		// The dummy goes face up once the opening lead is on the table, for everyone to see.
+		var exposed = game.phase == Playing && game.tricksPlayed + game.trick.length > 0 ? game.dummy : -1;
 		for (seat in [1, 2, 3]) {
 			var n = game.hands[seat].length;
-			var faceUp = dummyRevealed && seat == game.dummy;
-			if (seat == 2) {
-				var x0 = cx - (CardFaces.W + (n - 1) * (faceUp ? 16 : 6)) / 2;
-				for (i in 0...n) bitmap(faceUp ? faces.face(game.hands[2][i]) : back, x0 + i * (faceUp ? 16 : 6), -34);
+			if (seat == exposed) {
+				if (seat == 2) fan(game.hands[2], cx - (CardFaces.W + (n - 1) * 16) / 2, 44, 16, 6, myTurn && game.turn == 2);
+				else {
+					var x0 = seat == 1 ? TableSurface.inset(w) : w - TableSurface.inset(w) - CardFaces.W - 6 * 14;
+					for (i in 0...n) bitmap(faces.face(game.hands[seat][i]), x0 + (i % 7) * 14, i < 7 ? 36 : 58);
+				}
+			} else if (seat == 2) {
+				var x0 = cx - (CardFaces.W + (n - 1) * 6) / 2;
+				for (i in 0...n) bitmap(back, x0 + i * 6, -34);
 			} else {
 				var y0 = 150 - (CardFaces.H + (n - 1) * 6) / 2;
 				for (i in 0...n) bitmap(back, seat == 1 ? -26.0 : w - 14.0, y0 + i * 6);
 			}
 		}
-		plates[2].text = '${NAMES[2]}${game.dummy == 2 ? " (dummy)" : ""}   ${game.hands[2].length} cards';
+		plates[2].text = '${NAMES[2]}${game.dummy == 2 ? " (dummy)" : ""}   ${count(2)}';
 		plates[2].x = Math.round(cx - plates[2].textWidth / 2);
 		plates[2].y = 26;
-		plates[1].text = '${NAMES[1]}\n${game.hands[1].length} cards';
+		plates[1].text = '${NAMES[1]}\n${count(1)}${game.dummy == 1 ? " (dummy)" : ""}';
 		plates[1].x = TableSurface.inset(w);
 		plates[1].y = 118;
-		plates[3].text = '${NAMES[3]}\n${game.hands[3].length} cards';
+		plates[3].text = '${NAMES[3]}\n${count(3)}${game.dummy == 3 ? " (dummy)" : ""}';
 		plates[3].x = w - TableSurface.inset(w) - plates[3].textWidth;
 		plates[3].y = 118;
-		plates[0].text = '${NAMES[0]}   ${game.hands[0].length} cards';
+		plates[0].text = '${NAMES[0]}${game.dummy == 0 ? " (dummy)" : ""}   ${count(0)}';
 		plates[0].x = Math.round(cx - plates[0].textWidth / 2);
 		plates[0].y = 214;
 		for (s in 0...4) {
@@ -288,23 +339,29 @@ class BridgeTableUI extends h2d.Object {
 			plates[s].textColor = active && hold <= 0 ? TableKit.GOLD : TableKit.CREAM;
 		}
 
-		if (game.phase == Playing) {
-			var spots = [{x: cx - 20, y: 134.0}, {x: cx - 80, y: 90.0}, {x: cx - 20, y: 44.0}, {x: cx + 40, y: 90.0}];
+		if (game.phase == Playing || hold > 0) {
+			// Partner's card lies lower while the dummy's hand is fanned above it.
+			var spots = [{x: cx - 20, y: 134.0}, {x: cx - 80, y: 90.0}, {x: cx - 20, y: exposed == 2 ? 66.0 : 44.0}, {x: cx + 40, y: 90.0}];
 			for (p in (hold > 0 ? game.lastTrick : game.trick)) bitmap(faces.face(p.card), spots[p.seat].x, spots[p.seat].y);
 		}
 
-		var acting = game.phase == Playing ? game.turn : 0;
-		var hand = game.hands[acting];
-		var myTurn = game.phase == Playing && game.controllerOf(game.turn) == 0 && hold <= 0;
-		var legal = myTurn ? game.legalPlays(acting) : [];
-		if (game.phase == Playing && !myTurn && acting != 0) return; // not our hand to see or act on right now
+		var hand = game.hands[0];
 		var step = Math.min(22, (w - 40 - CardFaces.W) / Math.max(1, hand.length - 1));
-		var x0 = cx - (CardFaces.W + step * (hand.length - 1)) / 2;
+		fan(hand, cx - (CardFaces.W + step * (hand.length - 1)) / 2, 234, step, 8, myTurn && game.turn == 0);
+	}
+
+	/** A hand face up. When it's the one to `play` from, the chosen card lifts, cards that can't be played are dimmed, and the mouse can pick one. **/
+	function fan(hand:Array<Card>, x0:Float, y:Float, step:Float, lift:Int, play:Bool):Void {
+		var legal = play ? game.legalPlays(game.turn) : [];
 		for (i in 0...hand.length) {
-			var c = hand[i];
-			var lifted = myTurn && i == cursor;
-			var b = bitmap(faces.face(c), x0 + i * step, lifted ? 226 : 234);
-			if (myTurn && legal.indexOf(c) < 0) b.color.set(.5, .5, .55);
+			var b = bitmap(faces.face(hand[i]), x0 + i * step, play && i == cursor ? y - lift : y);
+			if (!play) continue;
+			if (legal.indexOf(hand[i]) < 0) b.color.set(.5, .5, .55);
+			var hit = handHits[i];
+			hit.visible = true;
+			hit.x = b.x;
+			hit.y = b.y;
+			hit.width = i == hand.length - 1 ? CardFaces.W : step;
 		}
 	}
 
@@ -313,7 +370,7 @@ class BridgeTableUI extends h2d.Object {
 		var visible = title != "";
 		panelTitle.visible = panelBody.visible = visible;
 		if (!visible) {
-			choices.layout(cx, 300, 140);
+			choices.layout(cx, 300);
 			return;
 		}
 		panelTitle.text = title;
@@ -328,7 +385,7 @@ class BridgeTableUI extends h2d.Object {
 		panelBody.maxWidth = pw - 24;
 		panelBody.x = Math.round(cx - panelBody.maxWidth / 2);
 		panelBody.y = top + 24;
-		choices.layout(cx, top + ph - 24, 140);
+		choices.layout(cx, top + ph - 24);
 	}
 
 	function bitmap(tile:h2d.Tile, x:Float, y:Float):h2d.Bitmap {

@@ -187,7 +187,7 @@ This doc only notes where it touches the systems described here. The separate do
 
 ### 4.1 Layout Overview
 
-The manor follows the owner's hand-drawn floor plan (2026-12 redesign, §17.2). It's 98 × 75 m over three storeys, drawn as one map (`res/maps/manor.json`, §13.6). North is up, and the front doors face south.
+The manor follows the owner's hand-drawn floor plan (2026-12 redesign, §17.2). It's 98 × 75 m over four storeys: the ground floor, a second and a third floor, and the wine cellar, drawn as one map (`res/maps/manor.json`, §13.6). North is up, and the front doors face south.
 
 ```mermaid
 flowchart TB
@@ -204,6 +204,10 @@ flowchart TB
   SE["SECURITY"]
   SP["TWO SPARE ROOMS (unassigned)"]
   LI["LIBRARY<br/>Two storeys · 6 card tables · Lift"]
+  SF["SECOND FLOOR HALL<br/>7 offices and conference rooms · 2 bathrooms"]
+  TF["THIRD FLOOR HALL<br/>Master suite · 6 guest rooms, each with a bathroom"]
+  S2["SECRET ROOM (second floor)"]
+  S3["SECRET ROOM (third floor)"]
   DH["DINING HALL"]
   TR["TARGET RANGE"]
   GP["GARDEN PAVILION"]
@@ -231,7 +235,15 @@ flowchart TB
   SA --- DH
   KI -- "stairs down" --- WC
   PG --- LG
-  LI -- "lift" --- LG
+  LI -- "lift, floors 1 and 2" --- LG
+  PG --- SF
+  SF == "back stairs" ==> TF
+  SF -- "elevator, floors 2 and 3" --- TF
+  KI -. "dumbwaiter" .- WC
+  KI -. "dumbwaiter" .- SF
+  KI -. "dumbwaiter" .- TF
+  SF -. "dumbwaiter" .- S2
+  TF -. "dumbwaiter" .- S3
   LG --- CB
 ```
 
@@ -242,14 +254,23 @@ flowchart TB
 | Conservatory | 30 × 23 m, 9 m high | 14 m |
 | Main Corridor | 4–6 m wide, 37 m long | 24 m |
 | Library | 29 × 26 m, 9 m high | 46 m |
-| Saloon | 14 × 22 m | 40 m |
+| Saloon | 14 × 22 m | 37 m |
 | Dining Hall | 35 × 14 m, 6 m high | 55 m |
 | Target Range | 40 × 10 m | 58 m |
 | Garden Pavilion | 20 × 10 m | 62 m |
+| Second Floor Hall | 4 m wide, 25 m long | 44 m |
+| Conference Room | 10 × 9 m | 62 m |
+| Board Room | 10 × 13 m | 55 m |
+| Third Floor Hall | 4–6 m wide, 31 m long | 77 m |
+| Master Bedroom | 10 × 10 m, and a 10 × 5 m bathroom | 101 m |
+| Two secret rooms | 10 × 9 m each | By dumbwaiter only |
 
-- **Room to move:** casino stations stand at least 3 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so the far end of the house is about 30 seconds from the front desk.
+- **Second floor (4.5 m up):** offices and conference rooms around a hall that starts at the Portrait Gallery, in the space over the low rooms in the middle of the house. The tall rooms (the Entrance Hall, Ballroom Casino, Conservatory, Library and Dining Hall) keep their full height, and nothing is built over them. It holds the Manager's, Secretary's, Accounts and Records offices, a Conference Room, a Board Room and a Meeting Room, and women's and men's bathrooms.
+- **Third floor (9 m up):** the bedrooms, over the second floor. The Master Bedroom has a master bathroom, and the Ruby, Topaz, Garnet, Emerald, Sapphire and Onyx rooms for guests each have a small one.
+- **Ways up:** the curved stairs and the library's lift run between the ground and second floors. The **back stairs** at the north end of the house climb to the third floor toward the front, and an **elevator** in the hall, 2.6 m square like the library's, runs between the second and third floors. The kitchen's dumbwaiter reaches every floor (§4.2).
+- **Room to move:** casino stations stand at least 2.5 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so most of the ground floor is within 30 seconds of the front desk, and the bedrooms on the third floor within a minute.
 - **Rooms from the first design** (the Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory and Inner Sanctum) aren't on this plan. Their games moved as §4.3 shows. The suit keys, rank unlocks, music and Game Master's table that refer to them (§2.4, §3.3, §4.4, §12.1) still need new homes: open question Q16.
-- **Rooms 0.26.005 added to the first manor** (the bedrooms, the Old Basement and the Midnight Salon) aren't on it either. Their furniture, fixtures and surfaces can be used in custom maps (§13.6).
+- **Rooms 0.26.005 added to the first manor** (its bedrooms, the Old Basement and the Midnight Salon) aren't on it either. Their furniture, fixtures and surfaces can be used in custom maps (§13.6).
 
 ### 4.2 The Entrance Hall (Hub)
 
@@ -257,10 +278,10 @@ flowchart TB
 
 - **Curved twin stairs** climb the round wall on both sides to a 4.5 m landing, with an ivory balustrade, a mahogany rail and a red carpet held by brass rods. Both flights are walkable, and the landing leads to the Portrait Gallery and the rest of the upper floor.
 - **Set dressing:** ivory marble columns and lit stained-glass windows behind the landing, statues on pedestals, lantern posts on the stair ends, and shields and spears on the walls.
-- **Under the landing**, double doors lead to the Main Corridor. Doors west and east lead to the Ballroom Casino and the Conservatory.
+- **Under the landing**, double doors lead to the Main Corridor. **Grand double doors** west and east, 4.4 m high between fluted jambs, stand ajar into the Ballroom Casino and the Conservatory. The way between their leaves is about 2 m wide.
 - **On arrival** the player stands just inside the front doors, facing the hooded, robed Mr. Quill at the front desk. The fountain stands behind him.
 
-- **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away.
+- **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. A browser that cannot close its own tab stops the game and shows a departure screen. The door prompt rearms only after the player steps away. It ignores keys and buttons on the frame it appears.
 - **Current check-in implementation:** interact with Quill using F / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
 - **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The blackjack table uses an authored layout.
@@ -272,9 +293,10 @@ flowchart TB
 
 **The hub's other jobs**, which the first design gave to a separate Rotunda, are spread over the rooms around the hall:
 
-- **The Counting House:** the cashier cage, in the Ballroom Casino, against the Entrance Hall's wall in the corner by the Saloon. Buy-in, cash out and markers (loans).
+- **The Counting House:** the cashier cage, in the Ballroom Casino, against the Entrance Hall's wall in the corner by the Saloon. Buy-in, cash out and markers (loans). The slot machines line the wall between it and the Entrance Hall's doors, more than 2 m clear of the staff door in the cage's end, so the cashier can get out.
 - **The Bar:** Otto the bartender, drinks, gossip and rumors. In the Saloon.
 - **The Band Stage:** in the Ballroom Casino. A diegetic band with sprite musicians who play stings for big moments anywhere in the house.
+- **The Dumbwaiter:** in the kitchen's northeast corner, a wooden car big enough to stand in. It runs from the Wine Cellar past the Kitchen to the halls of the second and third floors, and is the only way into the two secret rooms (§4.5). Use a hatch to call it. Inside, a bell push offers the floors. On the second and third floors, the paneling on its south side slides up into the secret room there, for a rider who steps right up to it. The list of floors never mentions those rooms.
 - **Portrait Gallery:** upstairs, between the landing and the library. Past Crowns, lore and clues. One portrait is scratched out.
 - **Not placed yet** (Q16): the Game Master's table, the Notice Board, the Hall of Mirrors, the Crest Mosaic lift to the Inner Sanctum, and Pemberton's Post.
 
@@ -282,21 +304,21 @@ flowchart TB
 
 | Room | Theme & mood | Games |
 |---|---|---|
-| **Ballroom Casino** | Burgundy damask, marble columns, gilt chandeliers, a bandstand, a cashier's cage, and tall windows onto the storm in both outside walls | Blackjack, Baccarat\*, Three Card Poker\*, Roulette, Craps, Texas Hold'em, Seven-Card Stud\*, Five-Card Draw, Chemin de Fer\*, Liar's Dice\*, Chuck-a-luck\*, Big Six Wheel\*, Slots, Video Poker\*, Classic Mahjong, Riichi Mahjong |
+| **Ballroom Casino** | Burgundy damask, marble columns, gilt chandeliers, a bandstand, a cashier's cage, and tall windows onto the storm in both outside walls | Blackjack, Baccarat, Three Card Poker, Roulette, Craps, Texas Hold'em, Seven-Card Stud, Five-Card Draw, Chemin de Fer, Liar's Dice, Chuck-a-luck, Big Six Wheel, Slots, Video Poker, Classic Mahjong, Riichi Mahjong |
 | **Library** | Two storeys of books, a gallery and a lift, hushed | Euchre, Hearts, Spades, Bridge, Canasta, Gin Rummy |
 | **Saloon** | Dark paneling, a long bar, a piano | Go Fish, Slapjack, War, Egyptian Rat Screw, Durak, Solitaire |
-| **Conservatory** | A 9 m glasshouse with a balcony, palms and rain on the glass | Garden games\*: croquet, giant chess, boules, shuffleboard, skittles and quoits |
+| **Conservatory** | A 9 m glasshouse with a balcony, palms and rain on the glass | Garden chess (§6.4). Set out but not open yet\*: croquet, boules, shuffleboard, skittles and quoits |
 | **Target Range** | A 40 m brick gallery with sand underfoot | Practice at five targets with an M16A4, M60, M9 or P90 (§5.6), Archery\* |
-| **Private Party** | Behind two guards, off the ballroom | The multiplayer table (§13.13) |
-| **Dining Hall** | Green silk, two long tables, and curtained windows that flash with the storm | None: dinner and conversation |
+| **Private Party** | Behind two guards, off the ballroom, and roped off until multiplayer is finished | The multiplayer table\* (§13.13) |
+| **Dining Hall** | Green silk, two long tables, and curtained windows that look out on the storm | None: dinner and conversation |
 | **Garden Pavilion** | An open shelter at the back of the house, in the rain | None |
 | **Two spare rooms** | Finished, off the Main Corridor. Claude Van Darn (§8.1) and his chair have the west one to themselves; the east one is empty | Unassigned |
 
-\* The station or set piece stands in the room at its real size, but can't be played yet. Facing a station says so.
+\* The table or set piece stands in the room at its real size, but can't be played yet. A velvet rope across the Private Party's doorway says so when you walk up to it.
 
 **One table per game type in the whole house** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
 
-**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **F** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world pauses, dimmed, behind the seated view (§5.7), and leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
+**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **F** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world goes on, dimmed, behind the seated view (§5.7): only the game menu and the question at the front doors pause it. Leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
 
 ### 4.4 Suit Keys (homage to Build's colored keycards) (DRAFT)
 
@@ -312,6 +334,9 @@ Keys are **never gated by random outcomes**. Every key path is deterministic, ba
 ### 4.5 Secrets & Collectibles
 
 - **Secret areas**, counted per room and in total (*"Secrets found: 3/12"*): rotating bookcases, sliding panels, servants' hatches (crouch-crawl), the roof, the wine vault.
+- **The secret rooms:** one on the second floor and one on the third, beside the dumbwaiter's shaft. Only the dumbwaiter opens into them.
+  - **What's in them can be swapped.** Each room is one of a list of types (`world.SecretRooms.TYPES`), which brings its surfaces, furniture, lights and pictures. Both are blank for now. A sample type, the Hidden study, shows how one is made. The game can change a room's type while it runs (`Main.swapSecretRoom`).
+  - **For testing, their walls to the halls are glass** that people walk through (`secretWalls: "clear"` in the map). **Before players get the game this becomes `"solid"`**: change `SECRET_WALLS` in `tools/manor/build_manor.py` and run it. Making a release stops until that's done (`tools/check_secret_walls.ps1`). In custom maps, Haxen's "Solid, for players" does the same. Then the halls show an ordinary wall, and the floor plan leaves the rooms out.
 - **The Deck of Secrets:** 52 hidden playing cards scattered through the manor. Completing a suit unlocks a cosmetic card back. Completing the deck unlocks a lore ending.
 - **Lore pages ("Ciphers"):** the Order's history, told through portraits, letters and ledgers.
 - **Clockwork gears**, needed for the ♦ key.
@@ -343,8 +368,8 @@ A Build-style automap overlay drawn like an **architect's floor-plan sketch** on
 A way to walk the house and judge whether it's big enough. **F4** switches it on and off during play, the `walk=1` option starts in it (native and web), and the launcher's MAP menu has **Walk through it now**.
 
 - **Room card:** the room's name, size, height and floor area, how many game tables it holds and the smallest gap between them, the distance to the wall ahead and from side to side, and the distance walked and time taken.
-- **Floor plan (Tab, or Back on a controller):** every room on the ground floor, upstairs and in the cellar, with its size and walking distance from the front desk. Left and Right change floors. Choose a room to stand in it, or click anywhere on the plan. Rooms a custom map puts higher or deeper than that aren't on the plan yet.
-- **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and X go up and down). C hides the guests, and T restarts the distance and time.
+- **Floor plan (Tab, or Back on a controller):** every room on every floor, with its size and walking distance from the front desk. Left and Right change floors. Choose a room to stand in it, or click anywhere on the plan. Secret rooms are only on it while their walls are glass.
+- **Keys:** V walks at 1×, 2× or 4× speed. G is ghost mode, which passes through walls (R and X go up and down). C hides the guests, and T restarts the distance and time. In or near a secret room with a glass wall, N puts the next type in it (§4.5).
 
 ---
 
@@ -360,7 +385,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 
 - **Layout grid: 360 lines.** Every screen is laid out in grid units, 360 down and as many across as the shape of the picture gives: 640 at 16:9, 576 at 16:10, 840 at 21:9.
 - **Render resolution: 480 lines, or 720** (a setting, §11.4). The world, the hands, the HUD, the menus, the tables and the text are all drawn into one frame that tall (`render.LowResView`). Changing it moves nothing; it only makes the pixels finer.
-- **The frame goes to the screen** with nearest-neighbor sampling. Fullscreen fills the screen at its own shape. A window always shows 16:9, at a whole number of screen pixels per grid unit once there's room for two, or as large as fits (the *Pixel scaling* setting).
+- **The frame goes to the screen** with nearest-neighbor sampling. Fullscreen fills the screen at its own shape, down to 4:3; a narrower one, such as a monitor on its side, gets a 4:3 picture as wide as the screen, with black above and below. A window always shows 16:9, at a whole number of screen pixels per grid unit once there's room for two, or as large as fits (the *Pixel scaling* setting).
 - **One pixel grid:** nothing reaches the screen except through the frame, so on-screen pixels are always the same size. No mixels.
 - **Art follows the resolution** (`render.Resolution`). Pictures with a high-resolution source are redrawn from it for the frame's own pixels, when they load and whenever the setting changes. Art drawn by hand in grid pixels (the font, the button glyphs, the card indices) only grows in whole steps: one pixel to a dot at 480 lines, two at 720.
 - **Authored texel density:** **64 texels per meter** for environments and world sprites, and twice that at 720 lines where the source has it. A 1.75 m guest is about 112 texels tall. Closer than about 5 m, texels grow chunky, which is the intended Build look.
@@ -392,7 +417,7 @@ A way to walk the house and judge whether it's big enough. **F4** switches it on
 - **Light sprites:** light sources lower the shade value in their radius. Flicker is animated by shade offsets.
 - **Lightning:** 15 more shade tables, one per flash level, hold the same colors under a hard cold light, so a strike stays inside the palette too. The light comes from the bolt's own direction (`world.StormLight`).
   - It falls through windows, glass walls, glass roofs and open sides in the shape of their panes. Columns and slim pillars throw their shadows across the floor and walls, and things standing against it are left in silhouette.
-  - A window that's only a picture on an outside wall, like the Dining Hall's, lets it in too: its glass lights up with the sky, and the panes fall across the tables.
+  - A window that's a picture on an outside wall, like the Dining Hall's, lets it in too, and the panes fall across the tables. The picture keeps its curtains, frame and leading, but its glass is cut out and the wall is open behind it, so the real storm and grounds show through. Where the wall can't be opened, the painted glass stays and lights up with the sky.
   - A room is lit only by the openings it can see, storey by storey. The hall's windows don't light the room behind its wall, or the cellar under its floor.
 - **Palette variants per room:** warm-candle, cool-moonlight and green-felt tints, applied as alternate LUT sets (like Build's per-sector palettes).
 - **Optional ordered dithering** between shade steps (a setting). Off by default.
@@ -456,7 +481,9 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 3. **Hands layer:** held cards and chip pushes (§5.6).
 4. **UI layer:** bet spots, totals, the action bar, and an optional "table summary" strip for accessibility.
 
-**Rotating pixel art** (the roulette wheel, Big Six) uses pre-rendered rotation frames, or RotSprite-style rotation baked at build time. Never live arbitrary rotation, which shimmers.
+**Rotating pixel art** never turns finished pixels, which shimmers. The Big Six wheel is sampled again from its larger painting for every frame, at the frame's own pixels, averaged over the way it has just turned, and then snapped to the palette (`ui.BigSixWheel`). Anything else that rotates does the same, or uses pre-rendered or RotSprite-style frames baked at build time.
+
+**Garden chess** has no seated view: the camera rises over the board in the room, and the world goes on around it (§6.4).
 
 ### 5.8 Character Art Spec & Budget (estimates)
 
@@ -473,7 +500,7 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 
 **Walks keep the standing figure's proportions:** the same height, head, build and colors in every step and from every side. All steps of a view are reduced by the same amount, never fitted to their frame one by one, and the distance walked sets the step, so the feet don't slide (`tools/build_walk.py`, `world.GuestWalkPath`).
 
-**Guests on their rounds** (`world.GuestRounds`) follow a route with timed stops. Claude Van Darn uses three eight-row sprite sheets for standing, walking and sitting. He breathes, straightens his tunic and twirls his mustache. When the player approaches, he salutes if standing or nods if seated. Two intermediate poses show him sitting down and rising. The sprite builder (`tools/build_legionnaire.py`) uses the same chair artwork and position for every seated frame.
+**Guests on their rounds** (`world.GuestRounds`) follow a route with timed stops. Claude Van Darn uses four sprite sheets for standing, walking, sitting and talking. He breathes, straightens his tunic and twirls his mustache. When the player approaches, he turns and salutes, then gestures and moves his mouth if the player stays nearby. He nods instead when seated. Two intermediate poses show him sitting down and rising. The sprite builder (`tools/build_claude.py`) uses the same chair artwork and position for every seated frame.
 
 **Cost savers:** mirrored angles, head overlays instead of full-body redraws per expression, front-only dealers, palette-swapped crowd, and modular masks and hats.
 
@@ -482,7 +509,7 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 - Wall and floor textures at 64 texels/m. Typical tiles 64×64, 128×128 or 128×192 (a 3 m wall).
 - A **modular kit per room theme:** walls, trim, doors, windows, and 20–40 props.
 - **Every surface the player can see is painted art**, not a flat color or a drawn pattern: walls, floors, ceilings, furniture fronts and tops, table felts, machines, signs and portraits. New pieces match the existing art: 1990s Victorian-gothic HD pixel painting in burgundy, mahogany, navy, forest green, ivory and antique brass.
-- **From painting to game:** full-size masters and their exact prompts live in `art-source/manor/`. `tools/manor/import_art.py` crops each one to its real size in the house, at 64 texels/m or up to 160 for things seen up close, and snaps it to the master palette. It keeps metal off the brightest golds, which turn olive in shadow. `tools/manor/compose_felts.py` puts the later seated games' felts together from the earlier painted tables, and `compose_tables.py` lays out the card, round and mahjong tables on those felts, so a table in a room shows the same felt the player sits down to. The casino layouts come straight from the importer.
+- **From painting to game:** full-size masters and their exact prompts live in `art-source/manor/`. `tools/manor/import_art.py` crops each one to its real size in the house, at 64 texels/m or up to 160 for things seen up close, and snaps it to the master palette. It keeps metal off the brightest golds, which turn olive in shadow. `tools/manor/compose_felts.py` puts the later seated games' felts together from the earlier painted tables, and `compose_tables.py` lays out the card, round and mahjong tables on those felts, so a table in a room shows the same felt the player sits down to. `compose_seated.py` builds the pieces that can't be part of a felt, because a felt stretches with the window and cards and chips have to line up with them: the bet spots of Three Card Poker and the Video Poker machine with its hold lamps. The casino layouts come straight from the importer.
 - **Two sets of surfaces:** maps with more than 8 lights, like the manor, are lit when they load (§13.6) and use the painted surfaces in `res/manor/`. Small custom maps keep the first manor's pictures (`res/materials/`, or ones drawn in code) under the same names, so older maps look the way they did. The names only the first manor's later rooms used, for the bedroom carpet, the basement metal and the purple salon, have one picture each and work in both.
 - Tables are room-specific props (blackjack arc, craps tub, roulette layout, round poker table, card table).
 
@@ -540,13 +567,13 @@ Every game sits on a common framework:
 | Baccarat | Ballroom Casino | Banking | 1–14 vs house | None | T2 |
 | Hearts | Library | Tricks | 4 | Med | T3 (launch) |
 | Spades | Library | Tricks | 4 (partners) | Med | T3 |
-| Seven-Card Stud | Ballroom Casino | Poker | 2–8 | High | T3 |
+| Seven-Card Stud | Ballroom Casino | Poker | 4 | High | T3 |
 | Five-Card Draw | Ballroom Casino | Poker | 2–6 | Med | T3 |
 | Three Card Poker | Ballroom Casino | Banking | 1–6 vs dealer | None | T3 |
-| Chemin de Fer | Ballroom Casino | Banking | 2–12 | Low–Med | T3 |
+| Chemin de Fer | Ballroom Casino | Banking | 5 | Low–Med | T3 |
 | Video Poker | Ballroom Casino | Machines | 1 | None | T3 |
 | Slots | Ballroom Casino | Machines | 1 | None | Added 2026-09-28 |
-| Liar's Dice | Ballroom Casino | Dice | 2–6 | Med | T3 |
+| Liar's Dice | Ballroom Casino | Dice | 4 | Med | T3 |
 | Big Six Wheel | Ballroom Casino | Wheels | 1–8 | None | T3 |
 | Chuck-a-luck | Ballroom Casino | Dice | 1–6 | None | T3 |
 | *Crown & Card* | Inner Sanctum | Signature | 4 | Med–High | T3 |
@@ -555,10 +582,12 @@ Every game sits on a common framework:
 | War | Saloon | Parlour | 2 | None | Added 2026-09-28 |
 | Solitaire (Klondike) | Saloon | Parlour | 1 | None | Added 2026-09-28 |
 | Gin Rummy | Library | Rummy | 2 | Med | Added 2026-09-28 |
-| Canasta | Library | Rummy | 4 (partners) | Med | Added 2026-09-28 |
+| Canasta | Library | Rummy | 2 | Med | Added 2026-09-28 |
 | Bridge | Library | Tricks | 4 (partners) | High | Added 2026-09-28 |
 | Egyptian Rat Screw | Saloon | Parlour | 4 | Low (reaction times) | Added 2026-09-28 |
 | Durak | Saloon | Beating | 2 | Med | Added 2026-09-28 |
+| Classic Mahjong, Riichi Mahjong | Ballroom Casino | Tiles | 4 | Med | Added 2026-09-28 |
+| Garden Chess | Conservatory | Board | 2 | Med | Added 2026-12-28 |
 | Omaha, Whist, Cribbage, Sic Bo, Pai Gow, Caribbean Stud, Let It Ride, Spanish 21, Bagatelle | various | various | | | T4 (post-launch) |
 
 > **Scope guard:** 18 launch games is ambitious. The **minimum viable launch** is T1 + T2 + Hearts, Spades, Video Poker, Chemin de Fer and *Crown & Card* (11 games). Every room keeps at least one table. The rest can slip to post-launch.
@@ -577,24 +606,27 @@ Every game sits on a common framework:
 - Inside bets: straight, split, street, corner, six-line, basket. Outside bets: dozens, columns, even-money.
 - French call bets (voisins, tiers, orphelins) with a racetrack UI.
 - Croupier "no more bets" timing, the dolly marker, and a number-history board that feeds NPC superstitions about hot and cold numbers.
-- *Implemented (`games.roulette`):* the full bet set above is in the rules engine and covered by `RouletteTest`, including La Partage. The seated table offers a direct clickable 0–36 mat with straight, split, street, corner, six-line, basket and all outside bets. Click 1/5/10/25/50/100/250-Sovereign chips to build an amount, then click a space or boundary to place it. Undo removes the last chip in hand or placement; Clear returns all unspun reservations. Spin is enabled only with placed bets and an empty hand. The layout locks while the existing wheel animation runs, then settles and highlights the winning number. Keyboard/controller users switch between chip tray, layout and actions with Space/X, navigate with arrows/D-pad, and confirm with F/A.
+- *Implemented (`games.roulette`):* the full bet set above is in the rules engine and covered by `RouletteTest`, including La Partage. The seated table offers a direct clickable 0–36 mat with straight, split, street, corner, six-line, basket and all outside bets. Click 1/5/10/25/50/100/250-Sovereign chips to build an amount, then click a space or boundary to place it. Chips put on one space in several goes count as one bet, so La Partage halves the whole amount. Undo removes the last chip in hand or placement; Clear returns all unspun reservations. Spin is enabled only with placed bets and an empty hand. The layout locks while the existing wheel animation runs, then settles and highlights the winning number. Keyboard/controller users switch between chip tray, layout and actions with Space/X, navigate with arrows/D-pad, and confirm with F/A.
 
 **Craps**
 - Pass/Don't Pass, Come/Don't Come, Odds (3-4-5×), Place, Field, Big 6/8, Hardways, Props (Any 7, Any Craps, Yo, Horn, Hi-Lo).
 - **Shooter rotation:** when the dice reach you, you throw them. The flick gesture controls only the animation; the RNG decides the outcome.
 - The stickman calls the game ("Yo-leven!"). Hot rolls draw a crowd.
 - **Dice etiquette:** don't say "seven", keep hands clear, the dice must hit the back wall. "Dark side" (Don't Pass) bettors get side-eye.
-- *Implemented (`games.craps`):* Pass/Don't Pass and Come/Don't Come with 3-4-5x odds, Field, Place (4, 5, 6, 8, 9, 10), Hardways (4, 6, 8, 10), and the props Any Seven, Any Craps, Yo and Hi-Lo, all covered by `CrapsTest`. Big 6/8 and Horn aren't modeled: Place already covers 6 and 8 on better terms, and Horn is just Any Craps plus Yo bet separately. The seated table (in the Ballroom Casino) walks the bet menu one family at a time rather than a mouse-driven layout; the dice are shown resolved, not tumbling.
+- *Implemented (`games.craps`):* Pass/Don't Pass and Come/Don't Come with 3-4-5x odds (up to 6x laid behind the two Don't bets, on any point), all four through one "Odds" line in the menu, Field, Place (4, 5, 6, 8, 9, 10), Hardways (4, 6, 8, 10), and the props Any Seven, Any Craps, Yo and Hi-Lo, all covered by `CrapsTest`. Big 6/8 and Horn aren't modeled: Place already covers 6 and 8 on better terms, and Horn is just Any Craps plus Yo bet separately. The Pass line after the come-out and Come bets with a number are contract bets: walking away gives them up, after a warning, and everything else is returned. Come and Don't Come bets with a number are settled on the come-out too, with Come odds off (handed back either way). Place and Hardway bets are off on the come-out, and the table says so. A Place bet that hits pays its winnings and stays up. Lay odds too small to win a whole Sovereign are refused. The seated table (in the Ballroom Casino) walks the bet menu one family at a time rather than a mouse-driven layout; the dice are shown resolved beside the menu, not tumbling, and the bets on the table are listed below it.
 
 **Baccarat (Punto Banco)**
-- Full automatic third-card tableau, 5% Banker commission tracking.
+- Eight decks. Full automatic third-card tableau. Player and Banker pay 1:1 and push on a tie; Tie pays 8:1.
+- 5% Banker commission, tracked exactly and collected at the end of the shoe or when the player leaves.
 - **Scoreboards:** bead plate and big road. NPCs chase patterns (gambler's-fallacy flavor).
 - The **squeeze** on big bets.
+- *Implemented (`games.baccarat`):* bets of 1–50 on any mix of Player, Banker and Tie, or none, to watch a hand. A fresh shoe burns its first card and as many more as it counts (ten for a ten or a court card). The cut card lies 14 cards from the end; the coup it comes out in is finished and one more is played. Commission is kept in twentieths of a Sovereign and collected in whole Sovereigns, rounded up, so small bets and leaving early can't dodge it. Chips it will take can't be bet. With 25 or more on the Player or the Banker, the player turns that hand's cards, bending a corner up a step at a time; a card can also be turned over at once, or all of them together. The big road runs six rows deep, with dragon's tails and numbered ties. Baroness Ilse follows streaks and doubles after a loss, and Sir Reggie loves the tie; both bet their own chips and never touch the cards. `BaccaratTest` counts every six-card order of the shoe and reproduces the house edges in §7.9.
 
-**Chemin de Fer (the Observatory)**
+**Chemin de Fer**
 - The aristocrats' baccarat: players take turns holding the bank, and the bank passes around the table.
 - Players make some drawing decisions themselves, which gives NPC personalities room to show.
-- One grand table under the dome, with the Order's VIPs.
+- One table in the Ballroom Casino, with five seats.
+- *Implemented (`games.baccarat.CheminDeFer`):* six decks, following [Pagat](https://www.pagat.com/banking/baccarat.html). The banker puts up 5–50. From the banker's right on, each seat may call banco (the whole bank, alone), stake a part, or pass; whoever has just lost a banco to this bank may call it again first (banco suivi). What nobody covers goes back to the banker. The largest stake plays for the punters: it draws on 0–4, stands on 6 and 7 and chooses on 5. If nobody else has bet, as after a banco, it may draw or stand on anything but 0, where it must draw; the house players keep to the table even then. The banker follows the third-card table, except with 3 against a 9 and 5 against a 4, where they choose. A losing bank moves to the right. A winning one keeps its winnings and may be played again or passed on; anything above 50 goes to the banker's purse. The house keeps 5% of a bank's wins in whole Sovereigns rounded up, and what was rounded comes off that seat's next commission. The player sits with Colonel Blythe (always draws on 5, never holds a bank past three wins), Baroness Ilse (big banks, and almost always banco suivi), Valentine Crake (stands on 5, and goes after the player's bank) and Madame Zelenka (small stakes, unreadable). They decide only from what their seat can see, and buy in again when they run out. Leaving with chips on a dealt coup plays it out by the book.
 
 **Texas Hold'em**
 - Table rules: No-Limit cash game. Side pots and all-in run-outs. Show-or-muck choice.
@@ -603,10 +635,24 @@ Every game sits on a common framework:
 - **Tells** (§8.9), table-talk barks, bad-beat reactions.
 - The Society takes no rake.
 
-**Seven-Card Stud / Five-Card Draw:** reuse the poker engine. Five-Card Draw is the kitchen-table game in the Tavern Cellar, with loose, rowdy NPCs.
+**Five-Card Draw** shares Hold'em's no-limit engine. It's the kitchen-table game in the Tavern Cellar, with loose, rowdy NPCs.
+
+**Seven-Card Stud**
+- Table rules: fixed limit, four players, ante 1, bring-in 2, bets of 4 on third and fourth street and 8 from fifth street. Two cards down, four up, one down; the best five of seven win.
+- The Deacon's game: patient, and he remembers every card that was folded.
+- *Implemented (`games.poker.StudTable`):* a sibling of the no-limit engine that shares its hand evaluator and its main and side pots (`Pots`). Rules follow [Pagat](https://www.pagat.com/poker/variants/7stud.html), and Robert's Rules of Poker where Pagat is silent.
+  - **Third street:** the lowest up card brings it in for 2 or completes to 4, and can't fold. The ace is high; suits break ties, clubs lowest, then diamonds, hearts and spades. If everyone just calls, it doesn't act again.
+  - **Later streets:** the best hand showing acts first. Ties go to the first seat from the dealer's left (Pagat uses suits here, Robert's Rules position). An open pair on fourth street lets anyone bet 4 or 8, and after an 8 every raise is 8.
+  - **Raises:** a bet and three raises, not counting the bring-in. There's no limit once two players with chips are left, unless it was already reached.
+  - **All-ins:** half a bet or more counts as a bet; less can be called or completed but doesn't reopen the betting. What nobody can call goes back. A seat too short for the bring-in puts in what it has and the others still pay 2; if it's all in for the ante, the next player opens or folds.
+  - **Showdown:** the last to bet on seventh street shows first, otherwise the first to act, then to the left; players in a side pot show before anyone all in for less. If nobody could bet, the highest hand showing starts. Odd chips go by the highest card, then its suit.
+  - **Buy-in:** 100 Sovereigns from the purse, or all of it down to 10. Below 40 chips the player may buy more between hands. Leaving mid-hand folds, and the stack returns to the purse. NPCs with fewer than 10 chips buy back in.
+  - **AI (§9.2, Normal):** `StudAi` gets a `StudView` with its own cards, every up card it has seen (folded ones too) and the betting. It runs 160 Monte Carlo samples a decision and assumes better down cards for a player who has bet or raised. The Deacon, the Colonel and Crake keep their Hold'em styles and play about 40%, 60% and 50% of their hands.
+  - **Seated view:** the opponents' hands lie side by side along the top, up cards nearer the middle. The player's down cards show the upper part of their face over a card back. At the showdown the hands turn over one by one, unused cards are dimmed and the winner's five are edged in gold.
+  - Covered by `StudTest`, with random hands that check every chip.
 
 *Implemented poker (`games.poker`):*
-- **Engine:** one no-limit engine for both games, with full and short all-in raises (a short all-in doesn't reopen the betting), main and side pots, and odd chips going to the first winner clockwise from the button. A 5-to-7-card evaluator settles every showdown.
+- **Engine:** one no-limit engine for Hold'em and draw, with full and short all-in raises (a short all-in doesn't reopen the betting), main and side pots, and odd chips going to the first winner clockwise from the button. A 5-to-7-card evaluator settles every showdown. Chips nobody called go back to their owner before it, and no one is asked to bet when every other player is all in.
 - **Hold'em:** blinds 1/2, heads-up blinds handled.
 - **Five-card draw** follows [Pagat](https://www.pagat.com/poker/variants/5draw.html): ante 1, the first round starts left of the dealer, and each player exchanges up to three cards. The second round starts with the opener. If everyone checks the first round, the deal is thrown in and the pot carries over.
 - **Buy-in:** 100 Sovereigns from the purse. Leaving mid-hand folds, and the stack returns to the purse. NPCs who go broke buy back in.
@@ -615,7 +661,7 @@ Every game sits on a common framework:
 *Parlour games (`games.parlour`), rules per [Bicycle Cards](https://bicyclecards.com/how-to-play/) with house rules where the printed rules are silent:*
 - **Go Fish:** 5 cards each for four players. Drawing the rank you asked for keeps your turn ("fish your wish"). The NPCs remember who asked for what.
 - **Slapjack:** real-time slaps. NPC reaction times come from the AI stream: Tuppence fast, Reggie slow, and Reggie sometimes slaps a queen or king by mistake. House rules: slapping your own card puts it under the center pile, and if every card ends up in the center with no jack on top, the center is reshuffled and dealt back out.
-- **War:** one card down and one up per war. House rule: a player who runs short in a war turns up their last card, and one with none left loses. Auto-play is available.
+- **War:** one card down and one up per war. House rules: a player who runs short in a war turns up their last card, and one with none left loses; the winner's own cards go under first, then the loser's (the other way round, close to half of all deals never ended). Auto-play is available.
 - **Solitaire (Klondike):** turn one card at a time, unlimited passes through the stock, and foundation cards may come back down. Auto-finish runs once nothing is hidden.
 
 **Euchre**
@@ -623,27 +669,63 @@ Every game sits on a common framework:
 - Table rules: stick the dealer.
 - The NPC partner follows standard conventions ("next", leading trump to a partner who called).
 - **The Twins cheat by signaling.** The player can spot and report them (§2.5).
-- *Implemented (`games.euchre`):* the player (South) partners Colonel Blythe (North) against the Vasquez twins. Bower-aware `effectiveSuit`/`power` drive both following suit and trick strength; stick-the-dealer is enforced (`passBid2` throws if the dealer tries to pass with no bid up). Signal-spotting (§2.5) isn't wired in yet. Seated in the Library.
+- *Implemented (`games.euchre`):* the player (South) partners Colonel Blythe (North) against the Vasquez twins. Bower-aware `effectiveSuit`/`power` drive both following suit and trick strength; stick-the-dealer is enforced (`passBid2` throws if the dealer tries to pass with no bid up). House players bid by a hand-strength threshold tuned by simulation; the makers are euchred in about one hand in five. Signal-spotting (§2.5) isn't wired in yet. Seated in the Library.
 
 **Hearts:** passing rotates left, right, across, then hold. Shoot the moon.
 - *Implemented (`games.hearts`):* four-hand, no partnerships. Passing cycles Left/Right/Across/Hold by hand number; the held hand skips passing entirely. Must open the first trick with the two of clubs, must follow suit, and hearts can't be led until broken (or led because nothing else is held). Shooting the moon (all 26 points in one hand) swings 26 points onto everyone else instead of scoring the shooter. Seated in the Library.
 
 **Gin Rummy**
-- *Implemented (`games.rummy.GinRummy`):* heads-up against the Colonel. `evaluate()` finds the highest-value melding of a hand (3–4 of a rank, or a same-suit run of 3+, ace low with no wrap past king) by bounded backtracking over candidate sets and runs, then sums the rest as deadwood. Knocking needs 10 deadwood points or less; gin (0 deadwood) blocks the opponent from laying off and adds a 25-point bonus. An undercut (the opponent's deadwood is equal to or lower than the knocker's) flips the score to the opponent, +25. First to 100 wins.
+- *Implemented (`games.rummy.GinRummy`):* heads-up against the Colonel. `evaluate()` finds the highest-value melding of a hand (3–4 of a rank, or a same-suit run of 3+, ace low with no wrap past king) by bounded backtracking over candidate sets and runs, then sums the rest as deadwood. Knocking needs 10 deadwood points or less; gin (0 deadwood) blocks the opponent from laying off and adds a 25-point bonus. An undercut (the opponent's deadwood is equal to or lower than the knocker's) flips the score to the opponent, +25. A card taken from the discard pile can't be discarded in the same turn. After a knock the defender's melds and lay-offs are chosen for them, so that the least deadwood is left. First to 100 wins.
 
 **Canasta**
-- *Implemented (`games.canasta.Canasta`):* the player partners the Colonel against a single NPC opponent (deliberately two-handed, not the traditional four). Deliberately simplified scope: no jokers (the card model has no joker card), so only the deuces are wild; no red-three bonus or black-three freeze mechanics, no frozen pile. A meld needs at least as many naturals as wild cards; a canasta is any 7+ card meld (500 points natural, 300 mixed) and going out requires having made at least one. Taking the discard pile needs two natural matches for its top card, or an existing meld of that rank to lay it on.
-- *UI note:* `CanastaTableUI` is menu-driven rather than a card-fan, given scope — melding only offers whole natural-rank groups, not partial or wild-assisted selection through the UI (the engine supports more than the UI currently exposes).
+- *Implemented (`games.canasta.Canasta`):* the player plays alone against the Deacon (deliberately two-handed, not the traditional four). Deliberately simplified scope: no jokers (the card model has no joker card), so only the deuces are wild; no red-three bonus or black-three freeze mechanics, no frozen pile. A meld needs at least as many naturals as wild cards, and a side has only one meld of each rank; more cards of that rank join it. A canasta is any 7+ card meld (500 points natural, 300 mixed), and going out requires at least one. Until a side has a canasta it must keep at least two cards after melding or laying off; with one, melding the last card goes out. A deuce can only be discarded from a hand of nothing but deuces. Taking the discard pile lays its top card down at once, on the meld of its rank or with two natural cards from the hand. If the stock runs out, the hand is scored without the 100 for going out.
+- *UI note:* `CanastaTableUI` is menu-driven rather than a card fan, given scope. Melding offers as many natural cards of a rank as the rules allow, and deuces can be added to a meld one at a time; starting a meld from two naturals and a deuce isn't offered (the engine allows it).
 
 **Bridge**
-- *Implemented (`games.bridge.Bridge`):* the player partners the Colonel against the Vasquez twins, deliberately simplified (real Bridge is post-launch scope per §6.3's T4 list; this is a playable core, not tournament rules). The auction bids a level (1–7) and a strain — clubs, diamonds, hearts, spades, no-trump, ascending — or passes; three passes after a bid closes the auction, four with no bid throws the hand in. No doubling, redoubling, conventions or vulnerability. Whoever named the final bid declares; their partner's hand is the dummy, and the declarer plays both hands (`controllerOf`). Scoring keeps the trick-point scale (20/30 a trick, +10 first trick at no-trump) plus a flat 50-point game bonus, or 50 a trick to the defense for a set contract — no slam or rubber bonuses. First to 700 wins.
+- *Implemented (`games.bridge.Bridge`):* the player partners the Colonel against the Vasquez twins, deliberately simplified (real Bridge is post-launch scope per §6.3's T4 list; this is a playable core, not tournament rules). The auction bids a level (1–7) and a strain — clubs, diamonds, hearts, spades, no-trump, ascending — or passes; three passes after a bid closes the auction, four with no bid throws the hand in. No doubling, redoubling, conventions or vulnerability. Whoever named the final bid declares; their partner's hand is the dummy, and the declarer plays both hands (`controllerOf`). The dummy is laid face up after the opening lead. When the Colonel declares, the player's hand is the dummy and he plays both, and the screen says so. House players bid only as high as their points support. Scoring keeps the trick-point scale (20/30 a trick, +10 first trick at no-trump) plus a flat 50-point game bonus, or 50 a trick to the defense for a set contract — no slam or rubber bonuses. First to 700 wins.
 
 **Egyptian Rat Screw**
-- *Implemented (`games.parlour.EgyptianRatScrew`):* four players (the house rules noted below follow [Bicycle Cards](https://bicyclecards.com/how-to-play/egyptian-rat-screw)). Face cards challenge the next player to beat it within a number of chances (ace 4, king 3, queen 2, jack 1); running out of chances or cards hands the whole pile to the challenger. Any player may slap for doubles, a sandwich (top and third-from-top match), top-bottom (top matches the pile's very first card), or a marriage (king/queen on top); a wrong slap burns a card to the bottom either way, and a player out of cards can still slap back in. Playing cards is turn-based; slapping is real time, timed off the AI stream like Slapjack.
+- *Implemented (`games.parlour.EgyptianRatScrew`):* four players (the house rules noted below follow [Bicycle Cards](https://bicyclecards.com/how-to-play/egyptian-rat-screw)). Face cards challenge the next player to beat it within a number of chances (ace 4, king 3, queen 2, jack 1); running out of chances or cards hands the whole pile to the challenger. Any player may slap for doubles, a sandwich (top and third-from-top match), top-bottom (top matches the pile's very first card), or a marriage (king/queen on top); a wrong slap burns a card to the bottom either way, and a player out of cards can still slap back in. House rules: a wrong slap that burns a player's last card passes the turn on, and if every card is in the center with nothing to slap, whoever played last takes the pile. Playing cards is turn-based; slapping is real time, timed off the AI stream like Slapjack.
 
 **Durak**
 - *Implemented (`games.durak.Durak`):* heads-up against Sir Reggie, Podkidnoy rules. 36-card deck (6–A), 6 cards each, trump is the last card cut. The attacker plays, the defender beats it (same suit and higher, or any trump) or takes the whole table; while undefeated, the attacker may pile on more cards matching any rank already on the table, up to six or the defender's starting hand size. Once the stock runs out, hands stop refilling and the first to empty their hand is safe; both emptying at once is a draw.
 - *UI note:* `DurakTableUI` allows one open attack pair at a time rather than real Durak's simultaneous multi-card throws — a deliberate simplification of the UI, not the engine.
+
+**Mahjong (Classic and Riichi)**
+- Four players, points only, one East round. Classic is Hong Kong-style with the eight flowers and seasons. Riichi follows the [World Riichi Championship rules](https://www.worldriichi.org/wrc-rules) of 2025.
+- **How tiles lie** is part of the rules, since everyone reads the table from it:
+  - The called tile of a meld lies sideways at the end nearest the player it came from: first from the left, in the middle (second of four) from across, last from the right. Riichi puts the called tile of a run first; Classic keeps the run in order and turns it where it stands.
+  - A kong made by adding to a called pung: in Riichi the fourth tile lies sideways against the turned one, in Classic it's added upright at the other end. A closed kong turns nothing sideways and hides its two outer tiles.
+  - Melds lie in their owner's right-hand corner, the first one made nearest to it, and face their owner.
+  - Ponds are rows of six. The riichi discard lies sideways; if it's claimed for a meld, the next discard does. Claimed discards leave the pond.
+  - Classic's tile turning follows the [World Series of Mahjong rules](https://www.mahjongtime.com/Mahjong-WSOM-Rules-4.html) (Zung Jung, from Hong Kong).
+- *Implemented (`games.mahjong`):* both rule sets share `MahjongGame`, and `TileLayout` alone decides which tiles are turned, stacked or face down.
+- **Riichi:** 25,000 points each. Riichi needs a closed ready hand, 1,000 points and four tiles in the wall; the stake goes down once nobody has won on the discard. One winner per discard, the first in turn. Every kong turns over a dora indicator after its replacement tile is drawn, four kongs a hand at most. An added kong can be robbed. Swap calling is barred. Furiten covers one's own discards, a winning tile let go until the next draw or call, and the whole hand after riichi. 4 han 30 fu counts as a mangan, a double-wind pair is worth 2 fu, 13 han is a counted yakuman, renhou is a mangan, and whoever feeds the last of three dragons, four winds or four kongs answers for that yakuman. No red fives, abortive draws or nagashi mangan.
+- **Drawn hands:** in Riichi the ready players show their hands, the others stay face down, and 3,000 points change hands between them. In Classic nobody shows and nobody pays.
+- **Classic (house table):** 500 points each, no minimum faan. 0 to 13 faan are worth 1, 2, 4, 8, 16, 24, 32, 48, 64, 96 and then 128 points. The discarder pays twice that; on a self-draw everyone pays it.
+
+  | Faan | Items |
+  |---|---|
+  | 1 | Self-drawn, concealed hand, all chows, each dragon pung, seat wind, prevailing wind, own flower, own season, no flowers, last tile, replacement tile, robbing a kong |
+  | 2 | All four flowers, all four seasons |
+  | 3 | Mixed one suit, all pungs, small three dragons |
+  | 4 | Seven pairs |
+  | 7 | Pure one suit |
+  | 8 | Great three dragons |
+  | 10 | Small four winds, all honors, all terminals |
+  | 13 (limit) | Great four winds, four concealed pungs, nine gates, thirteen orphans |
+
+- **The deal** passes after four different dealers. The dealer goes on after winning, in Classic also after a drawn hand and in Riichi when ready at one. A Riichi game ends as soon as someone is below zero, and any game after 16 hands. Leaving the table abandons the game.
+- **AI (§9.3, Normal):** the house players decide from a `SeatView`, which holds only their own tiles and what lies face up. They discard for the fewest tiles to a ready hand, call only to get closer, and throw safe tiles against a riichi when far from ready. A discard always lies there equally long before play goes on, whether or not a house player could have called it: a longer wait would tell what they hold.
+- **On screen (`MahjongUI`, `MahjongLayout`, `MahjongResult`):** three open melds and a pond of 24 for everyone fit from 4:3 to 21:9. The latest discard has a gold line around it, and FURITEN shows by your name when you can't win on a discard. The winner's hand is shown with the winning tile set apart, the dora and ura-dora, the scoring lines and the payments.
+
+**Garden Chess:** the knee-high set in the Conservatory, played on the board where it stands. No stakes.
+- *Implemented (`games.chess`):* the FIDE Laws of Chess: castling, en passant, promotion to any piece, checkmate, stalemate, resignation and agreed draws. The third repetition and fifty moves by each side end the game by themselves, since there's nobody to claim them from; mate on the fiftieth move still wins. A position where neither side has enough left to give mate is a draw too. Moves are written in standard notation (`Nbd7`, `exd6`, `e8=Q#`), on the score sheet and in the play log. Move generation is checked against published counts for seven positions, up to 15.8 million moves deep.
+- **The game on the board:** a visit starts with an Italian Game after 5.d3 (`world.GardenChess`). The player can take over Black, or start a new game as either color. The game waits on the board when the player steps away and can be carried on later in the visit.
+- **Opponent:** the nearest guest within 5.2 m, in the manor the Chess player. Three strengths: *Friendly* looks one half-move ahead and plays a move up to 1.5 pawns worse half the time; *Club* looks three ahead and slips by up to 0.6 pawns one time in four; *Master* looks at up to 300,000 positions and doesn't slip. All follow captures further and know 28 short openings. Slips and openings come from the table's own stream (§7.3). Thinking is counted in positions, not time, so the same game gives the same moves on every PC. It runs for a few milliseconds of each frame, and an answer takes 0.8 to about 2 s.
+- **Draws:** the player can offer one on their move, and again six moves later. The opponent takes it when it's more than 0.8 pawns worse, or from move 30 in an ending that's about even. It never offers one itself, and never resigns.
+- **View:** the camera rises from the player's eyes to a place over their side of the board, and fits the board beside the score sheet at any shape of the picture. The player's body stays where it is, after stepping clear of the squares and the rows beside them. Squares are chosen by pointing at them or at the piece on them, or with a cursor. Marks on the board show the last move, check, the piece picked up and where it may go. From up here the pieces have outlines and deeper shading, since white marble vanishes against white squares in lamplight (`world.GardenChessArt`).
+- **Pieces:** they glide, knights hop, and a castling rook jumps over the king. A pawn that promotes sinks into the floor and comes up as its new piece. Captured pieces walk off between the squares and stand in rows at the right hand of whoever took them. People bump into a piece where it's going to stand, from the moment it sets off.
 
 **Spades:** partnerships, bidding, nil and blind nil, sandbags.
 - *Implemented (`games.spades`):* the player (South) partners Prof. Oyelaran (North) against the Vasquez twins, Rosalind (West) and Rafe (East). Deal and bidding rotate left.
@@ -654,15 +736,29 @@ Every game sits on a common framework:
 - **AI:** the other three seats play Normal-level heuristics (§9.3) with card tracking: covering a partner's nil, ducking bags once the bid is made, and second hand low, third hand high.
 
 **Three Card Poker:** Ante/Play and Pair Plus. Post-launch: 6-Card Bonus.
+- *Implemented (`games.threecard`):* a fresh deck each hand, three cards each. Bets run 1–50 Sov on the Ante, on Pair Plus, or on both; Play equals the ante. The dealer needs queen high: without it the ante pays 1:1 and Play comes back. Ties return both bets. The ante bonus pays 5, 4 and 1 to 1 for a straight flush, three of a kind and a straight, whatever the dealer holds, and is lost with a fold. Pair Plus pays 40, 30, 6, 4 and 1 to 1 for a straight flush, three of a kind, a straight, a flush and a pair. It's settled on the player's own cards, after a fold too. The purse must cover Play before the cards are dealt, so nobody has to fold for want of chips. The odds and the house edge of each bet are printed on the table. Leaving mid-hand folds. The player plays alone against the dealer for now; the NPC seats come with §9.4.
 
 **Video Poker:** one machine, Jacks or Better (9/6). Optional optimal-hold hint.
+- *Implemented (`games.videopoker`):* one to five coins of 1, 2, 5 or 10 Sov, so 50 at most. One shuffled deck a hand and one draw, with the replacements from the same deck. The pay table on the machine is in Sovereigns for the coin chosen; five coins raise the royal flush from 250 to 800 a coin. The return with the best play is exact, not sampled: 99.54% at five coins and 98.37% below, counted by `VideoPokerTest` over all 2,598,960 deals, and the machine shows the one that applies. The hint is off until asked for. It counts every draw for all 32 ways to hold, from the five dealt cards alone, then marks the best and gives its average return. Leaving mid-hand settles on the five cards shown.
 
 **Mechanical Slots:** one Victorian three-reel one-armed bandit. Authored reel strips with virtual-reel weighting to a target RTP. **Its RTP is engraved on a brass plaque** (the Honest Games pillar).
 - *Implemented (`games.slots`):* a single machine, three identical 33-stop reel strips (Crown, Seven, Bell, Bar, the four suits, Cherry and Blank), one payline. The RTP is exact (94.47%), not sampled: the strip is short enough that `SlotsTest` brute-forces every one of its 33³ equally likely stops. The machine stands in the Ballroom Casino.
 
 **Liar's Dice:** cups, hidden dice, bidding and challenges. Heavy on bluffing and reactions.
+- *Implemented (`games.liarsdice`):* the player, Madame Zelenka, Valentine Crake and Tuppence Fitch, five dice each. Everyone puts the same stake in the pot (5, 10, 25 or 50 Sovereigns), and the last one with dice takes all of it. There's no house cut. Covered by `LiarsDiceTest`.
+- **Bidding:** a bid says how many dice on the whole table show a face. The next bid is higher: more dice, or as many of a higher face. Ones are wild, and rank above sixes; a bid on ones counts only the ones. No bid names more dice than are in play. The first to bid in a game is drawn by lot.
+- **Calling:** instead of bidding, the next player may call the last bidder a liar, and every cup comes up. If there are as many as were bid, or more, the caller loses a die; if not, the bidder does. The loser starts the next round, or the next player with dice if that was their last. There's no "spot on" call and no special round for a player with one die.
+- **Leaving:** a player who is out can watch at 2.5 times the speed, start a new game or leave. Leaving mid-game leaves the stake in the pot, after a warning.
+- **AI:** Normal level (§9.2). House players see their own dice, the number of dice in play and the bids, nothing else (`View`). They weigh the binomial odds that the last bid is a lie against what each raise is worth, which depends on whether the next player will believe it, and they take a bid as a hint of what the bidder holds. Zelenka is cautious (8% of her decisions weigh a bluff, she raises by the least, and she believes others most), Crake bluffs (25%), and Tuppence is reckless (she'd rather raise than call, by up to two dice more than she must). Nobody bids what their own dice make impossible, raises over a bid that can't be true, or calls one their own dice prove.
+- **Measured** (20,000 games or more, seats rotated): among themselves the three win 34.1%, 33.7% and 32.2% of the pots. Against a guest who only counts the odds, the guest wins 24.8% (25% is an even share) in games of about 17 rounds. A guest who bids at random wins none.
+- **Seated view:** the manor's round table seen from a chair, with four leather cups. The player's dice lie beside their cup, and the dice that count for the bid being put together are lit. The bid to beat stands large in the middle, with who made it, the dice in play and the pot. The picker offers only legal bids. At a call the cups come up one by one, the bidder's last, while the count runs; F, A or a click hurries it.
 
-**Big Six / Chuck-a-luck:** simple, loud, crowd-pleasing games with a high house edge. NPCs love them.
+**Chuck-a-luck:** three dice in a birdcage, bets on the numbers 1 to 6. A simple, loud crowd-pleaser with a high house edge. NPCs love it.
+- *Implemented (`games.chuckaluck`):* a number pays 1:1, 2:1 or 3:1 for one, two or three dice showing it. Over all 216 rolls the house keeps 17/216 (7.87%), which `ChuckALuckTest` counts out. Bets run 1–50 Sov a number, on as many numbers as the player likes. The dice are drawn when the cage is turned; the cage then turns over twice, and three solid dice fall through its waist and come to rest on the faces drawn (`CageMotion`). A roll takes about three seconds and can be cut short after one. The player plays alone for now; the NPC seats come with §9.4.
+
+**Big Six Wheel:** a tall wheel of 54 stops with a leather pointer. Also simple and loud, with a higher edge still.
+- *Implemented (`games.bigsix`):* the stops are the ones painted on the ballroom's wheel: 24 × 1, 15 × 2, 7 × 5, 4 × 10, 2 × 20, one Crown and one Spade. The numbers pay themselves to one, the Crown and the Spade 45:1. The house keeps 11.11% on 1, 16.67% on 2, 22.22% on 5, 18.52% on 10, 22.22% on 20 and 14.81% on the Crown or the Spade. `BigSixTest` counts these out over the 54 stops and reads the stops' order back off the pictures of the seated wheel and the ballroom's. Bets run 1–50 Sov a spot. The stop is drawn when the wheel is spun; the wheel then runs down for seven seconds, its pins flicking the pointer, and rests at a different place within the stop each time. The ballroom's wheel doesn't turn yet.
+- *Both tables* share their betting (`games.SpotGame`, `ui.SpotTableUI`): chips of 1, 5, 10, 25 and 50 on a row of spots, Clear bets, Same bets again, and the last results at the left. Leaving returns chips that are waiting; a round under way is paid first.
 
 **Crown & Card (signature game, design TBD in Phase 3):** two concept pitches.
 - **(a)** A 4-player trick-taking game with secret bids and a hidden "Crown" trump suit that only the Crown-holder knows. The others deduce it from play.
@@ -783,7 +879,7 @@ interface IRng {
 
 - A small `Entropy` abstraction per target:
   - **JS:** `crypto.getRandomValues`.
-  - **HashLink native:** a tiny native extension calling `BCryptGenRandom` (Windows), `getrandom` (Linux) or `SecRandomCopyBytes` (macOS). *Not built yet: until then native builds seed from the clock, and `Entropy.isStrong` is false.*
+  - **HashLink native:** a tiny native extension calling `BCryptGenRandom` (Windows), `getrandom` (Linux) or `SecRandomCopyBytes` (macOS). *Not built yet for Windows: until then native Windows builds seed from the clocks, the launcher's one-time address, memory addresses and timing noise, and `Entropy.isStrong` is false. Linux and macOS builds read the system's own random bytes from `/dev/urandom` (not yet run on those systems).*
 - New profiles get a fresh 256-bit master key. Seeds are logged in debug builds for bug reproduction.
 
 ### 7.7 Outcome First, Animation Second
@@ -823,8 +919,11 @@ Physics never decides outcomes. The RNG decides first, then the presentation is 
 | Craps, Pass Line / Don't Pass | 1.41% / 1.36% |
 | Craps, Odds | 0% |
 | Baccarat, Banker (5% comm.) / Player / Tie 8:1 | 1.06% / 1.24% / 14.36% |
-| Video Poker, Jacks or Better 9/6 (optimal play) | 0.46% (99.54% RTP) |
-| Big Six | ~11–24% by segment |
+| Chemin de Fer, punters / bank (5% comm.), 6 decks, by the book | 1.24% / 1.06% |
+| Three Card Poker, Ante (playing Q-6-4 and better) / Pair Plus | 3.37% of the ante / 2.32% |
+| Video Poker, Jacks or Better 9/6 (optimal play), five coins / fewer | 0.46% (99.54% RTP) / 1.63% (98.37% RTP) |
+| Big Six | 11.11% (1), 16.67% (2), 22.22% (5), 18.52% (10), 22.22% (20), 14.81% (Crown, Spade) |
+| Chuck-a-luck | 7.87% |
 | Slots | Authored per machine (target 92–96% RTP) |
 | Poker, trick-taking, Liar's Dice | None (player vs player) |
 
@@ -853,14 +952,14 @@ At each new shoe or session, a brass plaque shows a **SHA-256 commitment** (`hax
 | **Pemberton** | Majordomo / butler | none | Impeccable, dry wit | Your first tour, escort (fast travel), markers. Discreetly appears when you go broke. |
 | **Otto Brandt** | Bartender | none | Warm gossip broker | Delivers rumors and hints. Remembers your drink. |
 | **Colonel Augustus Blythe** | Retired officer | Craps, Blackjack, Hold'em | Loud, superstitious, generous when winning | Blames you for "taking the dealer's bust card." Loves hardways. Salutes hot shooters. |
-| **Claude Van Darn** | Unmasked veteran in French Foreign Legion-inspired dress uniform, with a white kepi, sand tunic, fringed epaulettes and blue sash | Undecided | Undecided | Salutes when you come near. Twirls his mustache when he sits. |
+| **Claude Van Darn** | Unmasked veteran in French Foreign Legion-inspired dress uniform, with a white kepi, sand tunic, fringed epaulettes and blue sash | Undecided | Undecided | Salutes and gives a short animated greeting when you come near. Twirls his mustache when he sits. |
 | **Baroness Ilse von Adler** | High roller | Baccarat, Roulette | Bored by small stakes, thrilled by chaos | Fan-snap on wins. Martingales after losses (a running joke). Tell: fans faster when bluffing. |
 | **Professor Marguerite Oyelaran** | Mathematician | Blackjack, Poker, Euchre | Precise, wry | Quotes odds. Tuts at bad basic-strategy plays. Counts cards, feuds with the Pit Boss, can teach you counting. |
 | **"Deacon" Josiah Crane** | Soft-spoken card player | Hold'em, Stud | Calm, aphoristic | Proverbs at showdown. Tell: checks his pocket watch when weak. |
 | **Madame Zelenka** | Fortune teller | Roulette, Liar's Dice | Eerie, theatrical | Makes "predictions" before spins. She's right exactly at chance rate (the Journal tracks it). |
 | **Sir Reginald "Reggie" Pumphrey** | Wealthy, tipsy | Anything, badly | Cheerful loser | Loose-passive "fish." Spectacular losses, genuine joy. Gets tipsier with every drink. |
 | **Rosalind & Rafe Vasquez** | "The Twins" | Euchre, Spades | Charming, too coordinated | Cheating subplot. Visible signals (card taps) that an observant player can learn. |
-| **Valentine Crake** | Your rival initiate | Poker, Craps, Blackjack | Competitive, needling | Shows up everywhere you are. Rival → ally or antagonist. |
+| **Valentine Crake** | Your rival initiate | Poker, Craps, Blackjack, Liar's Dice | Competitive, needling | Shows up everywhere you are. Rival → ally or antagonist. |
 | **Harlan Voss** | Pit Boss | (watches) | Suspicious, polite menace | Card-counting "heat" (§8.8). Warns, then backs you off. |
 | **Solène** | Roulette croupier | (deals) | Unflappable | "Rien ne va plus." Rare smile for big wins. |
 | **"Big Earl" Dumont** | Craps stickman | (deals) | Showman | Iconic dice calls. Hypes hot rolls. |
@@ -1049,7 +1148,7 @@ House games are **negative expected value by design** (authentic, per §7.9). Su
 
 ### 10.3 Going Broke (no soft-locks)
 
-- **Pemberton's Marker:** a loan. It costs Rep until repaid. *Current build:* when the purse can't cover the blackjack minimum, the table offers a 500 Sov marker. The amount owed is tracked and saved; repayment and the Rep cost come later.
+- **Pemberton's Marker:** a loan. It costs Rep until repaid. *Current build:* when the purse can't cover the smallest bet at a casino or poker table, the table offers a 500 Sov marker. The amount owed is tracked and saved; repayment and the Rep cost come later.
 - **Favors:** manor errands that pay chips and double as exploration content.
 - **Low minimums everywhere:** every table's minimum bet stays low, so you can always play on a short stack.
 - Story beats and keys are gated by **Rep, keys and skill, never by cash alone**. An NPC with high affinity can sponsor the stake for an arranged game.
@@ -1308,14 +1407,15 @@ enum GameEvent {
   - **Walls:** `#` cells.
   - **Props:** boxes with base and top heights, a shape (a plain box, a column, a railing, a round table and more, listed in `MapData.KINDS`), textures, and solid / walk-on-top / invisible flags.
   - **Pictures:** portraits, signs, doors, rugs and the painted fronts of furniture, from `res/manor/`. They hang on walls and the sides of props, or lie flat on floors and tabletops. Pictures on a prop move, copy and delete with it.
-  - **Fixtures:** built set pieces placed by an anchor (`world.Fixtures`): the front doors, front desk, fountain, grand stairs, curved twin stairs, basement stairs, lift, game tables, card table, roulette table, private party table, four-poster bed, garden chess, archery targets, potted plants and windows. Each brings its geometry, art and interaction (leave, check in, sit down). Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation. All but the windows can stand on any floor.
+  - **Fixtures:** built set pieces placed by an anchor (`world.Fixtures`): the front doors, front desk, fountain, grand stairs, curved twin stairs, basement stairs, lift, dumbwaiter, game tables, card table, roulette table, private party table, four-poster bed, garden chess, archery targets, velvet rope, potted plants and windows. Each brings its geometry, art and interaction (leave, check in, sit down, play chess). A map can hold several garden chess boards, on any floor; each keeps its own game. Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation. All but the windows can stand on any floor.
   - **Floors:** a list of the house's floors, one plan each, sharing the room list (see below).
+  - **Secret rooms:** a room can be marked as one in the map file. Its panel then sets what's in it and where its glass wall goes, and the map's panel makes those walls glass or solid (§4.5).
   - **Everything else:** guests (art, facing, and a walk route or rounds with stops and chairs), point lights, chandelier sprites and the player start.
   - **Tools:** undo and redo, snapping, and a problems list that runs the same checks the game uses (`world.MapData.check`), with each problem locatable on the plan.
 - **Storeys:** a map has a ground floor plan and any number of others above and below it, each a plan over the same grid. **All heights are world heights**, in meters from the ground floor. A room's own floor and ceiling say how high it sits, and guests, fixtures and the start say how high they stand (`z`). `#` on an upper or lower storey means no room there, so a tall hall is one room drawn once, and what's above or below shows through stairwells, galleries and atriums.
   - **Haxen's Floors panel** lists the floors from the highest down, numbered as on a lift (1, G, B1). It adds one above the highest or below the lowest, 3.6 m away and empty, and deletes, renames and raises them. Raising a floor takes its rooms and everything on it along. PageUp and PageDown change floors. The next floor down shows faintly, and cells where a taller room from another floor comes through are hatched. A room painted on a second floor gets a copy at that floor's height, so changing one doesn't change the other. New things stand on the floor in view.
   - **Checks:** rooms on two storeys that fill the same space are flagged, with the storey named.
-  - **In the game:** asked with the player's feet height, a cell gives the room holding that height (`world.GridMap`). Walls are drawn between rooms at each height, with gaps where rooms on other storeys open into the same heights. Desks, tables and doors only answer someone on their own storey. Stairs (the fixtures, or walk-on props) and the lift carry the player between storeys. Windows only go in the ground floor's walls.
+  - **In the game:** asked with the player's feet height, a cell gives the room holding that height (`world.GridMap`). Walls are drawn between rooms at each height, with gaps where rooms on other storeys open into the same heights. Desks, tables and doors only answer someone on their own storey. Stairs (the fixtures, or walk-on props), lifts and dumbwaiters carry the player between storeys. Windows only go in the ground floor's walls.
 - **Map files:** versioned JSON (`format: "crown-and-card-map"`, `version: 3`). `res/maps/README.md` describes every field. The manor itself is `res/maps/manor.json`, first drawn by `tools/manor/build_manor.py`. Custom maps are files in `%LOCALAPPDATA%\CrownAndCard\maps\<name>.json`, saved through the launcher's local API (`api/maps`), or kept in browser storage when Haxen runs without the launcher.
   - **Older files still load.** Two releases wrote different files called version 2: 0.26.012's has storeys as above, and 0.26.005's measures each floor's rooms and things from that floor's `elevation`. The latter is turned into storeys at world heights when it loads, and `.` cells (open to the floor below) become `#`. Version 1 files load too. Haxen saves them all as version 3, which older releases can't open.
 - **Playing a map:**
@@ -1337,6 +1437,7 @@ enum GameEvent {
 - **Loading** a save puts you at the front desk, just after checking in.
 - **You can't check in mid-hand.** Stand up from your table and walk to the Entrance Hall. It's one room from the hub, so it's never far.
 - **Contents:** profile, bankroll, rank, Rep, keys, collectibles, relationships and memories, **RNG states**, Journal stats. *Current build:* check-ins, rooms visited, the purse (Sovereigns) and Pemberton's marker; a new member starts with the 1,000 Sov stake. RNG states aren't saved yet, so each visit starts fresh shoes.
+- **A page that can't be read** (a crash or a disk error) doesn't cost the purse: native builds fall back to the page saved before it, kept beside it as `guest-register.json.bak`, and say so on arrival. A page from a newer version of the game is left alone and never overwritten.
 - **Settings** save separately and immediately. They aren't part of the game state.
 - Versioned save files with migrations.
 - **Quit and crash protection:** open question Q12.
@@ -1392,7 +1493,7 @@ A small launcher sits in front of the game. On Windows it's `CrownAndCardLaunche
 | **Error tracking** | The launcher runs a tiny HTTP server on 127.0.0.1 only, behind a random per-launch token. The game (`src/core/Telemetry.hx`) posts a state heartbeat every 5 seconds (room, position, heading, FPS, view size) and start, error and quit events. The launcher writes one folder per session under `%LOCALAPPDATA%\CrownAndCard\sessions\` and keeps the last 30. Each session ends as OK, errors reported, crashed, lost contact or unknown. The Reports tab shows them and can copy a text report. **Nothing is uploaded.** The game refuses telemetry URLs that aren't local. |
 | **Game log** | The native window has no browser console, so the game writes a log (`src/core/GameLog.hx`): window, display and controller changes, slow frames, uncaught errors with their stack, and every play at the tables that the table can see. The launcher shows it live in its own window, with filters and a search, and keeps it with the session as `session.log`. The **LOG** button opens it, and Reports opens a past one. Run without the launcher, the game writes `%LOCALAPPDATA%\CrownAndCard\logs\game.log`. |
 | **Launch** | Starts the native build in its own window: `CrownAndCard.exe`, or `hl.exe` + `game.hl`, next to the launcher or in its `native\` folder. **Run the game in** in Settings can choose the web build instead, which is also what plays when there's no native build. The launcher serves that and opens it as an app window in guest mode, with its own data folder: **Chrome if installed, otherwise Edge**. Edge's "browsing controls" turn the controller into a pointer and keep it from the game until the player chooses "Use game controls". The launcher waits for the game to report in before minimizing, so the game window opens in front. Guest mode keeps the window from signing in to the player's browser account or syncing data. |
-| **A slow or failed start** | Building the manor takes seconds on a fast PC and a minute or more on a slow one, and nothing may look like a black, dead window meanwhile. Both builds show a loading screen first (`src/ui/LoadingScreen.hx`, `web/index.html`). If the web build can't start (no WebGL 2, an unreadable file, an error), its page says so in words and reports it to the launcher, which waits up to five minutes for a page that is loading. The native game may take as long as it needs. If the native game can't start (no OpenGL 3.2, an error before the first picture), it ends with an exit code, and the launcher offers the browser window instead and remembers a yes. |
+| **A slow or failed start** | Building the manor takes seconds on a fast PC and a minute or more on a slow one, and nothing may look like a black, dead window meanwhile. Both builds show a loading screen first (`src/ui/LoadingScreen.hx`, `web/index.html`). If the web build can't start (no WebGL 2, an unreadable file, an error), its page says so in words and reports it to the launcher, which waits up to five minutes for a page that is loading. It does the same if the graphics driver takes the picture away later. The native game may take as long as it needs. If the native game can't start (no OpenGL 3.2, an error before the first picture), it ends with an exit code, and the launcher offers the browser window instead and remembers a yes. |
 | **Menu music** | Loops the menu theme (`music\menu-loop-dark.ogg`, shipped next to the exe) seamlessly. It follows the Master × Music sliders, fades out while the game runs (and in the background when "Mute in background" is on), and has an on/off switch in the header. Decoded by stb_vorbis in `cc_vorbis.dll` (also shipped next to the exe) and played through the Windows waveOut API. |
 | **Installer** | Inno Setup (`installer/CrownAndCard.iss`) builds `CrownAndCard-Setup-0.YY.BBB.exe`, with the native build, the web build and Haxen in it. It has one page, with the desktop icon's checkbox and **Install**, and opens the launcher when it's done. It installs per user into `%LOCALAPPDATA%\Programs\CrownAndCard` with no admin prompt, adds a Start menu entry, an optional desktop icon and a standard uninstaller, and closes a running launcher through Windows Restart Manager. `launcher\build.ps1 -Package` checks the packaged files first (`tools/check_package.py`): everything the game needs must be there, of the right version, with every library either packed along or part of Windows. |
 | **Updates** | Checks https://github.com/DavidKendig/CrownAndCard for the latest release (tag `v0.YY.BBB`) at startup (a setting turns this off) and offers anything newer. Installing always needs the player's click: the launcher downloads that release's Setup exe, verifies the SHA-256 digest GitHub publishes, runs it and exits. A development copy inside a git checkout only reports the new version. Releases are published with `tools/release.ps1`. |
@@ -1405,7 +1506,9 @@ Both builds ship and come from the same source. The web build also runs from any
 
 ### 13.13 Multiplayer Tables (DRAFT, started 2026-09-29)
 
-Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (behind the two guards off the Ballroom Casino, §4.3): taking its empty chair (F / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor waits behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
+**Not open yet:** until this is finished, a velvet rope closes the Private Party's doorway, and its table can't be taken in any map. To open it, set `Level.MULTIPLAYER_OPEN` and take the rope out of the map (`tools/manor/build_manor.py`).
+
+Friends with the same build sit at one card table together. **Multiplayer lives at the Private Party table** (behind the two guards off the Ballroom Casino, §4.3): taking its empty chair (F / A) opens a menu to **host a table**, **host over the internet** or **join a table** with a code. While seated, the manor goes on behind a dimmed backdrop; leaving the table ends the session and stands the player up in the room. There is no shared manor: other players are only ever seen at the table. The first game is **Texas Hold'em**; empty seats can be filled with house players (PokerAi).
 
 **Connecting (host + join code).** No server to run or pay for.
 - **Host a table:** the player's launcher listens on TCP port **47724**, and the table's lobby shows a **join code**: the host's address, the port and a random session key, in 16 characters (`XXXX-XXXX-XXXX-XXXX`, Crockford base32).
@@ -1414,6 +1517,8 @@ Friends with the same build sit at one card table together. **Multiplayer lives 
 - The name at the table is set in the launcher's Settings ("Name at multiplayer tables"; the Windows account name to start with).
 - **Star topology:** guests only ever talk to the host. The host's launcher relays messages and stamps each one with the sender's id, so no one can speak for another player.
 - **The game asks, the launcher connects** (§13.12). Through the local server the game starts and ends sessions (`api/net/host`, `api/net/join`, `api/net/leave`, `api/net/state`), then `api/net/events` streams session events (server-sent events) and `api/net/send` posts messages. Games never open network connections themselves. The launcher has no multiplayer controls of its own; it ends any session when the game window closes.
+
+**Coming and going:** a player who leaves during a hand keeps the chair until the hand is over. A guest who arrives while every chair is taken by the hand waits, and gets a house player's or a leaver's chair afterwards. Only guests who were dealt in check the deal.
 
 **Who runs the table.** The host's game is the dealer: it runs the rules engine (`games.poker.PokerTable`), accepts each guest's actions for their own seat only, and sends every player a view with only the cards that player may see. House players are run by the host.
 
@@ -1547,7 +1652,7 @@ flowchart LR
 | Auditor's Seal (commit-reveal) | 7.11 | **Could** |
 | Mirrors with the player sprite | 5.3 | **Could** |
 | Phonograph music control | 12.1 | **Could** |
-| Baccarat squeeze interaction | 6.4 | **Could** |
+| Baccarat squeeze interaction | 6.4 | **Could** (done 2026-12-28) |
 | CRT and other post filters | 5.11 | **Could** |
 | Player cheating mechanic (mark cards, palm chips; risk expulsion) | n/a | **Could** (Q5) |
 | Online multiplayer tables | 13.13 | **Could** (in progress) |
@@ -1592,7 +1697,7 @@ flowchart LR
 | Q11 | Signature game *Crown & Card*: pitch (a) or (b)? | Paper-prototype both in Phase 3 |
 | Q12 | Checking in is the only save. Should quitting also leave a one-time suspend save (deleted when you resume) so closing the game never loses progress? | Yes. It can't be used to reload outcomes, so it keeps check-in as the real save. |
 | Q13 | Where does the metagame / ARG design doc live? | Outside this repo if the repo will ever be public, so the ARG isn't spoiled |
-| Q14 | The Observatory used to hold high-limit copies of Hold'em and Baccarat. With one table per game type and no stakes tiers, what should it hold? | Chemin de Fer, one grand table (reuses the baccarat engine). Alternative: move Baccarat there from the Card Room. |
+| Q14 | The Observatory used to hold high-limit copies of Hold'em and Baccarat. With one table per game type and no stakes tiers, what should it hold? | Chemin de Fer, one grand table (reuses the baccarat engine). Alternative: move Baccarat there from the Card Room. *Since then the casino holds both (§4.3), and the manor has no Observatory (Q16).* |
 | Q15 | Does the Game Master have a name and a backstory tie-in (for example, to the sponsor mystery)? | Leave it to the story pass |
 | Q16 | The new manor (§4.1) has no Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory or Inner Sanctum. Where do the suit keys, rank unlocks, Game Master, Notice Board, Hall of Mirrors, crest lift and Pemberton's Post go, and what are the two spare rooms for? | Undecided. The Library, the Private Party, the wine cellar and the spare rooms are the natural candidates for locked or hidden places. |
 
@@ -1640,6 +1745,18 @@ flowchart LR
 | 2026-12-26 | The new manor is released as **0.26.012**, for Windows, before the features of 0.26.005 (its own game window, in-game menu, resolution setting, direct PlayStation and Switch controllers, Haxen's Floors panel, the Mac build) are merged into it (§13.12). The build number skips ahead; the next release continues from 012. | David |
 | 2026-12-26 | **0.26.005's features and the new manor are merged into one game.** One map model: storeys, with every height in world meters. The format moves to version 3, which still reads 0.26.005's maps with `floors`, and Haxen gets its Floors panel back (§13.6). The redesigned manor is the one built-in map; what 0.26.005 added to the first manor (bedrooms, basement, salon) can be placed in custom maps (§4.1, §5.9). The mouse is captured for looking and Esc opens a game menu, as in 0.26.005, while Q, E and F work as in 0.26.012 (§4.6, §11.4). Everything is drawn into one frame at 480 or 720 lines (§5.2). Both the native and the web build ship, and the launcher plays the native one first (§13.1, §13.12). | David (request), details proposed |
 | 2026-12-26 | **0.26.013** is the first release of the merged game. On another PC 0.26.012 showed only a black window; the likely reason is that its page stays black for as long as loading takes, and for good if something fails. Now a loading screen, or the reason in words, takes the place of black; the launcher offers the browser window when the native one can't start; and the installer is one page (§13.12). | David (request), details proposed |
+| 2026-12-28 | The Entrance Hall gets **grand double doors** into the Ballroom Casino and the Conservatory. The **slot machines move** to the wall between those doors and the cashier's cage, which is 1.6 m shorter and gains a staff door, so the cashier can get out (§4.2). The **Dining Hall's windows are see-through**, with the same curtains, frames and leading as before (§5.4). | David (request), details proposed |
+| 2026-12-28 | The house gets a **second floor of offices and conference rooms and a third floor of bedrooms**, over the low rooms only (§4.1). **Back stairs** at the north end climb toward the front. The library's lift stays between floors 1 and 2, and a new **elevator** runs between 2 and 3. A **dumbwaiter** in the kitchen's northeast corner serves the cellar, both upper halls and a **secret room** on each upper floor, whose contents can be swapped (§4.5). Their walls are glass until release. The second floor has women's and men's bathrooms, and every bedroom has its own. The Saloon's ceiling comes down from 4.5 to 4.1 m to make room for the floor above. | David (request), details proposed |
+| 2026-12-28 | **The eight casino games that only had a table can be played:** Baccarat, Chemin de Fer, Three Card Poker, Video Poker, Seven-Card Stud, Liar's Dice, Chuck-a-luck and the Big Six Wheel. All keep to bets of 1–50 or a 100 Sov buy-in, print or state their odds, and have their house edges counted out by tests (§6.4, §7.9). | David (request), details proposed |
+| 2026-12-28 | **The Private Party is roped off** with a velvet rope until multiplayer is finished. Its table is closed too, in every map (§4.3, §13.13). | David (request), details proposed |
+| 2026-12-28 | **Garden chess is playable** on the Conservatory's board, without stakes, seen from above in the room itself instead of in a seated view, because the set already stands there at its real size. The opponent has three strengths, never resigns or offers a draw, and thinks in positions rather than seconds, so a game is the same on every PC. Draws by repetition and after fifty moves are automatic, since there's no arbiter to claim them from (§6.4). | David (request), details proposed |
+| 2026-12-28 | **Mahjong tiles turn as in the published rules:** Riichi by the World Riichi Championship rules of 2025, Classic by the World Series of Mahjong (Zung Jung) rules, which come from Hong Kong and print it exactly. Claimed discards leave the pond, kongs can be robbed and a riichi hand can declare a closed kong, which replaces "no chankan" of 2026-09-28. Riichi still needs 1,000 points and four tiles in the wall, although the WRC dropped both, because most tables play them (§6.4). | David (request), details proposed |
+| 2026-12-28 | **Commission** at Baccarat and Chemin de Fer is counted exactly and collected in whole Sovereigns, rounded up. Rounding each bet would make small ones free or overcharge them (§6.4). | Proposed |
+| 2026-12-28 | **Seven-Card Stud is fixed limit** and has its own engine beside the no-limit one. The betting rules share almost nothing, and the multiplayer replays depend on the no-limit engine. Robert's Rules of Poker decide where Pagat is silent (§6.4). | Proposed |
+| 2026-12-28 | In Liar's Dice **ones are wild and rank above sixes**, there's no "spot on" call and no special round for one die, and the last one with dice takes the pot, with no house cut (§6.4). | Proposed |
+| 2026-12-28 | Chuck-a-luck pays 1, 2 and 3 to 1, and the Big Six Wheel's Crown and Spade pay 45 to 1. Its stops are the ones painted on the ballroom's wheel, and a test reads them back off the picture (§6.4, §7.9). | Proposed |
+| 2026-12-28 | **Craps:** the Pass line after the come-out and Come bets with a number are contract bets, and Place and Hardway bets are off on the come-out. Before, leaving the table refunded losing bets, and Place bets had a large edge for the player (§6.4). | Proposed |
+| 2026-12-28 | In **War** the winner's own cards go under first, and in **Egyptian Rat Screw** the last player to play takes a pile nobody can slap. Without these, almost half of all War deals and 9% of the Rat Screw games never ended (§6.4). | Proposed |
 
 ---
 

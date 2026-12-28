@@ -27,6 +27,18 @@ class ManorGuestsTest extends utest.Test {
 		}
 	}
 
+	function testUniformedStaff() {
+		var staff = [for (g in manor()) if (Staff.matches(g.art)) g];
+		for (id in Staff.ALL) Assert.isTrue(Lambda.exists(staff, g -> g.art == id), id);
+		for (g in staff) {
+			Assert.isFalse(g.randomGuest == true);
+			Assert.isTrue(Staff.SHEETS.indexOf(g.art) >= 0);
+		}
+		for (group in [Staff.MEN, Staff.WOMEN])
+			Assert.isTrue(Lambda.exists(staff, g -> group.indexOf(g.art) >= 0 && g.stops != null
+				&& Lambda.exists(g.stops, stop -> stop.sits == true)));
+	}
+
 	function testEveryVisitMeetsTheTargets() {
 		var guests = manor(), roles = [for (g in guests) if (g.randomGuest == true) g];
 		var n = roles.length;

@@ -23,6 +23,9 @@ class EntranceUI {
 	final hintHit:h2d.Interactive;
 	final glyph:h2d.Bitmap;
 	final blocker:h2d.Interactive;
+	final input=new ButtonGlyph.MenuInput();
+	/** The question came up this frame: the press or stick that brought the player here doesn't answer it. **/
+	var asked=false;
 	var selected=0;
 	var message="";
 	var messageSeconds=0.0;
@@ -53,7 +56,7 @@ class EntranceUI {
 	}
 
 	public function notify(value:String,seconds:Float=5):Void { message=value; messageSeconds=seconds; }
-	public function show():Void { open=true; root.visible=true; selected=0; }
+	public function show():Void { open=asked=true; root.visible=true; selected=0; }
 	function cancel():Void { if (!open || departed) return; open=false; root.visible=false; onStay(); }
 	function confirm():Void { if (!open || departed) return; departed=true; onLeave(); }
 	/** Leaves without asking (the game menu has already asked): the same goodbye as the front doors. **/
@@ -79,11 +82,11 @@ class EntranceUI {
 		if (!open) return;
 		blocker.width=w;
 		if (!departed) {
-			if (hxd.Key.isPressed(hxd.Key.ESCAPE) || (pad.connected && pad.isPressed(pad.config.B))) cancel();
-			if (hxd.Key.isPressed(hxd.Key.LEFT) || hxd.Key.isPressed(hxd.Key.RIGHT) || hxd.Key.isPressed(hxd.Key.TAB)
-				|| (pad.connected && (pad.isPressed(pad.config.dpadLeft)||pad.isPressed(pad.config.dpadRight)))) selected=1-selected;
-			// Alt+Enter is the fullscreen toggle, not an answer.
-			if ((hxd.Key.isPressed(hxd.Key.ENTER) && !hxd.Key.isDown(hxd.Key.ALT)) || hxd.Key.isPressed(hxd.Key.F) || (pad.connected && pad.isPressed(pad.config.A))) {
+			if (asked) input.open(pad); else input.update(pad);
+			asked=false;
+			if (input.back) cancel();
+			if (input.left || input.right || hxd.Key.isPressed(hxd.Key.TAB)) selected=1-selected;
+			if (input.confirm) {
 				if(selected==0) cancel(); else confirm();
 			}
 		}

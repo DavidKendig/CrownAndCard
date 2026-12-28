@@ -65,6 +65,8 @@ class RangeUI extends h2d.Object {
 	/** A shot asked for with the mouse since the last frame, and whether its button is still held for the next ones. **/
 	var click = false;
 	var trigger = false;
+	/** The walkthrough has its keys along the bottom of the view: the range's go above them and the prompt. **/
+	public var raised = false;
 
 	public function new(parent:h2d.Object, scene:h3d.scene.Scene, level:world.Level, player:PlayerController, settings:core.Settings) {
 		super(parent);
@@ -140,6 +142,7 @@ class RangeUI extends h2d.Object {
 		if (stocked.length == 0) return;
 		hxd.Window.getInstance().mouseMode = Absolute;
 		menu.visible = true;
+		input.open(player.pad);
 		choices.selected = shown;
 		show(shown);
 	}
@@ -255,7 +258,7 @@ class RangeUI extends h2d.Object {
 		var hold = range.weapon.auto ? "Hold " : "";
 		controls.text = 'Score  ${range.score}\n' + (InputMode.usingPad ? 'LT aim   ${hold}RT fire   X reload'
 			: captured() ? 'Right click aim   ${hold == "" ? "Click" : "Hold click"} to fire   R reload' : 'Z aim   ${hold}Space fire   R reload');
-		controls.setPosition(7, 321);
+		controls.setPosition(7, raised ? 284 : 321);
 	}
 
 	/** Darkens the room outside the optic. The edge of the round opening hides under the eyepiece. **/

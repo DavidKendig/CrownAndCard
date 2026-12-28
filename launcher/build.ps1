@@ -20,6 +20,8 @@
   `haxe build-js.hxml` and `haxe haxen.hxml` first), zips it as
   dist\CrownAndCard-<version>-win64.zip (+ .sha256), and builds the installer
   dist\CrownAndCard-Setup-<version>.exe with Inno Setup (installer\CrownAndCard.iss).
+  It stops while the manor's secret rooms have glass walls
+  (tools\check_secret_walls.ps1); -GlassWalls packages them anyway, for testing.
 
   -Verify also builds and runs tools\VerifyLocalApi.cs, which checks the
   launcher's local API: the Guest Register (saves) and custom maps.
@@ -27,11 +29,12 @@
   Needs Visual Studio Build Tools (C# and C++ workloads); -Package also needs
   Inno Setup 6 (winget install JRSoftware.InnoSetup).
 #>
-param([switch]$Package, [switch]$Verify)
+param([switch]$Package, [switch]$Verify, [switch]$GlassWalls)
 $ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
 $repo = Split-Path $root -Parent
+if ($Package -and -not $GlassWalls) { & (Join-Path $repo "tools\check_secret_walls.ps1") }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) { throw "Visual Studio Build Tools weren't found (no vswhere.exe)." }
 $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1

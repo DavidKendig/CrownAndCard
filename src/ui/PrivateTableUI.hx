@@ -20,7 +20,7 @@ private enum Stage {
 	The Private Party table (§13.13): sitting at its empty chair and pressing
 	F (or A) opens multiplayer. Host a table and share its join code, or join
 	one with a code. The launcher carries the connection; while seated, the
-	world waits behind a dimmed backdrop.
+	world goes on behind a dimmed backdrop.
 **/
 class PrivateTableUI {
 	public var open(default, null) = false;
@@ -124,7 +124,10 @@ class PrivateTableUI {
 		open = true;
 		root.visible = true;
 		skipInput = true;
-		if (table == null) stage = Menu;
+		if (table == null) {
+			stage = Menu;
+			choices.selected = 0; // not "Stand up", which ended the last visit
+		}
 	}
 
 	function stand():Void {
@@ -192,7 +195,7 @@ class PrivateTableUI {
 
 	// A session left over from an earlier page (a reload) is ended first: this game can only be at one table.
 	function host(address:String):Void {
-		stage = Busy("Opening the table…");
+		stage = Busy("Opening the table...");
 		control.leave(() -> control.host(address, (error, state) -> {
 			if (error != null) stage = Notice(error);
 			else seat(true, state.code);
@@ -201,7 +204,7 @@ class PrivateTableUI {
 
 	function join(code:String):Void {
 		if (code == "") return;
-		stage = Busy("Finding the table…");
+		stage = Busy("Finding the table...");
 		control.leave(() -> control.join(code, (error, _) -> {
 			if (error != null) stage = Notice(error);
 			else seat(false, "");

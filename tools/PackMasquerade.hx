@@ -7,11 +7,12 @@ import render.Palette;
 	haxe -cp src -cp tools -lib heaps -main PackMasquerade -js bin/pack.js
 	node bin/pack.js
 **/
+@:allow(PackStaff)
 class PackMasquerade {
 	static final palette = new Palette();
 
-	static function source(name:String):Pixels {
-		var path = 'art-source/characters/masquerade/$name.png';
+	static function source(name:String, folder = "masquerade"):Pixels {
+		var path = 'art-source/characters/$folder/$name.png';
 		var bytes = haxe.io.Bytes.ofData(js.Syntax.code("new Uint8Array(require('fs').readFileSync({0})).buffer", path));
 		return hxd.res.Any.fromBytes(path, bytes).toImage().getPixels();
 	}
@@ -33,10 +34,12 @@ class PackMasquerade {
 	}
 
 	/** One transparent source cell trimmed to the figure. */
-	static function cell(px:Pixels, col:Int, row:Int, lines:Array<Int>) {
+	static function cell(px:Pixels, col:Int, row:Int, lines:Array<Int>, ?columns:Array<Int>) {
+		var left = columns == null ? Math.round(col * px.width / 5) : columns[col];
+		var right = columns == null ? Math.round((col + 1) * px.width / 5) : columns[col+1];
 		var x0 = px.width, y0 = px.height, x1 = 0, y1 = 0;
 		for (y in lines[row]...lines[row + 1])
-			for (x in Math.round(col * px.width / 5)...Math.round((col + 1) * px.width / 5))
+			for (x in left...right)
 				if (px.getPixel(x, y) >>> 24 >= 128) {
 					if (x < x0) x0 = x;
 					if (x > x1) x1 = x;

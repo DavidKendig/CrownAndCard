@@ -55,6 +55,9 @@ class Main extends hxd.App {
 	/** The map being played, with its fixtures' interactions (§13.6). Null until it has loaded. **/
 	var level:Null<Level>;
 
+	/** The world is whole. An error while it's built leaves this false: with half a world, every frame would be another error. **/
+	var built = false;
+
 	var entrance:ui.EntranceUI;
 	var register:core.GuestRegister;
 
@@ -62,6 +65,11 @@ class Main extends hxd.App {
 	var table:ui.CardTableUI;
 	/** The Private Party table, where multiplayer starts (§13.13). **/
 	var privateTable:ui.PrivateTableUI;
+
+	/** The garden chess boards, and playing at them. **/
+	var chess:ui.GardenChessUI;
+
+	final chessArt:Array<world.GardenChessArt> = [];
 
 	/**
 		The controller as the launcher reads it (XInput, web build only), and the
@@ -75,6 +83,8 @@ class Main extends hxd.App {
 
 	/** Logs the window, controllers and hitches (GameLog). **/
 	var windowWatch:core.WindowWatch;
+
+	var keyTaps:core.KeyTaps;
 
 	#if hl
 	/** Frame pacing for the native window, rechecked now and then in case it moves to another display. **/
@@ -117,6 +127,13 @@ class Main extends hxd.App {
 	var lightField:Null<world.LightField>;
 
 	var lifts:Array<world.LiftArt> = [];
+	var dumbwaiters:Array<world.DumbwaiterArt> = [];
+
+	/** What the secret rooms look like (§4.5). **/
+	var secrets:Array<world.SecretRoomArt> = [];
+
+	/** The floors to choose from in a dumbwaiter. **/
+	var dumbwaiterUI:ui.DumbwaiterUI;
 
 	/** The purse, saved with each check-in (§10.1). **/
 	final wallet = new core.Wallet();
@@ -182,6 +199,7 @@ class Main extends hxd.App {
 		hxd.Res.initEmbed();
 		core.MapSource.load(options.get("map"), options.get("telemetry"), (data, notice) -> {
 			buildWorld(options, data);
+			built = true;
 			loading.built();
 			if (notice != null) {
 				telemetry.event("map", notice);
@@ -201,13 +219,13 @@ class Main extends hxd.App {
 		shadeLut.wrap = Clamp;
 
 		map = level.map;
-		if (baked) lightField = new world.LightField(map, data.lights);
+		if (baked) lightField = new world.LightField(map, level.lights());
 		loading.show(.06);
 		var textures = new WorldTextures(palette, lightField != null);
 		loading.show(.07);
 		var glow = lightField == null ? null : lightField.reduce;
 		var mesh = new WorldMesh(textures, shadeLut, VISIBILITY, glow), decals = new DecalArt(map, palette, shadeLut, glow);
-		WorldBuilder.build(map, mesh);
+		WorldBuilder.build(map, mesh, level.secretRooms);
 		loading.show(.19);
 		for (ch in data.chandeliers) if (glow != null) {
 			// Tall rooms hang theirs on a rod.
@@ -226,6 +244,17 @@ class Main extends hxd.App {
 			shaders = shaders.concat(lift.shaders);
 			lifts.push(lift);
 		}
+		for (b in level.chessboards) {
+			var art = new world.GardenChessArt(b, map, textures, shadeLut, VISIBILITY, glow, s3d);
+			shaders = shaders.concat(art.shaders);
+			chessArt.push(art);
+		}
+		for (d in level.dumbwaiters) {
+			var car = new world.DumbwaiterArt(d, textures, shadeLut, s3d);
+			shaders = shaders.concat(car.shaders);
+			dumbwaiters.push(car);
+		}
+		secrets = [for (r in level.secretRooms) new world.SecretRoomArt(r, level, textures, palette, shadeLut, s3d, VISIBILITY, baked)];
 
 		var plantTextures=[for(name in ["palm","fern"])
 			FoyerArt.texture(true,false,"sprites/conservatory-"+name+".png",palette,192,name=="palm"?288:192,0,1,true)];
@@ -257,11 +286,12 @@ class Main extends hxd.App {
 			sprites.push(s);
 			return s;
 		}
-		final poses:Array<world.GuestRounds.Pose> = [Standing, Walking, Seated];
 		for (g in data.guests) {
 			if (!SpriteArt.known(g.art)) continue;
 			var z = level.guestZ(g);
 			if (g.stops != null && world.MapData.ROUNDS.indexOf(g.art) >= 0) {
+				var poses:Array<world.GuestRounds.Pose> = [Standing, Walking, Seated];
+				if (g.art == "legionnaire") poses.push(Talking);
 				rounds.push({
 					name: g.name,
 					path: new world.GuestRounds(g, SpriteArt.stride(SpriteArt.sheetFor(g.art, Walking)), SpriteArt.WALK_STEPS),
@@ -274,7 +304,7 @@ class Main extends hxd.App {
 			var s = character(g.art, g.x, g.y, z, g.facing);
 			if (g.art != "party_chair" && !SpriteArt.STATUES.exists(g.art)) crowd.push(s);
 			if (StringTools.startsWith(g.art, "security_")) securityGuards.push(s);
-			if (world.Masquerade.matches(g.art) && StringTools.endsWith(g.art, "_seated")) seatedGuests.push(s);
+			if (SpriteArt.ensemble(g.art) && StringTools.endsWith(g.art, "_seated")) seatedGuests.push(s);
 			if (g.turns == true && g.walkTo == null)
 				turners.push(s);
 			if (g.spins == true)
@@ -304,6 +334,7 @@ class Main extends hxd.App {
 			sh.visibility = VISIBILITY;
 			sh.setLights(lightField == null ? data.lights : []);
 		}
+		for (r in secrets) drawSecretRoom(r);
 		for (s in sprites) shadeSprite(s, lightField == null && s.isStill);
 		for (c in chandeliers) c.shader.shadeOffset = -8; // candlelit: nearly full bright
 		if (lightField != null) {
@@ -315,6 +346,10 @@ class Main extends hxd.App {
 			for (sh in fountainWater) setRoom(sh, level.startRoom());
 			for (l in lifts) for (sh in l.shaders) {
 				setRoom(sh, map.roomAt(l.lift.x, l.lift.y, l.lift.bottom));
+				sh.shadeOffset = 2;
+			}
+			for (d in dumbwaiters) for (sh in d.shaders) {
+				setRoom(sh, map.roomAt(d.car.x, d.car.y, d.car.z));
 				sh.shadeOffset = 2;
 			}
 			if (storm != null) for (sh in storm.frames) {
@@ -367,20 +402,34 @@ class Main extends hxd.App {
 		entrance.onStay = () -> { firstDragFrame=true; };
 		register = new core.GuestRegister(options.get("telemetry"));
 		// Outcome streams fork from one master key per visit (§7.3). Saving it in the register comes later.
-		table = new ui.CardTableUI(view.hud, palette, wallet, rng.ChaChaRng.fromEntropy());
-		if (!rng.Entropy.isStrong) core.GameLog.warn("rng", "No random source from the operating system in this build yet: the shuffles are seeded from the clock");
+		var chances = rng.ChaChaRng.fromEntropy();
+		table = new ui.CardTableUI(view.hud, palette, wallet, chances);
+		if (!rng.Entropy.isStrong) core.GameLog.warn("rng", "No random source from the operating system in this build yet: the shuffles are seeded from the clock and timing noise");
 		// Multiplayer starts at the Private Party table (§13.13).
 		privateTable = new ui.PrivateTableUI(view.hud, palette, options.get("telemetry"));
+		chess = new ui.GardenChessUI(view.hud, s3d.camera, player, [for (i => b in level.chessboards) {
+			var partner = level.chessPartner(b);
+			{board: b, art: chessArt[i], name: partner == null ? "Your opponent" : partner.name};
+		}], chances);
+		dumbwaiterUI = new ui.DumbwaiterUI(view.hud);
+		dumbwaiterUI.onSend = sendDumbwaiter;
 		walkthrough = new ui.WalkthroughUI(view.hud, level, player);
+		walkthrough.onSwap = room -> swapSecretRoom(room, world.SecretRooms.after(room.type));
 		if (options.get("walk") == "1") walkthrough.start();
 		pauseMenu = new ui.PauseMenu(view.hud, settings);
 		pauseMenu.onChange = applySetting;
+		pauseMenu.onClose = () -> mouseFree = false; // back to looking around
 		pauseMenu.onSave = closing -> core.GameLog.info("settings", core.SettingsSync.save(options.get("telemetry"), settings, closing)
 			? "Sent to the launcher to keep for next time" : "Changed for this visit (no launcher to keep them)");
 		#if js
 		js.Browser.window.addEventListener("pagehide", _ -> pauseMenu.saveChanges(true));
 		// Tab opens the floor plan; the browser would also take the keyboard away from the game with it.
 		js.Browser.window.addEventListener("keydown", (e:js.html.KeyboardEvent) -> if (e.keyCode == hxd.Key.TAB) e.preventDefault());
+		// A browser may refuse to capture the mouse, as it does for a second after Esc. Heaps would go on as if it had it, and
+		// looking would be dead until the next click. The refusal comes twice, as an event and as a promise nobody waits for.
+		js.Syntax.code("(c => { const ask = c.requestPointerLock; c.requestPointerLock = () => Promise.resolve(ask.call(c)).catch(() => {}); })({0})",
+			js.Browser.document.getElementById("webgl"));
+		js.Browser.document.addEventListener("pointerlockerror", _ -> hxd.Window.getInstance().mouseMode = Absolute);
 		#end
 		pauseMenu.onQuit = () -> {
 			quitReason = "Quit from the game menu";
@@ -388,6 +437,7 @@ class Main extends hxd.App {
 			entrance.depart();
 		};
 		lookMode = Relative(e -> if (!busy()) player.look(e.relX, e.relY), true);
+		keyTaps = new core.KeyTaps();
 		hxd.Window.getInstance().addEventTarget(e -> switch (e.kind) {
 			case EPush if (e.button == 0): clickFrame = hxd.Key.getFrame();
 			// A browser doesn't say which keys are let go in another window. Without this they'd stay down here.
@@ -401,7 +451,8 @@ class Main extends hxd.App {
 				wallet.sovereigns = saved.sovereigns;
 				wallet.marker = saved.marker;
 				for(room in register.checkpoint.rooms) if(visited.indexOf(room)<0) visited.push(room);
-				if (walkthrough.active) entrance.notify("Walkthrough: look around freely. Tab opens the floor plan.", 6);
+				if (register.restored) entrance.notify("Your last page in the Guest Register could not be read. This is the one before it.", 8);
+				else if (walkthrough.active) entrance.notify("Walkthrough: look around freely. Tab opens the floor plan.", 6);
 				else if (data.name != "Dodriec Manor") entrance.notify('Welcome to ${data.name}.');
 				else entrance.notify(register.checkpoint.checkIns>0?"Welcome back. Your Guest Register page has been restored.":"Welcome to Dodriec Manor. Check in with the hooded keeper.");
 			}
@@ -445,6 +496,29 @@ class Main extends hxd.App {
 				menu: pauseMenu.open, mouse: hxd.Window.getInstance().mouseMode != Absolute,
 				pad: {connected: player.pad.connected, x: player.pad.xAxis, y: player.pad.yAxis, bridge: bridge.pad.connected}},
 			padPrompts: (on:Bool) -> InputMode.forcePad = on,
+			// Sits down at a game by its name in ui.CardTableUI, wherever the player is.
+			sit: (game:String) -> table.showGame(game),
+			// What the player has and owes. With a number, the purse holds that much and nothing is owed; not while seated, when the table has the purse.
+			purse: (?sovereigns:Int) -> {
+				if (sovereigns != null) {
+					wallet.sovereigns = sovereigns;
+					wallet.marker = 0;
+				}
+				return {sovereigns: wallet.sovereigns, marker: wallet.marker};
+			},
+			// Every line of text that's showing, with its place on the layout grid.
+			words: () -> wordsIn(view.hud, []),
+			chess: {
+				state: chess.report,
+				pending: chess.pending,
+				legal: chess.legal,
+				where: (square:String) -> chess.whereIs(square, view.width),
+				at: (x:Float, y:Float) -> chess.whatIsAt(x, y, view.width),
+				set: chess.set,
+				move: chess.move,
+				men: (board:Int) -> [for (m in level.chessboards[board].men) {side: m.side, type: m.type, shape: m.shape, square: m.square, spot: m.spot, x: m.x, y: m.y, z: m.z}],
+				blocked: (x:Float, y:Float, z:Float) -> map.blocked(x, y, PlayerController.RADIUS, z),
+			},
 			range: () -> {rack: rangeUI.atRack(), open: rangeUI.open, equipped: rangeUI.range.equipped, weapon: rangeUI.range.equipped ? rangeUI.range.weapon.name : null, ready: rangeUI.ready, ammo: rangeUI.range.ammo,
 				score: rangeUI.range.score, result: rangeUI.range.result, zoom: player.zoom, drink: hands.visible},
 			// The drink in the player's hand: pours in (or, below 0, takes out) part of a full glass. Returns how full it is, how it leans and what it stands at.
@@ -465,9 +539,22 @@ class Main extends hxd.App {
 		#end
 	}
 
+	#if (js && devtools)
+	function wordsIn(o:h2d.Object, found:Array<{text:String, x:Float, y:Float, w:Float, h:Float}>):Array<{text:String, x:Float, y:Float, w:Float, h:Float}> {
+		if (!o.visible) return found;
+		var t = Std.downcast(o, h2d.Text);
+		if (t != null && t.text != "") {
+			var b = t.getBounds(view.hud);
+			found.push({text: t.text, x: b.x, y: b.y, w: b.width, h: b.height});
+		}
+		for (c in o) wordsIn(c, found);
+		return found;
+	}
+	#end
+
 	/** Something in front of the world has the controls: the way out, a table, the rack, the floor plan or the game menu. **/
 	function busy():Bool
-		return entrance.open || table.open || privateTable.open || rangeUI.open || walkthrough.planOpen || pauseMenu.open;
+		return entrance.open || table.open || privateTable.open || chess.open || rangeUI.open || dumbwaiterUI.open || walkthrough.planOpen || pauseMenu.open;
 
 	/**
 		Mouse look (§11.4): while the player walks the manor the mouse is
@@ -525,7 +612,10 @@ class Main extends hxd.App {
 		var browserBusy = browserPadActivity >= 0 && now - browserPadActivity < .25;
 		var useBridge = bridge.pad.connected && !(browserPad.connected && browserBusy && bridgeIdle);
 		var pad = useBridge ? bridge.pad : browserPad;
-		if (pad != player.pad) player.pad = pad;
+		if (pad != player.pad) {
+			core.PadBridge.carryOver(player.pad, pad);
+			player.pad = pad;
+		}
 	}
 
 	/**
@@ -538,10 +628,7 @@ class Main extends hxd.App {
 		#if js
 		var doc:Dynamic = js.Browser.document;
 		var win = js.Browser.window;
-		if (toggle) {
-			if (doc.fullscreenElement != null) doc.exitFullscreen();
-			else if (doc.documentElement.requestFullscreen != null) doc.documentElement.requestFullscreen();
-		}
+		if (toggle) setFullscreen(doc.fullscreenElement == null);
 		var full = doc.fullscreenElement != null || (win.innerWidth >= win.screen.width - 2 && win.innerHeight >= win.screen.height - 2);
 		#else
 		// No browser to handle F11 in the native window; it toggles like Alt+Enter.
@@ -601,8 +688,9 @@ class Main extends hxd.App {
 	function setFullscreen(on:Bool):Void {
 		#if js
 		var doc:Dynamic = js.Browser.document;
-		if (on && doc.fullscreenElement == null && doc.documentElement.requestFullscreen != null) doc.documentElement.requestFullscreen();
-		else if (!on && doc.fullscreenElement != null) doc.exitFullscreen();
+		// A browser may refuse; it's no error, and updateFullscreen sees what came of it.
+		if (on && doc.fullscreenElement == null && doc.documentElement.requestFullscreen != null) js.Syntax.code("Promise.resolve({0}).catch(() => {})", doc.documentElement.requestFullscreen());
+		else if (!on && doc.fullscreenElement != null) js.Syntax.code("Promise.resolve({0}).catch(() => {})", doc.exitFullscreen());
 		#else
 		hxd.Window.getInstance().displayMode = on ? Borderless : Windowed;
 		#end
@@ -655,11 +743,22 @@ class Main extends hxd.App {
 		else if (level.atDesk(player.x,player.y,player.yaw,player.feetZ)) checkIn();
 		else if (level.atTable(player.x,player.y,player.yaw,player.feetZ)) table.show();
 		else if (level.atPrivateTable(player.x,player.y,player.yaw,player.feetZ)) {
+			if (!Level.MULTIPLAYER_OPEN) {
+				entrance.notify("The Private Party isn't open yet. Playing with friends is still being finished.", 4);
+				return;
+			}
 			games.PlayLog.sitAt("Private Party Hold'em", []);
 			privateTable.show();
 		} else {
 			var station = stationHere();
-			if (station == null) return;
+			if (station == null) {
+				var board = level.chessAt(player.x, player.y, player.yaw, player.feetZ);
+				if (board != null) {
+					entrance.notify("", 0); // it would lie over the board
+					chess.show(board);
+				}
+				return;
+			}
 			if (ui.CardTableUI.has(station.play)) table.showGame(station.play);
 			else entrance.notify('${station.label} is set out, but nobody deals it yet.', 4);
 		}
@@ -680,7 +779,26 @@ class Main extends hxd.App {
 		return null;
 	}
 
-	/** What F does at a lift: ride it from the platform, step onto it from a landing, or call it there. **/
+	/** Puts another type in a secret room (§4.5) while the game runs: its furniture, its light and what it looks like. **/
+	function swapSecretRoom(room:world.SecretRooms.SecretRoom, type:world.SecretRooms.SecretRoomType):Void {
+		room.fill(type);
+		drawSecretRoom(Lambda.find(secrets, r -> r.room == room));
+		if (lightField != null) lightField = new world.LightField(map, level.lights());
+		FoyerArt.release();
+		core.GameLog.info("secret", '${room.def.name} is now: ${type.label}');
+	}
+
+	/** Draws a secret room as it is now. Where lights aren't baked, its own come first and only it gets them, or they'd shine through its walls. **/
+	function drawSecretRoom(r:world.SecretRoomArt):Void {
+		var shaders = r.build(), lights = lightField == null ? r.room.lights.concat(level.data.lights) : [];
+		if (storm != null) storm.lightWorld(shaders);
+		for (sh in shaders) {
+			sh.visibility = VISIBILITY;
+			sh.setLights(lights);
+		}
+	}
+
+	/** What F does at a lift or a dumbwaiter: ride it from inside, step into it from a landing, or call it there. **/
 	function liftAction():Null<{label:String, go:Void->Void}> {
 		for (l in level.lifts) {
 			if (l.moving) continue;
@@ -690,7 +808,27 @@ class Main extends hxd.App {
 			if (floor != null) return floor != l.z ? {label: "Call the lift", go: () -> l.send(floor)}
 				: {label: "Step into the lift", go: () -> player.place(l.x, l.y, l.z + world.Lift.THICKNESS)};
 		}
+		for (d in level.dumbwaiters) {
+			if (d.moving) continue;
+			if (d.carries(player.x, player.y, player.feetZ)) {
+				var across = d.facing(player.x, player.y, player.yaw, level.secretsShow);
+				if (across == null) return {label: "Dumbwaiter - choose a floor", go: () -> dumbwaiterUI.show(d, player.pad)};
+				return {label: across.secret ? "Slide the panel up" : 'Open the hatch - ${across.room}', go: () -> sendDumbwaiter(d, across)};
+			}
+			var hatch = d.at(player.x, player.y, player.feetZ);
+			if (hatch != null) return hatch != d.bound ? {label: "Call the dumbwaiter", go: () -> sendDumbwaiter(d, hatch)}
+				: {label: "Climb into the dumbwaiter", go: () -> player.place(d.x, d.y, d.z + world.Dumbwaiter.THICKNESS)};
+		}
 		return null;
+	}
+
+	/** Sends a dumbwaiter to a hatch, with whoever is in it. **/
+	function sendDumbwaiter(d:world.Dumbwaiter, to:world.Dumbwaiter.Landing):Void {
+		if (d.carries(player.x, player.y, player.feetZ)) {
+			var at = d.clear(player.x, player.y);
+			player.place(at.x, at.y, d.z + world.Dumbwaiter.THICKNESS);
+		}
+		d.send(to);
 	}
 
 	/** Moves the lifts, carrying the player along. **/
@@ -701,6 +839,12 @@ class Main extends hxd.App {
 			if (riding) player.feetZ = l.z + world.Lift.THICKNESS;
 		}
 		for (l in lifts) l.update(dt);
+		for (d in level.dumbwaiters) {
+			var riding = !player.ghost && d.carries(player.x, player.y, player.feetZ);
+			d.update(dt);
+			if (riding) player.feetZ = d.z + world.Dumbwaiter.THICKNESS;
+		}
+		for (d in dumbwaiters) d.update();
 	}
 
 	/** The room at the player's feet. **/
@@ -722,7 +866,7 @@ class Main extends hxd.App {
 
 	/** What the launcher records with every heartbeat and error report. **/
 	function gameState():Dynamic {
-		if (level == null) return {room: "loading the map"};
+		if (!built) return {room: "loading the map"};
 		var sector = roomHere();
 		// Heaps reports a huge rate until a few frames have been timed; leave it out until then.
 		var fps = hxd.Timer.fps();
@@ -735,7 +879,7 @@ class Main extends hxd.App {
 			pitchDeg: Math.round(player.pitch * 180 / Math.PI),
 			fps: fps > 1000 ? null : Math.round(fps),
 			view: '${view.renderWidth}x${view.renderHeight} at ${Math.round(view.scale * 100) / 100}x',
-			table: privateTable != null && privateTable.open ? privateTable.status : table == null ? "" : table.status,
+			table: privateTable != null && privateTable.open ? privateTable.status : chess != null && chess.open ? chess.status : table == null ? "" : table.status,
 			mode: walkthrough == null ? "" : walkthrough.status(),
 			sovereigns: wallet.sovereigns,
 			controller: controllerState(),
@@ -777,7 +921,7 @@ class Main extends hxd.App {
 	}
 
 	override function update(dt:Float) {
-		if (level == null) return;
+		if (!built) return;
 		#if hl
 		pacer.wait();
 		if (time - refreshCheckedAt > 2) {
@@ -790,6 +934,7 @@ class Main extends hxd.App {
 		}
 		#end
 		windowWatch.update();
+		keyTaps.update();
 		if (pendingLines != 0 && --pendingFrames <= 0) applyResolution();
 		updateFullscreen();
 		dt=Math.min(dt,.1);
@@ -802,11 +947,8 @@ class Main extends hxd.App {
 		// Whatever has the controls keeps them for the whole frame, so the key that closes it does nothing else.
 		var wasBusy = busy();
 		// The game menu pauses the world.
-		var paused = pauseMenu.open, seated = table.open || privateTable.open || rangeUI.open;
-		if (paused) {
-			pauseMenu.update(view.width,player.pad);
-			if (!pauseMenu.open) mouseFree = false; // back to looking around
-		}
+		var paused = pauseMenu.open, seated = table.open || privateTable.open || chess.open || rangeUI.open || dumbwaiterUI.open;
+		if (paused) pauseMenu.update(view.width,player.pad);
 		if (!entrance.open && !seated && !paused && hxd.Key.isPressed(hxd.Key.F4)) {
 			if (walkthrough.active) walkthrough.stop();
 			else walkthrough.start();
@@ -814,7 +956,9 @@ class Main extends hxd.App {
 		walkthrough.update(view.width, dt, player.pad, !entrance.open && !seated && !paused);
 		if (table.open) table.update(view.width,dt,player.pad);
 		if (privateTable.open) privateTable.update(view.width,dt,player.pad);
+		if (chess.open) chess.update(view.width, dt, player.pad);
 		rangeUI.updateMenu();
+		dumbwaiterUI.update(view.width, player.pad);
 		if (!entrance.open && !paused) updateLifts(dt);
 		if (!wasBusy && !busy() && !openMenuIfAsked()) {
 			updateMouseLook();
@@ -831,8 +975,13 @@ class Main extends hxd.App {
 		}
 		var free = !wasBusy && !busy(), worldPaused = entrance.open || pauseMenu.open;
 		if (busy() && hxd.Window.getInstance().mouseMode != Absolute) hxd.Window.getInstance().mouseMode = Absolute;
+		rangeUI.raised = walkthrough.active;
 		rangeUI.update(worldPaused ? 0 : dt, view.width, free, roomHere());
 		player.applyTo(s3d.camera, rangeUI.recoil(), rangeUI.drift());
+		chess.look(view.width, dt);
+		var eye = s3d.camera.pos;
+		if (!worldPaused) for (b in level.chessboards) b.update(dt);
+		for (art in chessArt) art.update(eye.x, eye.y);
 		if(storm!=null) storm.update(dt,player.x,player.y,player.feetZ,player.yaw);
 		if(!worldPaused) {
 			waterTime+=dt;
@@ -878,7 +1027,7 @@ class Main extends hxd.App {
 			for (i => chair in r.chairs) chair.shown = !walkthrough.crowd || i != r.path.chairTaken();
 		}
 		for (s in sprites)
-			s.update(player.x, player.y, player.yaw);
+			s.update(eye.x, eye.y, chess.yaw);
 
 		crosshair.x = Std.int(view.width / 2) - 1;
 		crosshair.y = Std.int(LowResView.HEIGHT / 2) - 1;
@@ -914,21 +1063,24 @@ class Main extends hxd.App {
 		info.visible = free && !walkthrough.active;
 		var atDesk=level.atDesk(player.x,player.y,player.yaw,player.feetZ), atTable=level.atTable(player.x,player.y,player.yaw,player.feetZ);
 		var atPrivate=level.atPrivateTable(player.x,player.y,player.yaw,player.feetZ);
-		var lift=liftAction(), station=stationHere(), rack=rangeUI.atRack();
+		var lift=liftAction(), station=stationHere(), rack=rangeUI.atRack(), atChess=level.chessAt(player.x,player.y,player.yaw,player.feetZ)!=null;
+		var rope=level.ropeAt(player.x,player.y,player.yaw,player.feetZ);
 		var prompt=!free ? ""
 			: rack ? (holding ? 'Return the ${rangeUI.range.weapon.name}' : "Choose a weapon")
 			: lift != null ? lift.label
 			: atDesk ? (register.busy?"Signing the Guest Register...":"Check in with Mr. Quill - save your visit")
 			: atTable ? "Sit down at the card table"
-			: atPrivate ? "Take the empty chair - play with friends"
+			: atPrivate ? (Level.MULTIPLAYER_OPEN ? "Take the empty chair - play with friends" : "Private Party - not open yet")
 			: station != null ? (ui.CardTableUI.has(station.play) ? 'Play ${station.label}' : '${station.label} - not open yet')
+			: atChess ? "Play garden chess"
 			: guestHere() != null ? guestHere()
+			: rope != null ? (level.closesParty(rope) ? "Roped off - playing with friends isn't open yet." : "Roped off - this way is closed.")
 			: level.belowStairs(player.x,player.y,player.feetZ) ? "The upper floor is closed. Please use the side aisles." : "";
-		entrance.update(view.width,dt,player.pad,prompt,free && (rack || lift != null || (atDesk && !register.busy) || atTable || atPrivate || station != null));
+		entrance.update(view.width,dt,player.pad,prompt,free && (rack || lift != null || (atDesk && !register.busy) || atTable || atPrivate || station != null || atChess));
 	}
 
 	override function render(e:h3d.Engine) {
-		if (level == null) {
+		if (!built) {
 			e.clear(0xFF020308, 1);
 			return;
 		}

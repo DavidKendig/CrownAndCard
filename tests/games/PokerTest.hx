@@ -110,6 +110,97 @@ class PokerTest extends utest.Test {
 		Assert.isTrue(t.seats[1].stack <= 60);
 	}
 
+	function testChipsNobodyCalledGoBackAndAreNotAWin() {
+		for (n in 0...6) {
+			var t = table([100, 20, 100]);
+			t.startHand(rng('uncalled/$n'));
+			t.act(0, RaiseTo(60));
+			t.act(1, Call); // all in for 20
+			t.act(2, Fold);
+			Assert.equals(HandOver, t.phase);
+			Assert.isTrue(t.showdown);
+			var won = 0;
+			for (r in t.results) won += r.amount;
+			Assert.equals(42, won); // 20 each and the big blind; the other 40 never played
+			for (i in 0...3) if (!Lambda.exists(t.results, r -> r.seat == i)) Assert.equals([80, 0, 98][i], t.seats[i].stack);
+			Assert.equals(220, t.seats[0].stack + t.seats[1].stack + t.seats[2].stack);
+		}
+	}
+
+	/** Two winners share a pot only if their hands are equal; otherwise one of them won the main pot and the other a side pot. **/
+	function testOnlyAPotDividedBetweenEqualHandsIsSplit() {
+		var split = 0, apart = 0;
+		for (n in 0...400) {
+			var t = table([50, 20, 50]);
+			t.startHand(rng('split/$n'));
+			t.act(0, RaiseTo(50));
+			t.act(1, Call); // all in for 20
+			t.act(2, Call);
+			var scores = [for (s in t.seats) HandEval.score(s.cards.concat(t.board))];
+			for (r in t.results) {
+				var equals = [for (o in t.results) if (o != r && scores[o.seat] == scores[r.seat]) o].length;
+				Assert.equals(equals > 0, r.split);
+				if (equals > 0) split++ else if (t.results.length > 1) apart++;
+			}
+		}
+		Assert.isTrue(split > 0 && apart > 0);
+	}
+
+	function testNoRaiseWhenEveryoneElseIsAllIn() {
+		var t = table([20, 15, 100]);
+		t.startHand(rng("all-in"));
+		t.act(0, RaiseTo(20));
+		t.act(1, Call); // all in for 15
+		Assert.equals(2, t.toAct);
+		Assert.equals(18, t.legal(2).toCall);
+		Assert.isFalse(t.legal(2).canRaise);
+		Assert.raises(() -> t.act(2, RaiseTo(100)));
+		t.act(2, Call);
+		Assert.equals(HandOver, t.phase);
+	}
+
+	function testNobodyIsAskedToBetAlone() {
+		var t = table([2, 1, 100]);
+		t.startHand(rng("alone")); // the small blind is all in
+		t.act(0, Call); // and so is the button: the big blind has nothing left to decide
+		Assert.equals(HandOver, t.phase);
+		Assert.equals(103, t.seats[0].stack + t.seats[1].stack + t.seats[2].stack);
+	}
+
+	function testNobodyIsAskedToCallABlindThatWasNeverPaid() {
+		// The big blind has one chip, and the small blind has matched it.
+		var t = table([100, 1]);
+		t.startHand(rng("short blind"));
+		Assert.equals(HandOver, t.phase);
+		Assert.isTrue(t.showdown);
+		Assert.equals(5, t.board.length);
+		Assert.equals(101, t.seats[0].stack + t.seats[1].stack);
+		// The same once everyone else has folded, or has left after a raise.
+		t = table([100, 100, 1]);
+		t.startHand(rng("short blind 2"));
+		t.act(0, Fold);
+		Assert.equals(HandOver, t.phase);
+		t = table([100, 100, 1]);
+		t.startHand(rng("short blind 3"));
+		t.act(0, RaiseTo(20));
+		t.forfeit(0);
+		Assert.equals(HandOver, t.phase);
+		Assert.equals(201, t.seats[0].stack + t.seats[1].stack + t.seats[2].stack);
+		Assert.equals(80, t.seats[0].stack);
+		// With a player behind who can pay the whole blind there's still something to decide.
+		t = table([100, 100, 1]);
+		t.startHand(rng("short blind 4"));
+		t.act(0, Call);
+		Assert.equals(1, t.toAct);
+		Assert.equals(1, t.legal(1).toCall);
+		// And so there is against a short blind that's more than the small one.
+		t = new PokerTable(Holdem, ["A", "B"], [100, 7], 5, 10, 0);
+		t.startHand(rng("short blind 5"));
+		Assert.equals(0, t.toAct);
+		t.act(0, Fold);
+		Assert.equals(12, t.seats[1].stack);
+	}
+
 	function testDrawRoundThrowsInWhenEveryoneChecksAndCarriesThePot() {
 		var t = table([50, 50, 50], Draw);
 		t.startHand(rng("draw-check"));

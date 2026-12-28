@@ -3,6 +3,7 @@ package games;
 
 import cards.Card;
 import games.rummy.GinRummy;
+import games.rummy.GinRummyAi;
 import utest.Assert;
 
 class GinRummyTest extends utest.Test {
@@ -101,5 +102,83 @@ class GinRummyTest extends utest.Test {
 		Assert.equals(1, g.lastScorer);
 		Assert.equals(25, g.lastPoints); // tied deadwood: the bonus only, no difference to add
 		Assert.equals(25, g.scores[1]);
+	}
+
+	/** Both ends of a long run can be worth more in sets: the search used to trim only one of them. **/
+	function testEvaluateFindsTheMiddleOfARun() {
+		var r = GinRummy.evaluate(h("3c 3d 3h 4h 5h 6h 7h 7c 7d Ks"));
+		Assert.equals(3, r.melds.length);
+		Assert.equals(10, r.deadwoodPoints);
+	}
+
+	function testACardJustTakenFromThePileCannotGoStraightBack() {
+		var g = new GinRummy();
+		g.startDeal(cards.Deck.standard());
+		var top = g.discardPile[g.discardPile.length - 1];
+		g.drawFromDiscard(0);
+		Assert.isFalse(g.canDiscard(0, top));
+		Assert.isFalse(g.canKnock(0, top));
+		Assert.raises(() -> g.discard(0, top));
+		Assert.equals(11, g.hands[0].length);
+		Assert.isTrue(GinRummyAi.chooseDiscard(g, 0) != top);
+		g.discard(0, g.hands[0][0]);
+		g.drawFromStock(1);
+		Assert.isTrue(g.canDiscard(1, g.hands[1][10])); // a card from the stock may be thrown at once
+	}
+
+	/** The results used to come knocker first, so when the Deacon knocked each player was shown the other's deadwood. **/
+	function testTheResultsBelongToTheirSeats() {
+		var g = new GinRummy();
+		g.startDeal(cards.Deck.standard());
+		g.drawFromStock(0);
+		g.discard(0, g.hands[0][0]);
+		g.drawFromStock(1);
+		g.hands[1].resize(0);
+		for (c in h("7c 7d 7h 2s 3s 4s 5s 6s 9d Ac Kd")) g.hands[1].push(c);
+		g.hands[0].resize(0);
+		for (c in h("As 2c 3d 4h 5c 6d 8h 9h Jc Qd")) g.hands[0].push(c);
+		g.discard(1, Card.parse("Kd"), true);
+		Assert.equals(1, g.knocker);
+		Assert.same(["9d", "Ac"], [for (c in g.lastDeadwood[1]) c.code]);
+		Assert.equals(9, g.lastDeadwood[0].length); // all but the ace, laid off on the spades
+		Assert.equals(2, g.lastMelds[1].length);
+		Assert.equals(0, g.lastMelds[0].length);
+	}
+
+	/** Threes, fours and a run of hearts are the best melds alone, but against these knocker's melds other ones leave less. **/
+	function testTheDefenderMeldsWithTheLayOffInMind() {
+		var g = new GinRummy();
+		g.startDeal(placeholderDeal());
+		g.drawFromStock(0);
+		g.hands[0].resize(0);
+		for (c in h("5s 5h 5c 6c 6d 6h Ac As 2c 2s Kd")) g.hands[0].push(c);
+		g.hands[1].resize(0);
+		for (c in h("3h 3d 4h 5d 2h 4d 6s Ad 4s 3s")) g.hands[1].push(c);
+		g.discard(0, Card.parse("Kd"), true);
+		var left = 0;
+		for (c in g.lastDeadwood[1]) left += GinRummy.pointValue(c.rank);
+		Assert.equals(3, left);
+		Assert.isTrue(g.lastUndercut); // eight would have lost the hand
+		Assert.equals(28, g.scores[1]); // 6 against 3, and the bonus
+	}
+
+	/** Seat 0 knocks with the first hand (its last card thrown) against the second; returns the defender's deadwood. **/
+	static function deadwoodAgainst(knocker:String, defender:String):Array<String> {
+		var g = new GinRummy();
+		g.startDeal(placeholderDeal());
+		g.drawFromStock(0);
+		g.hands[0].resize(0);
+		for (c in h(knocker)) g.hands[0].push(c);
+		g.hands[1].resize(0);
+		for (c in h(defender)) g.hands[1].push(c);
+		g.discard(0, g.hands[0][10], true);
+		return [for (c in g.lastDeadwood[1]) c.code];
+	}
+
+	/** The seven of spades fits the knocker's sevens too, but only on the run does it make room for the eight. **/
+	function testLayingOffLeavesTheLeast() {
+		Assert.same(["Kd", "Qh", "Tc", "2d", "4c", "Kh", "9c", "3d"], deadwoodAgainst("7h 7d 7c 4s 5s 6s Jc Jd Js 2h Ks", "7s 8s Kd Qh Tc 2d 4c Kh 9c 3d"));
+		// The nines are melded, and the five and four go on the hearts rather than the five on the fives.
+		Assert.same(["As", "3c", "2c", "Ad", "2d"], deadwoodAgainst("5s 5c 5d 6h 7h 8h Kc Kd Kh Ac Qs", "As 9d 5h 9h 3c 2c 4h 9s Ad 2d"));
 	}
 }

@@ -15,6 +15,9 @@
 # 4. Everything signed ad hoc, then a compressed disk image with a link to
 #    Applications for dragging the app across.
 #
+# It stops while the manor's secret rooms have glass walls (GAME_DESIGN.md §4.5).
+# GLASS_WALLS=1 packages them anyway, for testing.
+#
 # The app isn't notarized: the first time, open it with right-click > Open (or
 # System Settings > Privacy & Security > Open Anyway).
 set -e
@@ -23,6 +26,11 @@ repo="$(cd "$here/../.." && pwd)"
 cd "$repo"
 version="$(sed -n 's/.*"version"[^"]*"\([0-9.]*\)".*/\1/p' version.json)"
 [ -n "$version" ] || { echo "Couldn't read the version from version.json" >&2; exit 1; }
+
+if [ -z "$GLASS_WALLS" ] && grep -Eq '"secretWalls"[[:space:]]*:[[:space:]]*"clear"' res/maps/manor.json; then
+	echo 'The secret rooms still have glass walls, so players would see them. Set SECRET_WALLS = "solid" in tools/manor/build_manor.py and run it, or use GLASS_WALLS=1 for a test package.' >&2
+	exit 1
+fi
 
 sh tools/build_mac.sh
 haxe build-js.hxml

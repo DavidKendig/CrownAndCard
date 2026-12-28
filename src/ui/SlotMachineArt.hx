@@ -18,6 +18,8 @@ class SlotMachineArt extends h2d.Object {
 	var starts=[0.,0.,0.];
 	var stops=[0.,0.,0.];
 	var age=0.;
+	/** The lever is in the player's hand (a pull from the keyboard holds it too). */
+	var dragging=false;
 	static final NAMES:Array<Symbol>=[Crown,Seven,Bell,Bar,Club,Diamond,Heart,Spade,Cherry,Blank];
 
 	public function new(parent:h2d.Object,palette:render.Palette) {
@@ -44,7 +46,7 @@ class SlotMachineArt extends h2d.Object {
 			if(!canPull() || spinning || lever.latched || lever.held) return;
 			var dx=e.relX+hit.x-grip.x,dy=e.relY+hit.y-grip.y;
 			if(dx*dx+dy*dy>22*22) return;
-			lever.grab();
+			lever.grab();dragging=true;
 			hit.startCapture(event->{
 				if(event.kind==EMove) {
 					var desiredY=event.relY+hit.y-dy;
@@ -53,11 +55,13 @@ class SlotMachineArt extends h2d.Object {
 				if(event.kind==ERelease || event.kind==EReleaseOutside || event.kind==EFocusLost) cancelDrag();
 			},()->lever.release(),e.touchId);
 		};
+		// Let go of here even if the capture has ended some other way: a lever that stays held locks the whole table.
+		hit.onRelease=_->if(dragging) cancelDrag();
 		hxd.Window.getInstance().addEventTarget(onWindowEvent);
 		update(0);
 	}
 	function onWindowEvent(e:hxd.Event):Void {if(e.kind==EFocusLost && lever.held) cancelDrag();}
-	public function cancelDrag():Void {if(lever.held) {lever.release();hit.stopCapture();}}
+	public function cancelDrag():Void {dragging=false;if(lever.held) {lever.release();hit.stopCapture();}}
 	public function reset():Void {cancelDrag();lever.reset();}
 	public function pull():Void {if(canPull() && !spinning) lever.pull();}
 	public function startSpin(result:Array<Symbol>):Void {

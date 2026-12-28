@@ -6,6 +6,7 @@ import utest.Assert;
 class FoyerTest extends utest.Test {
 	function testOneSpecialTreeAndStableRandomFlips() {
 		var launch = [for (i in 0...CourtyardTrees.TOTAL) {texture:CourtyardTrees.textureName(i),flipped:CourtyardTrees.flipped(i)}];
+		for (i in 0...launch.length) Assert.contains(CourtyardTrees.ordinaryName(i), CourtyardTrees.SPECIES);
 		var variants = new Map<String,Bool>(), locations = new Map<Int,Bool>();
 		var orientations = new Map<Int,Bool>();
 		for (seed in 1...101) {
@@ -15,13 +16,19 @@ class FoyerTest extends utest.Test {
 			Assert.equals(72, chosen.length);
 			Assert.same(chosen, CourtyardTrees.choose(rng.ChaChaRng.fromSeed(key)));
 			var count = 0;
+			var group = [];
 			for (i in 0...chosen.length) {
+				if (i % CourtyardTrees.SPECIES.length == 0) group = [];
 				var tree = chosen[i];
 				if (tree.texture == "tall-cedar-fbi") Assert.isFalse(tree.flipped);
 				orientations.set(tree.flipped ? 1 : 0,true);
 				if (CourtyardTrees.SPECIALS.indexOf(tree.texture) >= 0) {
 					count++; variants.set(tree.texture,true); locations.set(i,true);
-				} else Assert.equals(i % 2 == 0 ? "tall-cedar" : "tall-cypress", tree.texture);
+				} else {
+					Assert.contains(tree.texture, CourtyardTrees.SPECIES);
+					Assert.isFalse(group.contains(tree.texture));
+					group.push(tree.texture);
+				}
 			}
 			Assert.equals(1, count);
 		}

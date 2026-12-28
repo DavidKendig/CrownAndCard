@@ -4,6 +4,7 @@ package art;
 import render.IndexCanvas;
 import render.Palette;
 import world.Masquerade;
+import world.Staff;
 
 /** PNG source art imported onto the game's 64 texels/m palette grid. */
 class SpriteArt {
@@ -22,13 +23,13 @@ class SpriteArt {
 
 	public static final CHARACTERS = ["player", "masked_guest", "female_guest", "male_staff", "female_staff",
 		"male_guest_seated", "female_guest_seated", "male_guest_walk", "female_guest_walk", "hooded_keeper",
-		"security_black", "security_white", "party_chair", "legionnaire", "legionnaire_walk", "legionnaire_seated",
+		"security_black", "security_white", "party_chair", "legionnaire", "legionnaire_walk", "legionnaire_seated", "legionnaire_talk",
 		"chef", "bartender", "salon-singer"];
 
 	/** Marble copies of the cast, for pedestals: which character each was carved from. **/
 	public static final STATUES = ["statue_lady" => "female_guest", "statue_gentleman" => "masked_guest", "statue_keeper" => "hooded_keeper"];
 
-	/** The legionnaire's frames (tools/build_legionnaire.py): room for his kepi and a saluting arm, and when seated for standing up. **/
+	/** Claude's frames (tools/build_claude.py) leave room for his kepi and a saluting arm. **/
 	public static inline var LEGION_W = 80;
 
 	public static inline var LEGION_H = 128;
@@ -40,12 +41,13 @@ class SpriteArt {
 		case Standing: art;
 		case Walking: art + "_walk";
 		case Seated: art + "_seated";
+		case Talking: art + "_talk";
 	}
 
 	static inline function legion(name:String):Bool return StringTools.startsWith(name, "legionnaire");
 
 	/** Whether a map guest's art is a sheet this can draw. **/
-	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name) || Masquerade.SHEETS.indexOf(name) >= 0;
+	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name) || Masquerade.SHEETS.indexOf(name) >= 0 || Staff.SHEETS.indexOf(name) >= 0;
 
 	/**
 		`sheet` as a world texture, drawn finer when the render resolution calls
@@ -70,8 +72,10 @@ class SpriteArt {
 		return out;
 	}
 
+	public static inline function ensemble(name:String):Bool return Masquerade.matches(name) || Staff.matches(name);
+
 	public static function frameWidth(name:String):Int {
-		if (Masquerade.matches(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_W : WALK_W;
+		if (ensemble(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_W : WALK_W;
 		if (STATUES.exists(name)) return frameWidth(STATUES.get(name));
 		if (name == "salon-singer") return 64;
 		if (name == "party_chair") return 96;
@@ -82,7 +86,7 @@ class SpriteArt {
 	}
 
 	public static function frameHeight(name:String):Int {
-		if (Masquerade.matches(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_H : WALK_H;
+		if (ensemble(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_H : WALK_H;
 		if (STATUES.exists(name)) return frameHeight(STATUES.get(name));
 		if (name == "salon-singer") return 128;
 		if (name == "chef") return 122;
@@ -100,14 +104,16 @@ class SpriteArt {
 	}
 
 	public static function animationRows(name:String):Int {
-		if (Masquerade.matches(name) && StringTools.endsWith(name, "_seated")) return 4;
+		if (ensemble(name) && StringTools.endsWith(name, "_seated")) return 4;
+		if (name == "legionnaire_talk") return 6;
 		if (StringTools.startsWith(name, "security_")) return 2;
 		return walks(name) || legion(name) ? WALK_STEPS : 1;
 	}
 
 	/** The rows a preview shows one after another, five and a half a second. **/
 	public static function sequence(name:String):Array<Int> return switch name {
-		case _ if (Masquerade.matches(name) && StringTools.endsWith(name, "_seated")): [2,3,0,0,0,0,0,1,1,1,1,1,0,0,0,0,3,2];
+		case _ if (ensemble(name) && StringTools.endsWith(name, "_seated")): [2,3,0,0,0,0,0,1,1,1,1,1,0,0,0,0,3,2];
+		case "legionnaire_talk": [0, 1, 2, 4, 2, 4, 3, 5, 3, 1, 0, 0];
 		case "legionnaire": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 2, 3, 4, 4, 4, 5, 5, 4, 3, 2, 0, 0, 0, 1, 1, 1, 6, 6, 7, 7, 7, 6];
 		case "legionnaire_seated": [2, 3, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 4, 5, 5, 6, 6, 5, 6, 6, 4, 0, 0, 0, 7, 7, 7, 0, 0, 0, 3, 2];
 		default: [for (i in 0...animationRows(name)) i];
@@ -117,13 +123,14 @@ class SpriteArt {
 	public static inline function walks(name:String):Bool return StringTools.endsWith(name, "_walk");
 
 	/** Meters a walker covers in one round of its steps, left and right, so that a planted foot stays put. **/
-	public static function stride(name:String):Float return name == "female_guest_walk" || StringTools.startsWith(name, "lady_") ? 1.13 : 1.48;
+	public static function stride(name:String):Float return name == "female_guest_walk" || StringTools.startsWith(name, "lady_") || StringTools.startsWith(name, "staff_f") ? 1.13 : 1.48;
 
 	/** A character's sheet; `scale` imports it at a multiple of its frame size, for a finer render resolution. **/
 	public static function characterSheet(name:String, palette:Palette, scale:Int = 1):IndexCanvas {
+		if (Staff.SHEETS.indexOf(name) >= 0) return StaffArt.build(name, palette, scale);
 		if (Masquerade.SHEETS.indexOf(name) >= 0) return MasqueradeArt.build(name, palette, scale);
 		if (CHARACTERS.indexOf(name) < 0) throw 'Unknown character sheet: $name';
-		// Walks and the legionnaire come ready-made in the game's pixels (tools/build_walk.py, tools/build_legionnaire.py).
+		// Walks and Claude come ready-made in the game's pixels (tools/build_walk.py, tools/build_claude.py).
 		var sheet = walks(name) || legion(name) ? readyMade(name, palette, scale) : importSheet(FoyerArt.source('sprites/$name.png'), palette, 5,
 			frameWidth(name) * scale, frameHeight(name) * scale, animationRows(name));
 		// These sources' rear three-quarter is drawn from the opposite side.
@@ -148,6 +155,8 @@ class SpriteArt {
 
 	/** A sheet that needs no importing. The one for finer textures is a picture of its own, name_2x.png. **/
 	static function readyMade(name:String, palette:Palette, scale:Int):IndexCanvas {
+		// Keep the map's original art IDs while using the new pixel sheets.
+		if (legion(name)) name = 'claude/$name';
 		var finer = 'sprites/${name}_${scale}x.png';
 		if (scale > 1 && hxd.Res.loader.exists(finer)) return FoyerArt.finished(finer, palette, true);
 		return FoyerArt.finished('sprites/$name.png', palette, true).enlarged(scale);

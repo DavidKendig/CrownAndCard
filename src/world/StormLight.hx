@@ -154,15 +154,18 @@ class StormLight {
 	/** The height each cell is outdoors from: the roof over it, or far below the ground where nothing is built. **/
 	public static function roofs(map:GridMap):Array<Float> {
 		var high = [for (cy in 0...map.height) for (cx in 0...map.width) standing(map, cx, cy)];
-		// A window that goes right through its wall is open to the sky.
-		for (w in map.windows) if (w.depth > 0) for (cell in wallOf(map, w)) high[cell] = w.bottom - .25;
+		for (w in throughWindows(map)) for (cell in wallOf(map, w)) high[cell] = HouseWindows.outside(w).bottom - .25;
 		return high;
 	}
 
+	/** The windows that go right through their wall and are open to the sky, not to a roofed terrace. **/
+	static function throughWindows(map:GridMap):Array<HouseWindows.HouseWindow>
+		return [for (w in HouseWindows.glazed(map)) if (w.depth > 0 && HouseWindows.beyond(map, w) == null) w];
+
 	/** The wall cells a window is in. **/
 	static function wallOf(map:GridMap, w:HouseWindows.HouseWindow):Array<Int> {
-		var out = w.inward > 0 ? w.at - 1 : w.at;
-		return [for (a in w.a0...w.a1) w.axis == 0 ? a * map.width + out : out * map.width + a];
+		var out = w.inward > 0 ? w.at - 1 : w.at, wide = HouseWindows.outside(w);
+		return [for (a in Math.floor(wide.a0)...Math.ceil(wide.a1)) w.axis == 0 ? a * map.width + out : out * map.width + a];
 	}
 
 	static function standing(map:GridMap, cx:Int, cy:Int):Float {
@@ -238,7 +241,7 @@ class StormLight {
 
 	static inline function order(a:Float, b:Float):Int return a < b ? -1 : a > b ? 1 : 0;
 
-	/** The windows gathered into rows: the real ones, and the ones that are only pictures. `rough` rows can run on through several rooms. **/
+	/** The windows gathered into rows: the real ones, and the ones that are pictures. `rough` rows can run on through several rooms. **/
 	static function windows(map:GridMap, roomOf:Spot -> Array<Spot>):{real:Choice, painted:Choice} {
 		var real:Array<Pane> = [], painted:Array<Pane> = [];
 		function add(to:Array<Pane>, w:HouseWindows.PaintedWindow, barsB:Float, fromB:Float, barHalf:Float, reach:Float) {
@@ -530,7 +533,7 @@ private class Study {
 			}
 			here.slice(0, StormLight.MAX_SPANS);
 		}];
-		for (w in map.windows) if (w.depth > 0) for (cell in StormLight.wallOf(map, w)) out[cell] = [];
+		for (w in StormLight.throughWindows(map)) for (cell in StormLight.wallOf(map, w)) out[cell] = [];
 		return out;
 	}
 

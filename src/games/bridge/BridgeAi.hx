@@ -19,7 +19,11 @@ class BridgeAi {
 		return n;
 	}
 
-	/** A bid this hand supports, or null to pass. **/
+	/**
+		A bid this hand supports, or null to pass. The level its points are
+		worth is as high as it goes: bidding on past that, the four hands used
+		to drive one another up to contracts of seven that nobody could make.
+	**/
 	public static function chooseBid(game:Bridge, seat:Int):Null<{level:Int, strain:Strain}> {
 		var hand = game.hands[seat];
 		var points = highCardPoints(hand);
@@ -35,8 +39,7 @@ class BridgeAi {
 		var suitAsInt:Int = bestSuit;
 		var strain:Strain = bestLen >= 4 ? cast suitAsInt : NoTrumpStrain;
 		var level = points >= 22 ? 4 : points >= 16 ? 3 : points >= 13 ? 2 : 1;
-		for (l in level...8) if (game.canBid(l, strain)) return {level: l, strain: strain};
-		return null;
+		return game.canBid(level, strain) ? {level: level, strain: strain} : null;
 	}
 
 	public static function play(game:Bridge, seat:Int):Card {

@@ -24,6 +24,7 @@ class HeartsTableUI extends h2d.Object {
 	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
 	final handHits:Array<h2d.Interactive> = [];
+	final scoreStrip:h2d.Bitmap;
 	final scoreText:h2d.Text;
 	final plates:Array<h2d.Text>;
 	final message:h2d.Text;
@@ -55,6 +56,7 @@ class HeartsTableUI extends h2d.Object {
 			hit.onClick = _ -> if (i < game.hands[0].length) clickedCard = game.hands[0][i];
 			handHits.push(hit);
 		}
+		scoreStrip = TableKit.strip(this);
 		scoreText = TableKit.text(this, TableKit.CREAM);
 		plates = [for (_ in 0...4) TableKit.text(this, TableKit.CREAM)];
 		message = TableKit.text(this, TableKit.GOLD);
@@ -72,6 +74,7 @@ class HeartsTableUI extends h2d.Object {
 	public function sit():Void {
 		game.newGame();
 		confirmLeave = false;
+		actions = [];
 		deal();
 		started = true;
 	}
@@ -81,7 +84,7 @@ class HeartsTableUI extends h2d.Object {
 		selected = [];
 		cursor = 0;
 		timer = hold = 0;
-		note = game.phase == Passing ? passNote() : "You hold the two of clubs: lead it.";
+		note = game.phase == Passing ? passNote() : 'Hand ${game.handNumber}. No passing this time: ${game.turn == 0 ? "you have" : NAMES[game.turn] + " has"} the two of clubs.';
 	}
 
 	function passNote():String {
@@ -91,7 +94,7 @@ class HeartsTableUI extends h2d.Object {
 			case Across: "across, to the Colonel";
 			case Hold: "";
 		}
-		return 'Hand ${game.handNumber}. Choose 3 cards to pass $dir.';
+		return 'Hand ${game.handNumber}. Choose 3 cards to pass $dir (${selected.length}/3).';
 	}
 
 	public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -117,6 +120,7 @@ class HeartsTableUI extends h2d.Object {
 				title = over ? (game.winner == 0 ? "YOU WIN" : '${NAMES[game.winner].toUpperCase()} WINS') : 'HAND ${game.handNumber}';
 				body = summary();
 				opts = [over ? "New game" : "Next hand", "Leave table"];
+				note = "";
 		}
 		clickedCard = null;
 
@@ -131,7 +135,7 @@ class HeartsTableUI extends h2d.Object {
 		if (input.back && started) {
 			if (confirmLeave) confirmLeave = false;
 			else if (game.phase == HandOver || game.phase == GameOver) onLeave();
-			else if (game.phase != Passing) confirmLeave = true;
+			else confirmLeave = true;
 		}
 
 		drawCards(w, cx);
@@ -154,10 +158,13 @@ class HeartsTableUI extends h2d.Object {
 			if (selected.indexOf(picked) >= 0) selected.remove(picked);
 			else if (selected.length < 3) selected.push(picked);
 		}
-		note = 'Choose 3 cards (${selected.length}/3).';
+		note = passNote();
 		hint(items, Confirm, "Select / deselect");
 		if (selected.length == 3) hint(items, Alt, "Pass these 3");
-		if (input.alt && selected.length == 3) game.setPass(0, selected);
+		if (input.alt && selected.length == 3) {
+			game.setPass(0, selected);
+			note = "The cards are passed.";
+		}
 	}
 
 	function humanPlay(input:MenuInput, items:Array<{glyph:Null<GlyphAction>, label:String}>):Void {
@@ -173,8 +180,8 @@ class HeartsTableUI extends h2d.Object {
 		}
 		if (legal.indexOf(hand[cursor]) < 0 && legal.length > 0) cursor = hand.indexOf(legal[0]);
 		var pick = clickedCard != null ? clickedCard : input.confirm ? hand[cursor] : null;
-		if (pick != null && legal.indexOf(pick) >= 0) play(0, pick);
-		note = game.trick.length == 0 ? "Your lead." : "Your play.";
+		note = game.trick.length > 0 ? "Your play." : game.tricksPlayed == 0 ? "You hold the two of clubs: lead it." : "Your lead.";
+		if (pick != null && legal.indexOf(pick) >= 0) play(0, pick); // which clears the note
 		hint(items, Confirm, "Play card");
 		items.push({glyph: null, label: InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"});
 	}
@@ -215,6 +222,8 @@ class HeartsTableUI extends h2d.Object {
 
 	function choose(i:Int):Void {
 		var label = actions[i];
+		if (label == null) return;
+		actions = []; // one choice to a row: a second click before the next frame would act on a table that has moved on
 		switch label {
 			case "Stay": confirmLeave = false;
 			case "Leave", "Leave table": onLeave();
@@ -231,6 +240,7 @@ class HeartsTableUI extends h2d.Object {
 		scoreText.text = 'You ${game.scores[0]}   Tuppence ${game.scores[1]}   Colonel ${game.scores[2]}   Reggie ${game.scores[3]}';
 		scoreText.x = Math.round(w / 2 - scoreText.textWidth / 2);
 		scoreText.y = 4;
+		TableKit.fitStrip(scoreStrip, scoreText, w / 2);
 	}
 
 	function summary():String {
@@ -239,6 +249,8 @@ class HeartsTableUI extends h2d.Object {
 		for (s in 0...4) lines.push('${NAMES[s]}: ${game.scores[s]}');
 		return lines.join("\n");
 	}
+
+	function count(seat:Int):String return game.hands[seat].length == 1 ? "1 card" : '${game.hands[seat].length} cards';
 
 	function drawCards(w:Int, cx:Float):Void {
 		cardLayer.removeChildren();
@@ -252,16 +264,16 @@ class HeartsTableUI extends h2d.Object {
 			}
 			for (i in 0...n) bitmap(back, seat == 2 ? spot.x + i * 6 : spot.x, seat == 2 ? spot.y : spot.y + i * 6);
 		}
-		plates[2].text = '${NAMES[2]}   ${game.hands[2].length} cards';
+		plates[2].text = '${NAMES[2]}   ${count(2)}';
 		plates[2].x = Math.round(cx - plates[2].textWidth / 2);
 		plates[2].y = 26;
-		plates[1].text = '${NAMES[1]}\n${game.hands[1].length} cards';
+		plates[1].text = '${NAMES[1]}\n${count(1)}';
 		plates[1].x = TableSurface.inset(w);
 		plates[1].y = 118;
-		plates[3].text = '${NAMES[3]}\n${game.hands[3].length} cards';
+		plates[3].text = '${NAMES[3]}\n${count(3)}';
 		plates[3].x = w - TableSurface.inset(w) - plates[3].textWidth;
 		plates[3].y = 118;
-		plates[0].text = '${NAMES[0]}   ${game.hands[0].length} cards';
+		plates[0].text = '${NAMES[0]}   ${count(0)}';
 		plates[0].x = Math.round(cx - plates[0].textWidth / 2);
 		plates[0].y = 214;
 		for (s in 0...4) plates[s].textColor = game.turn == s && game.phase == Playing && hold <= 0 ? TableKit.GOLD : TableKit.CREAM;

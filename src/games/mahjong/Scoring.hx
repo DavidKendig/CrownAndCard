@@ -16,7 +16,9 @@ typedef RiichiResult = {
 
 	var han:Int;
 	var fu:Int;
-	var yakuman:Int;
+
+	/** The yakuman in the hand, by name; empty for one counted in han. **/
+	var yakuman:Array<String>;
 
 	/** Base points (fu × 2^(han + 2), capped by the limits). **/
 	var base:Float;
@@ -31,11 +33,17 @@ typedef ClassicResult = {faan:Int, points:Int, lines:Array<String>, label:String
 	Scoring for both rule sets. Every reading of the hand (each split into sets
 	and each place the winning tile could sit) is scored, and the best counts.
 
-	Riichi follows the World Riichi Championship rules: open tanyao, no red
-	fives; yakuman don't double (several simply add up).
+	Riichi follows the World Riichi Championship rules of 2025: open tanyao, no
+	red fives, 4 han 30 fu and 3 han 60 fu rounded up to mangan; yakuman don't
+	double (several simply add up).
 	Classic uses a Hong Kong-style faan table with a 13-faan limit.
 **/
 class Scoring {
+	// The yakuman a player can be made to pay for by feeding them (WRC 9.1.1).
+	public static inline var BIG_DRAGONS = "Big three dragons (daisangen)";
+	public static inline var BIG_WINDS = "Big four winds (daisuushii)";
+	public static inline var FOUR_KONGS = "Four kongs (suukantsu)";
+
 	// --- Readings ---
 
 	static function meldGroups(p:MjPlayer):Array<Group> {
@@ -98,7 +106,8 @@ class Scoring {
 
 	// --- Riichi ---
 
-	public static function riichi(game:MahjongGame, seat:Int, tiles:Array<Int>, winTile:Int, tsumo:Bool, from:Int):RiichiResult {
+	/** Scores `tiles` (the concealed ones, the winning tile included) for `seat`, won by self-draw or on the table's current tile. **/
+	public static function riichi(game:MahjongGame, seat:Int, tiles:Array<Int>, winTile:Int, tsumo:Bool):RiichiResult {
 		var p = game.players[seat];
 		var counts = Tiles.counts(tiles);
 		var closed = p.closed;
@@ -112,11 +121,15 @@ class Scoring {
 		if (p.doubleRiichi) situ.push({n: "Double riichi", h: 2}) else if (p.riichi) situ.push({n: "Riichi", h: 1});
 		if (p.riichi && p.ippatsu) situ.push({n: "Ippatsu", h: 1});
 		if (closed && tsumo) situ.push({n: "Fully concealed hand (menzen tsumo)", h: 1});
-		if (game.tilesLeft == 0) situ.push(tsumo ? {n: "Last tile from the wall (haitei)", h: 1} : {n: "Last discard (houtei)", h: 1});
+		// A replacement tile comes from the dead wall, so it's never the last tile of the wall as well.
 		if (tsumo && game.replacementDraw) situ.push({n: "After a kong (rinshan kaihou)", h: 1});
+		else if (game.tilesLeft == 0) situ.push(tsumo ? {n: "Last tile from the wall (haitei)", h: 1} : {n: "Last discard (houtei)", h: 1});
+		if (!tsumo && robbing(game)) situ.push({n: "Robbing a kong (chankan)", h: 1});
 		if (tsumo && p.firstTurn && !game.anyCallThisHand) situYakuman.push(dealer ? "Blessing of heaven (tenhou)" : "Blessing of earth (chiihou)");
 
 		var best:Null<RiichiResult> = null;
+		function better(r:RiichiResult)
+			if (best == null || (r.valid && !best.valid) || (r.valid == best.valid && (r.base > best.base || (r.base == best.base && r.han > best.han)))) best = r;
 		function consider(items:Array<{n:String, h:Int}>, yakuman:Array<String>, fu:Int) {
 			var all = situ.concat(items);
 			var yk = situYakuman.concat(yakuman);
@@ -134,10 +147,10 @@ class Scoring {
 				if (d.dora > 0) lines.push('Dora: ${d.dora}');
 				if (d.ura > 0) lines.push('Ura-dora: ${d.ura}');
 				han += d.dora + d.ura;
-				base = han >= 13 ? 8000 : han >= 11 ? 6000 : han >= 8 ? 4000 : han >= 6 ? 3000 : han >= 5 ? 2000 : Math.min(2000, fu * Math.pow(2, han + 2));
+				base = han >= 13 ? 8000 : han >= 11 ? 6000 : han >= 8 ? 4000 : han >= 6 ? 3000 : han >= 5 ? 2000 : fu * Math.pow(2, han + 2);
+				if (han < 5 && base >= ALMOST_MANGAN) base = 2000;
 			}
-			var r:RiichiResult = {valid: valid, han: han, fu: fu, yakuman: yk.length, base: base, lines: lines, label: label(han, fu, yk.length, base, dealer, tsumo)};
-			if (best == null || (r.valid && !best.valid) || (r.valid == best.valid && (r.base > best.base || (r.base == best.base && r.han > best.han)))) best = r;
+			better({valid: valid, han: han, fu: fu, yakuman: yk, base: base, lines: lines, label: label(han, fu, yk.length, base, dealer, tsumo)});
 		}
 
 		if (Analysis.isThirteenOrphans(counts, p.melds.length)) consider([], ["Thirteen orphans (kokushi musou)"], 0);
@@ -151,8 +164,54 @@ class Scoring {
 			var y = standardYaku(r, every, closed, seatW, roundW, tsumo, counts, p.melds.length);
 			consider(y.items, y.yakuman, y.fu);
 		}
-		if (best == null) return {valid: false, han: 0, fu: 0, yakuman: 0, base: 0, lines: [], label: "No yaku"};
+		if (best == null) return {valid: false, han: 0, fu: 0, yakuman: [], base: 0, lines: [], label: "No yaku"};
+		// Blessing of man: a win on a discard before one's first draw is a mangan by itself, counted with nothing else.
+		if (!tsumo && p.firstTurn && !game.anyCallThisHand)
+			better({valid: true, han: 5, fu: 0, yakuman: [], base: 2000, lines: ["Blessing of man (renhou): mangan"], label: label(5, 0, 0, 2000, dealer, tsumo)});
 		return best;
+	}
+
+	/** Whether the tile on offer is one being added to a kong. **/
+	static function robbing(game:MahjongGame):Bool return game.lastDiscard != null && game.lastDiscard.kong;
+
+	/** 4 han 30 fu and 3 han 60 fu are worth 1,920 and count as a mangan (WRC 11.2). **/
+	static inline var ALMOST_MANGAN = 1920;
+
+	/** Payments are rounded up to the next hundred. **/
+	static inline function hundreds(x:Float):Int return Std.int(Math.ceil(x / 100) * 100);
+
+	/**
+		Score changes for a Riichi win, without the riichi stakes (WRC 11.2). The
+		discarder pays for everyone; a self-drawn win is paid by all three, the dealer
+		twice as much. `liabilities` are the yakuman somebody fed the winner: that
+		player pays the whole of it on a self-draw and half of it on another player's
+		discard.
+	**/
+	public static function riichiPayments(r:RiichiResult, winner:Int, from:Int, dealer:Int, honba:Int, liabilities:Array<{yakuman:String, seat:Int}>):Array<Int> {
+		var deltas = [0, 0, 0, 0];
+		function pay(seat:Int, points:Int) {
+			deltas[seat] -= points;
+			deltas[winner] += points;
+		}
+		var whole = winner == dealer ? 6 : 4, base = r.base, counters = from;
+		for (l in liabilities) if (r.yakuman.indexOf(l.yakuman) >= 0) {
+			base -= 8000;
+			if (from < 0) {
+				pay(l.seat, 8000 * whole);
+				// With nothing else to pay for, the liable player pays the counters too.
+				if (base <= 0) counters = l.seat;
+			} else {
+				pay(l.seat, 4000 * whole);
+				pay(from, 4000 * whole);
+			}
+		}
+		if (base > 0) {
+			if (from >= 0) pay(from, hundreds(base * whole));
+			else for (q in 0...4) if (q != winner) pay(q, hundreds(base * (winner == dealer || q == dealer ? 2 : 1)));
+		}
+		if (counters >= 0) pay(counters, 300 * honba);
+		else for (q in 0...4) if (q != winner) pay(q, 100 * honba);
+		return deltas;
 	}
 
 	/** Tanyao, honitsu, chinitsu, honroutou and the all-honors yakuman: yaku any complete hand shape can have. **/
@@ -241,13 +300,13 @@ class Scoring {
 		}
 		var kongs = 0;
 		for (g in r.groups) if (g.kong) kongs++;
-		if (kongs == 4) yk.push("Four kongs (suukantsu)");
+		if (kongs == 4) yk.push(FOUR_KONGS);
 		else if (kongs == 3) items.push({n: "Three kongs (sankantsu)", h: 2});
 		var dragons = [for (g in pungs) if (Tiles.isDragon(g.kind)) g].length;
-		if (dragons == 3) yk.push("Big three dragons (daisangen)");
+		if (dragons == 3) yk.push(BIG_DRAGONS);
 		else if (dragons == 2 && Tiles.isDragon(r.pair)) items.push({n: "Little three dragons (shousangen)", h: 2});
 		var winds = [for (g in pungs) if (Tiles.isWind(g.kind)) g].length;
-		if (winds == 4) yk.push("Big four winds (daisuushii)");
+		if (winds == 4) yk.push(BIG_WINDS);
 		else if (winds == 3 && Tiles.isWind(r.pair)) yk.push("Little four winds (shousuushii)");
 		var allTerminals = true, allGreen = true;
 		var greens = [19, 20, 21, 23, 25, Tiles.GREEN];
@@ -270,9 +329,8 @@ class Scoring {
 				if (g.kong) v *= 4;
 				fu += v;
 			}
-			if (Tiles.isDragon(r.pair)) fu += 2;
-			if (r.pair == seatW) fu += 2;
-			if (r.pair == roundW) fu += 2;
+			// A pair of the wind that is both seat and round wind is still worth 2 (WRC 11.3).
+			if (isYakuhai(r.pair)) fu += 2;
 			if (r.wait == "kanchan" || r.wait == "penchan" || r.wait == "tanki") fu += 2;
 			if (!closed && fu == 20) fu = 30;
 			fu = Std.int(Math.ceil(fu / 10) * 10);
@@ -308,10 +366,9 @@ class Scoring {
 	}
 
 	static function label(han:Int, fu:Int, yakuman:Int, base:Float, dealer:Bool, tsumo:Bool):String {
-		inline function up(x:Float):Int return Std.int(Math.ceil(x / 100) * 100);
 		var name = yakuman > 0 ? (yakuman > 1 ? '$yakuman× yakuman' : "Yakuman") : han >= 13 ? "Counted yakuman" : han >= 11 ? "Sanbaiman" : han >= 8 ? "Baiman"
 			: han >= 6 ? "Haneman" : base >= 2000 ? "Mangan" : '$han han $fu fu';
-		var pay = tsumo ? (dealer ? '${up(base * 2)} all' : '${up(base)} / ${up(base * 2)}') : Std.string(up(base * (dealer ? 6 : 4)));
+		var pay = tsumo ? (dealer ? '${hundreds(base * 2)} all' : '${hundreds(base)} / ${hundreds(base * 2)}') : Std.string(hundreds(base * (dealer ? 6 : 4)));
 		return '$name: $pay';
 	}
 
@@ -320,7 +377,7 @@ class Scoring {
 	/** Points for 0..10+ faan (a doubling table that flattens after 4 faan). **/
 	public static final CLASSIC_POINTS = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 128, 128, 128];
 
-	public static function classic(game:MahjongGame, seat:Int, tiles:Array<Int>, winTile:Int, tsumo:Bool, from:Int):ClassicResult {
+	public static function classic(game:MahjongGame, seat:Int, tiles:Array<Int>, winTile:Int, tsumo:Bool):ClassicResult {
 		var p = game.players[seat];
 		var counts = Tiles.counts(tiles);
 		var every = allTiles(p, tiles);
@@ -330,8 +387,9 @@ class Scoring {
 		var situ:Array<{n:String, f:Int}> = [];
 		if (tsumo) situ.push({n: "Self-drawn", f: 1});
 		if (p.closed) situ.push({n: "Concealed hand", f: 1});
-		if (game.tilesLeft == 0) situ.push({n: "Win on the last tile", f: 1});
 		if (tsumo && game.replacementDraw) situ.push({n: "Win on a replacement tile", f: 1});
+		else if (game.tilesLeft == 0) situ.push({n: "Win on the last tile", f: 1});
+		if (!tsumo && robbing(game)) situ.push({n: "Robbing a kong", f: 1});
 		if (p.flowers.length == 0) situ.push({n: "No flowers", f: 1});
 		for (f in p.flowers) if (Tiles.ownBonus(f, game.seatWind(seat))) situ.push({n: 'Own flower (${Tiles.name(f)})', f: 1});
 		for (set in [[34, 35, 36, 37], [38, 39, 40, 41]]) {

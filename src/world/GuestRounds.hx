@@ -4,11 +4,12 @@ package world;
 import world.MapData.GuestDef;
 import world.MapData.StopDef;
 
-/** Which of a guest's three sheets shows (art.SpriteArt.sheetFor). **/
+/** Which of a guest's sheets shows (art.SpriteArt.sheetFor). **/
 enum abstract Pose(Int) {
 	var Standing;
 	var Walking;
 	var Seated;
+	var Talking;
 }
 
 /** Rows of a sheet to show one after another, each for some seconds. **/
@@ -28,8 +29,8 @@ private enum State {
 
 /**
 	A guest who goes from stop to stop, over and over, and stands or sits a
-	while at each. Claude salutes or nods when the player comes near.
-	Seated masquerade guests adjust a necklace or bow tie.
+	while at each. Claude greets the player with a salute and a few words
+	standing, with a nod seated. Seated guests adjust a necklace or bow tie.
 **/
 class GuestRounds {
 	/** Meters a second, and radians a second. **/
@@ -57,6 +58,11 @@ class GuestRounds {
 	static final SALUTE:Clip = [{row: 2, seconds: .1}, {row: 3, seconds: .1}, {row: 4, seconds: .75}, {row: 5, seconds: .4}, {row: 4, seconds: .35}, {row: 3, seconds: .1}, {row: 2, seconds: .13}];
 	static final TIDY:Clip = [{row: 6, seconds: .35}, {row: 7, seconds: .7}, {row: 6, seconds: .2}];
 
+	// Change mouth shapes during the open palm (2, 4) and raised finger (3, 5).
+	static final TALK:Clip = [{row: 0, seconds: .12}, {row: 1, seconds: .18}, {row: 2, seconds: .12}, {row: 4, seconds: .13},
+		{row: 2, seconds: .14}, {row: 4, seconds: .18}, {row: 3, seconds: .16}, {row: 5, seconds: .14}, {row: 3, seconds: .17},
+		{row: 1, seconds: .16}, {row: 0, seconds: .15}];
+
 	// The seated sheet's: halfway down (2), nearly there (3); the hand goes (4) to the mustache (5) and twirls it (6); a nod (7).
 	static final SIT:Clip = [{row: 2, seconds: .26}, {row: 3, seconds: .24}];
 	static final RISE:Clip = [{row: 3, seconds: .24}, {row: 2, seconds: .28}];
@@ -83,7 +89,7 @@ class GuestRounds {
 	public var greeted(default, null) = false;
 
 	final stops:Array<StopDef>;
-	final masqueradeGuest:Bool;
+	final regularRounds:Bool;
 
 	/** Meters covered by one round of the walk's steps. **/
 	final stride:Float;
@@ -101,7 +107,7 @@ class GuestRounds {
 
 	public function new(guest:GuestDef, stride:Float, walkRows:Int) {
 		stops = guest.stops;
-		masqueradeGuest = Masquerade.matches(guest.art);
+		regularRounds = guest.art != "legionnaire";
 		this.stride = stride;
 		this.walkRows = walkRows;
 		x = guest.x;
@@ -131,8 +137,14 @@ class GuestRounds {
 		if (clip != null) {
 			clipTime += dt;
 			if (state == Staying) left -= dt;
-			if (pose == Standing && near && clip == SALUTE) turn(toPlayer, dt);
-			if (showClip()) return;
+			if (near && (clip == SALUTE || clip == TALK)) turn(toPlayer, dt);
+			if ((clip != TALK || greeted) && showClip()) return;
+			if (clip == SALUTE && near && greeted) {
+				pose = Talking;
+				play(TALK);
+				return;
+			}
+			if (pose == Talking) stand();
 			clip = null;
 			rest = 0;
 			switch state {
@@ -148,7 +160,7 @@ class GuestRounds {
 			}
 		}
 		var s = stops[stop];
-		if (!masqueradeGuest && (pose == Standing || pose == Walking)) if (near && !greeted) {
+		if (!regularRounds && (pose == Standing || pose == Walking)) if (near && !greeted) {
 			// Stops where they are, turns to the player and salutes.
 			stand();
 			if (turn(toPlayer, dt)) {
@@ -205,7 +217,7 @@ class GuestRounds {
 				left -= dt;
 				breathe();
 				if (pose == Standing) turn(near ? toPlayer : s.facing * Math.PI / 180, dt);
-				else if (!masqueradeGuest && near && !greeted) {
+				else if (!regularRounds && near && !greeted) {
 					greeted = true;
 					play(NOD);
 					return;
@@ -215,7 +227,7 @@ class GuestRounds {
 						state = GettingUp;
 						play(RISE);
 					} else next();
-				} else if (!masqueradeGuest && left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
+				} else if (!regularRounds && left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
 					play(pose == Seated ? TWIRL : TIDY);
 				}
 			default:
@@ -234,7 +246,7 @@ class GuestRounds {
 	}
 
 	function breathe():Void {
-		if (masqueradeGuest) row = pose == Seated ? Masquerade.seatedRow(rest + 2) : 0;
+		if (regularRounds) row = pose == Seated ? Masquerade.seatedRow(rest + 2) : 0;
 		else row = rest % (IN + OUT) < OUT ? 0 : 1;
 	}
 

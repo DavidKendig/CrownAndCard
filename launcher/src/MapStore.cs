@@ -15,7 +15,8 @@ namespace CrownAndCard.Launcher;
 **/
 sealed class MapStore
 {
-	public const int MaxBytes = 512 * 1024;
+	/** Room for a few manors: Haxen saves Dodriec Manor as about 520 KB. **/
+	public const int MaxBytes = 2 * 1024 * 1024;
 	static readonly Regex NamePattern = new("^[A-Za-z0-9 _-]{1,40}$");
 
 	readonly string dir;

@@ -83,6 +83,7 @@ class SpadesTableUI extends h2d.Object {
 	public function sit():Void {
 		game.newGame();
 		confirmLeave = false;
+		actions = [];
 		hold = 0;
 		deal();
 		started = true;
@@ -147,8 +148,8 @@ class SpadesTableUI extends h2d.Object {
 					}
 					if (legal.indexOf(hand[cursor]) < 0) cursor = hand.indexOf(legal[0]);
 					var pick = clickedCard != null ? clickedCard : input.confirm ? hand[cursor] : null;
-					if (pick != null && legal.indexOf(pick) >= 0) play(0, pick);
 					note = game.trick.length == 0 ? "Your lead." + (game.spadesBroken ? "" : " Spades aren't broken yet.") : "Your play.";
+					if (pick != null && legal.indexOf(pick) >= 0) play(0, pick); // which clears the note
 					items.push({glyph: Confirm, label: "Play card"});
 					items.push({glyph: null, label: InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"});
 				}
@@ -217,6 +218,8 @@ class SpadesTableUI extends h2d.Object {
 
 	function choose(i:Int):Void {
 		var label = actions[i];
+		if (label == null) return;
+		actions = []; // one choice to a row: a second click before the next frame would act on a table that has moved on
 		switch label {
 			case "Stay": confirmLeave = false;
 			case "Leave", "Leave table": onLeave();
@@ -287,7 +290,8 @@ class SpadesTableUI extends h2d.Object {
 			var m = game.hands[seat].length;
 			for (i in 0...m) bitmap(back, seat == 1 ? -26 : w - 14, 150 - (CardFaces.H + (m - 1) * 6) / 2 + i * 6);
 		}
-		plates[2].text = 'Prof. Oyelaran (partner)   ${plate(2)}';
+		// A 4:3 screen has no room for "(partner)" beside the score.
+		plates[2].text = 'Prof. Oyelaran${w < 560 ? "" : " (partner)"}   ${plate(2)}';
 		plates[2].x = Math.round(cx - plates[2].textWidth / 2);
 		plates[2].y = 26;
 		plates[1].text = 'Rosalind\n${plate(1)}';

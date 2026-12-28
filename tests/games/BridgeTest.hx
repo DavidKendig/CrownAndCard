@@ -3,6 +3,7 @@ package games;
 
 import cards.Card;
 import games.bridge.Bridge;
+import games.bridge.BridgeAi;
 import utest.Assert;
 
 class BridgeTest extends utest.Test {
@@ -148,5 +149,37 @@ class BridgeTest extends utest.Test {
 		g.startHand(hands);
 		Assert.equals(1, g.handNumber);
 		Assert.equals(Bidding, g.phase);
+	}
+
+	/** The house players used to answer one another all the way up: nine contracts in ten were at the seven level, and none was made. **/
+	function testHousePlayersStopWhereTheirPointsDo() {
+		var g = new Bridge();
+		// Ten points and five hearts: worth one heart, not a climb over somebody's spade.
+		var ten = h("Ah Kh 5h 4h 3h Kc 7c 6c 5c 4d 3d 2d 2s"), others = [for (c in cards.Deck.standard()) if (ten.indexOf(c) < 0) c];
+		g.startHand([others.slice(0, 13), ten, others.slice(13, 26), others.slice(26)]);
+		var opening = BridgeAi.chooseBid(g, 1);
+		Assert.equals(1, opening.level);
+		Assert.equals(HeartsStrain, opening.strain);
+		g.pass(1);
+		g.bid(2, 1, SpadesStrain);
+		g.pass(3);
+		g.pass(0);
+		Assert.isNull(BridgeAi.chooseBid(g, 1));
+
+		var rng = rng.ChaChaRng.fromSeed(TestUtil.countingSeed()).fork("test-bridge"), made = 0, played = 0;
+		for (_ in 0...40) {
+			var g = new Bridge();
+			g.dealFrom(rng);
+			while (g.phase == Bidding) {
+				var call = BridgeAi.chooseBid(g, g.turn);
+				if (call == null) g.pass(g.turn) else g.bid(g.turn, call.level, call.strain);
+			}
+			if (g.thrownIn) continue;
+			played++;
+			Assert.isTrue(g.contractLevel <= 4, 'they bid up to ${g.contractLevel}');
+			while (g.phase == Playing) g.play(g.turn, BridgeAi.play(g, g.turn));
+			if (g.lastMade) made++;
+		}
+		Assert.isTrue(made * 3 > played, 'made only $made of $played contracts');
 	}
 }

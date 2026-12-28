@@ -25,6 +25,8 @@ class EuchreTableUI extends h2d.Object {
 	final faces:CardFaces;
 	final tableArt:TableSurface;
 	final cardLayer:h2d.Object;
+	final handHits:Array<h2d.Interactive> = [];
+	final scoreStrip:h2d.Bitmap;
 	final scoreText:h2d.Text;
 	final plates:Array<h2d.Text>;
 	final message:h2d.Text;
@@ -49,13 +51,21 @@ class EuchreTableUI extends h2d.Object {
 		this.rng = rng;
 		tableArt = new TableSurface("euchre", this);
 		cardLayer = new h2d.Object(this);
+		for (i in 0...Euchre.HAND_SIZE + 1) { // the dealer chooses from six
+			var hit = new h2d.Interactive(CardFaces.W, CardFaces.H, this);
+			hit.cursor = Button;
+			hit.onOver = _ -> cursor = i;
+			hit.onClick = _ -> if (i < shownHand().length) clickedCard = shownHand()[i];
+			handHits.push(hit);
+		}
+		scoreStrip = TableKit.strip(this);
 		scoreText = TableKit.text(this, TableKit.CREAM);
 		plates = [for (_ in 0...4) TableKit.text(this, TableKit.CREAM)];
 		message = TableKit.text(this, TableKit.GOLD);
 		panel = new h2d.Graphics(this);
 		panelTitle = TableKit.text(this, TableKit.GOLD);
 		panelBody = TableKit.text(this, TableKit.CREAM);
-		choices = new ChoiceRow(this, true);
+		choices = new ChoiceRow(this);
 		choices.onChoose = choose;
 		hints = new HintBar(this);
 	}
@@ -66,6 +76,7 @@ class EuchreTableUI extends h2d.Object {
 	public function sit():Void {
 		game.newGame();
 		confirmLeave = false;
+		actions = [];
 		deal();
 		started = true;
 	}
@@ -107,7 +118,7 @@ class EuchreTableUI extends h2d.Object {
 				});
 				else {
 					title = "ORDER IT UP?";
-					body = '${cardName(game.turnUp)} is turned up.';
+					body = 'The ${cardName(game.turnUp).substr(4)} is turned up.';
 					opts = ["Order it up", "Order up, alone", "Pass"];
 				}
 			case DealerDiscard:
@@ -127,7 +138,7 @@ class EuchreTableUI extends h2d.Object {
 				});
 				else if (pendingSuit == null) {
 					title = "NAME TRUMP";
-					body = '${cardName(game.turnUp)} was turned down.' + (game.mustCallTrump ? "\nYou must name a trump." : "");
+					body = 'The ${cardName(game.turnUp).substr(4)} was turned down.' + (game.mustCallTrump ? "\nYou must name a trump." : "");
 					opts = [for (s in Suit.ALL) if (s != game.turnedDownSuit) SUIT_NAMES[cast(s, Int)]];
 					if (!game.mustCallTrump) opts.push("Pass");
 				} else {
@@ -143,6 +154,7 @@ class EuchreTableUI extends h2d.Object {
 				title = over ? (game.winner == 0 ? "YOU WIN" : "THE VASQUEZ TWINS WIN") : 'HAND ${game.handNumber}';
 				body = summary();
 				opts = [over ? "New game" : "Next hand", "Leave table"];
+				note = "";
 		}
 		clickedCard = null;
 
@@ -157,7 +169,7 @@ class EuchreTableUI extends h2d.Object {
 		if (input.back && started) {
 			if (confirmLeave) confirmLeave = false;
 			else if (game.phase == HandOver || game.phase == GameOver) onLeave();
-			else if (game.phase != DealerDiscard) confirmLeave = true;
+			else confirmLeave = true;
 		}
 
 		drawCards(w, cx);
@@ -168,14 +180,20 @@ class EuchreTableUI extends h2d.Object {
 		hints.show(items, cx, 340);
 	}
 
+	/** The cards you're choosing from: the dealer's hand takes in the turned card before one goes back. **/
+	function shownHand():Array<Card> return game.phase == DealerDiscard && game.dealer == 0 ? game.hands[0].concat([game.turnUp]) : game.hands[0];
+
 	function humanDiscard(input:MenuInput, items:Array<{glyph:Null<GlyphAction>, label:String}>):Void {
-		var hand = game.hands[0].concat([game.turnUp]);
+		var hand = shownHand();
 		if (cursor >= hand.length) cursor = hand.length - 1;
 		if (input.left) cursor = (cursor + hand.length - 1) % hand.length;
 		if (input.right) cursor = (cursor + 1) % hand.length;
 		var pick = clickedCard != null ? clickedCard : input.confirm ? hand[cursor] : null;
-		if (pick != null) game.dealerDiscard(pick);
 		note = "Pick up the turned card and discard one.";
+		if (pick != null) {
+			game.dealerDiscard(pick);
+			note = "";
+		}
 		items.push({glyph: Confirm, label: "Discard"});
 		items.push({glyph: null, label: InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"});
 	}
@@ -193,8 +211,8 @@ class EuchreTableUI extends h2d.Object {
 		}
 		if (legal.indexOf(hand[cursor]) < 0 && legal.length > 0) cursor = hand.indexOf(legal[0]);
 		var pick = clickedCard != null ? clickedCard : input.confirm ? hand[cursor] : null;
-		if (pick != null && legal.indexOf(pick) >= 0) play(0, pick);
 		note = game.trick.length == 0 ? "Your lead." : "Your play.";
+		if (pick != null && legal.indexOf(pick) >= 0) play(0, pick); // which clears the note
 		items.push({glyph: Confirm, label: "Play card"});
 		items.push({glyph: null, label: InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"});
 	}
@@ -227,6 +245,8 @@ class EuchreTableUI extends h2d.Object {
 
 	function choose(i:Int):Void {
 		var label = actions[i];
+		if (label == null) return;
+		actions = []; // one choice to a row: a second click before the next frame would act on a table that has moved on
 		switch label {
 			case "Stay": confirmLeave = false;
 			case "Leave", "Leave table": onLeave();
@@ -262,7 +282,10 @@ class EuchreTableUI extends h2d.Object {
 		scoreText.text = 'Us ${game.scores[0]}   Them ${game.scores[1]}' + (game.trump != null ? '   ·   Trump: ${SUIT_NAMES[cast(game.trump, Int)]}' : "");
 		scoreText.x = Math.round(w / 2 - scoreText.textWidth / 2);
 		scoreText.y = 4;
+		TableKit.fitStrip(scoreStrip, scoreText, w / 2);
 	}
+
+	function count(seat:Int):String return game.hands[seat].length == 1 ? "1 card" : '${game.hands[seat].length} cards';
 
 	function drawCards(w:Int, cx:Float):Void {
 		cardLayer.removeChildren();
@@ -277,17 +300,18 @@ class EuchreTableUI extends h2d.Object {
 				for (i in 0...n) bitmap(back, seat == 1 ? -26.0 : w - 14.0, y0 + i * 6);
 			}
 		}
-		if (game.phase == Bid1 || game.phase == Bid2 || game.phase == DealerDiscard) bitmap(faces.face(game.turnUp), cx - CardFaces.W / 2, 150);
-		plates[2].text = '${NAMES[2]} (partner)   ${game.hands[2].length} cards';
+		var isDiscarding = game.phase == DealerDiscard && game.dealer == 0; // the turned card is in your hand then
+		if (game.phase == Bid1 || game.phase == Bid2 || (game.phase == DealerDiscard && !isDiscarding)) bitmap(faces.face(game.turnUp), cx - CardFaces.W / 2, 134);
+		plates[2].text = '${NAMES[2]} (partner)   ${count(2)}';
 		plates[2].x = Math.round(cx - plates[2].textWidth / 2);
 		plates[2].y = 26;
-		plates[1].text = '${NAMES[1]}\n${game.hands[1].length} cards';
+		plates[1].text = '${NAMES[1]}\n${count(1)}';
 		plates[1].x = TableSurface.inset(w);
 		plates[1].y = 118;
-		plates[3].text = '${NAMES[3]}\n${game.hands[3].length} cards';
+		plates[3].text = '${NAMES[3]}\n${count(3)}';
 		plates[3].x = w - TableSurface.inset(w) - plates[3].textWidth;
 		plates[3].y = 118;
-		plates[0].text = '${NAMES[0]}   ${game.hands[0].length} cards';
+		plates[0].text = '${NAMES[0]}   ${count(0)}';
 		plates[0].x = Math.round(cx - plates[0].textWidth / 2);
 		plates[0].y = 214;
 		for (s in 0...4) {
@@ -295,15 +319,13 @@ class EuchreTableUI extends h2d.Object {
 			plates[s].textColor = active && hold <= 0 ? TableKit.GOLD : TableKit.CREAM;
 		}
 
-		if (game.phase == Playing) {
+		if (game.phase == Playing || hold > 0) {
 			var spots = [{x: cx - 20, y: 134.0}, {x: cx - 80, y: 90.0}, {x: cx - 20, y: 44.0}, {x: cx + 40, y: 90.0}];
 			for (p in (hold > 0 ? game.lastTrick : game.trick)) bitmap(faces.face(p.card), spots[p.seat].x, spots[p.seat].y);
 		}
 
-		var hand = game.hands[0];
-		var isDiscarding = game.phase == DealerDiscard && game.dealer == 0;
-		var shown = isDiscarding ? hand.concat([game.turnUp]) : hand;
-		var myTurn = (game.phase == Playing && game.turn == 0 && hold <= 0) || isDiscarding;
+		var shown = shownHand();
+		var myTurn = ((game.phase == Playing && game.turn == 0 && hold <= 0) || isDiscarding) && !confirmLeave;
 		var legal = game.phase == Playing && myTurn ? game.legalPlays(0) : [];
 		var step = Math.min(22, (w - 40 - CardFaces.W) / Math.max(1, shown.length - 1));
 		var x0 = cx - (CardFaces.W + step * (shown.length - 1)) / 2;
@@ -312,7 +334,11 @@ class EuchreTableUI extends h2d.Object {
 			var lifted = myTurn && i == cursor;
 			var b = bitmap(faces.face(c), x0 + i * step, lifted ? 226 : 234);
 			if (game.phase == Playing && myTurn && legal.indexOf(c) < 0) b.color.set(.5, .5, .55);
+			handHits[i].x = b.x;
+			handHits[i].y = b.y;
+			handHits[i].width = i == shown.length - 1 ? CardFaces.W : step;
 		}
+		for (i in 0...handHits.length) handHits[i].visible = myTurn && i < shown.length;
 	}
 
 	function drawPanel(cx:Float, title:String, body:String, hasChoices:Bool):Void {
@@ -320,7 +346,7 @@ class EuchreTableUI extends h2d.Object {
 		var visible = title != "";
 		panelTitle.visible = panelBody.visible = visible;
 		if (!visible) {
-			choices.layout(cx, 300, 140);
+			choices.layout(cx, 300);
 			return;
 		}
 		panelTitle.text = title;
@@ -335,7 +361,7 @@ class EuchreTableUI extends h2d.Object {
 		panelBody.maxWidth = pw - 24;
 		panelBody.x = Math.round(cx - panelBody.maxWidth / 2);
 		panelBody.y = top + 24;
-		choices.layout(cx, top + ph - 24, 140);
+		choices.layout(cx, top + ph - 24);
 	}
 
 	function bitmap(tile:h2d.Tile, x:Float, y:Float):h2d.Bitmap {

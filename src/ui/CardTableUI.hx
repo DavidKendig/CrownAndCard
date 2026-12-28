@@ -18,7 +18,7 @@ private typedef Seat = {
 /**
 	The Card Room table: stepping up to it and pressing F (or A) opens the
 	game menu; choosing a game seats the player at it (GAME_DESIGN.md §4.3).
-	While open, the world is paused behind a dimmed backdrop.
+	While open, the world goes on behind a dimmed backdrop.
 **/
 class CardTableUI {
 	public var open(get, never):Bool;
@@ -65,12 +65,20 @@ class CardTableUI {
 		{name: "Classic Mahjong", detail: "Hong Kong style with flowers and seasons.\nFaan scoring, one East round."},
 		{name: "Riichi Mahjong", detail: "Japanese riichi: yaku, dora, han and fu.\nWRC rules, one East round, 25,000 start."},
 		{name: "Euchre", detail: "You and the Colonel against the Vasquez\ntwins. Bowers are trump. First to 10."},
-		{name: "Hearts", detail: "Four hands. Avoid hearts and the queen\nof spades — or shoot the moon."},
+		{name: "Hearts", detail: "Four hands. Avoid hearts and the queen\nof spades, or shoot the moon."},
 		{name: "Gin Rummy", detail: "Heads-up with the Colonel. Knock at 10\ndeadwood or less; gin scores a bonus."},
-		{name: "Canasta", detail: "Partners with the Colonel. Meld sevens\nof a kind; seven of one rank is a canasta."},
+		{name: "Canasta", detail: "You against the Deacon. Meld three or more\nof a rank; seven of one rank is a canasta."},
 		{name: "Bridge", detail: "You and the Colonel against the Vasquez\ntwins. Bid a contract, then make it."},
 		{name: "Egyptian Rat Screw", detail: "Four players. Slap doubles, sandwiches\nand marriages to take the pile."},
 		{name: "Durak", detail: "Heads-up with Sir Reggie. Attack and\ndefend; last one holding cards loses."},
+		{name: "Baccarat", detail: "Punto banco, eight decks. Back the Player,\nthe Banker (less 5%) or the Tie at 8 to 1."},
+		{name: "Chemin de Fer", detail: "The bank goes round the table. Hold it,\nor call banco against whoever does."},
+		{name: "Three Card Poker", detail: "Ante and Play against the dealer, and\nPair Plus on your own three cards."},
+		{name: "Video Poker", detail: "Jacks or Better on a 9/6 machine. Hold\nwhat you like and draw once."},
+		{name: "Seven-card stud", detail: "Fixed limit, a bring-in and five streets.\nWith the Deacon, the Colonel and Crake."},
+		{name: "Liar's Dice", detail: "Five dice under every cup. Bid higher or\ncall the liar. Last one with dice wins."},
+		{name: "Chuck-a-luck", detail: "Three dice in a cage. A number pays 1, 2\nor 3 to 1 when one, two or three show it."},
+		{name: "Big Six Wheel", detail: "One big wheel, 54 stops. Back a number and\nit pays that much; Crown and Spade pay 45."},
 		{name: "Stand up", detail: "Step away from the table."},
 	];
 
@@ -157,6 +165,14 @@ class CardTableUI {
 				{view: s, sit: s.sit, update: s.update, status: () -> s.status};
 			case "Texas Hold'em": screen(new PokerTableUI(gameLayer, faces, Holdem, wallet, stream("shuffle"), stream("ai")));
 			case "Five-card draw": screen(new PokerTableUI(gameLayer, faces, Draw, wallet, stream("shuffle"), stream("ai")));
+			case "Baccarat": screen(new BaccaratTableUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
+			case "Chemin de Fer": screen(new CheminDeFerTableUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
+			case "Three Card Poker": screen(new ThreeCardPokerUI(gameLayer, faces, wallet, stream("outcome")));
+			case "Video Poker": screen(new VideoPokerUI(gameLayer, faces, wallet, stream("outcome")));
+			case "Seven-card stud": screen(new StudTableUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
+			case "Liar's Dice": screen(new LiarsDiceUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
+			case "Chuck-a-luck": screen(new ChuckALuckUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
+			case "Big Six Wheel": screen(new BigSixTableUI(gameLayer, faces, wallet, stream("outcome"), stream("ai")));
 			case "Go Fish": screen(new GoFishUI(gameLayer, faces, stream("shuffle"), stream("ai")));
 			case "Slapjack": screen(new SlapjackUI(gameLayer, faces, stream("shuffle"), stream("ai")));
 			case "War": screen(new WarUI(gameLayer, faces, stream("shuffle")));
@@ -198,14 +214,22 @@ class CardTableUI {
 			case "Hearts": HeartsTableUI.NAMES;
 			case "Bridge": BridgeTableUI.NAMES;
 			case "Euchre": EuchreTableUI.NAMES;
+			case "Baccarat": BaccaratTableUI.NAMES;
+			case "Chemin de Fer": CheminDeFerTableUI.NAMES;
+			case "Three Card Poker": ThreeCardPokerUI.NAMES;
+			case "Video Poker": VideoPokerUI.NAMES;
+			case "Seven-card stud": StudTableUI.NAMES;
+			case "Liar's Dice": LiarsDiceUI.NAMES;
+			case "Chuck-a-luck": ChuckALuckUI.NAMES;
+			case "Big Six Wheel": BigSixTableUI.NAMES;
 			case "Go Fish": GoFishUI.NAMES;
 			case "Slapjack": SlapjackUI.NAMES;
 			case "Egyptian Rat Screw": EgyptianRatScrewUI.NAMES;
 			case "Classic Mahjong": MahjongUI.namesFor(MahjongVariant.Classic);
 			case "Riichi Mahjong": MahjongUI.namesFor(MahjongVariant.Riichi);
-			case "Gin Rummy", "Canasta": ["You", "The Deacon"];
-			case "Durak": ["You", "The Colonel"];
-			case "War": ["You", "Sir Reggie"];
+			case "Gin Rummy": ["You", "The Colonel"];
+			case "Canasta": ["You", "The Deacon"];
+			case "Durak", "War": ["You", "Sir Reggie"];
 			default: ["You"]; // the casino tables and Solitaire
 		}
 
@@ -219,11 +243,14 @@ class CardTableUI {
 	function pick(i:Int):Void {
 		var seat = seatFor(GAMES[i].name);
 		if (seat == null) {
+			menuChoices.selected = 0; // next time, not "Stand up" again
 			close();
 			return;
 		}
 		for (s in seats) s.view.visible = s == seat;
 		games.PlayLog.sitAt(GAMES[i].name, seatNames(GAMES[i].name));
+		// Every sitting starts on the first choice, not on the one that ended the last: that was "Leave table".
+		for (row in seat.view.findAll(o -> Std.downcast(o, ChoiceRow))) row.set([]);
 		seat.sit();
 		current = seat;
 		menu.visible = false;

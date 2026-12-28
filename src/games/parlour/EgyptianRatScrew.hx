@@ -109,7 +109,7 @@ class EgyptianRatScrew {
 				awardPile(challenge.owner);
 				challenge = null;
 			} else turn = challenge.responder;
-		} else turn = nextWithCards(seat);
+		} else passTurn(seat);
 		// The responder ran out of cards mid-challenge: the owner wins outright.
 		if (challenge != null && piles[challenge.responder].length == 0) {
 			awardPile(challenge.owner);
@@ -117,6 +117,15 @@ class EgyptianRatScrew {
 		}
 		checkWinner();
 		return card;
+	}
+
+	/**
+		The turn goes to the next player after `seat` with a card to play. If the last card anyone had is on the pile and
+		there's nothing to slap, whoever played it takes the pile (a house rule: the printed ones don't say), or no one could go on.
+	**/
+	function passTurn(seat:Int):Void {
+		turn = nextWithCards(seat);
+		if (piles[turn].length == 0 && slappable() == "") awardPile(seat);
 	}
 
 	function nextWithCards(from:Int):Int {
@@ -167,6 +176,10 @@ class EgyptianRatScrew {
 		if (piles[seat].length == 0 && challenge != null && challenge.responder == seat) {
 			awardPile(challenge.owner);
 			challenge = null;
+			checkWinner();
+		} else if (piles[turn].length == 0) {
+			// The burned card was the last one of the player whose turn it is: someone else has to play.
+			passTurn(turn);
 			checkWinner();
 		}
 		return Penalty;

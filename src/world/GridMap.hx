@@ -90,8 +90,11 @@ class GridMap {
 	public final props:Array<Prop> = [];
 	public final windows:Array<HouseWindows.HouseWindow> = [];
 
-	/** Windows that are only pictures on the wall. **/
+	/** Windows that are pictures on the wall. **/
 	public final paintedWindows:Array<HouseWindows.PaintedWindow> = [];
+
+	/** The holes behind the glass of those pictures, wherever the wall could be opened (`HouseWindows.opening`). **/
+	public final curtained:Array<HouseWindows.HouseWindow> = [];
 
 	public final plants:Array<Conservatory.PlantPlacement> = [];
 	public final arcs:Array<Arc> = [];
@@ -112,7 +115,7 @@ class GridMap {
 
 	static final EMPTY:Array<Sector> = [];
 
-	/** Props by the cells they touch, rebuilt when props are added. A prop's outline never moves, only its height. **/
+	/** Props by the cells they touch, rebuilt when props are added. A prop's height may change freely; its outline only moves through `moveProp`. **/
 	var propCells:Array<Array<Prop>> = [];
 
 	var indexed = -1;
@@ -249,23 +252,47 @@ class GridMap {
 		return sectorAt(Math.floor(x), Math.floor(y));
 	}
 
+	/** Takes some props out and puts others in, while the map is in use. **/
+	public function swapProps(out:Array<Prop>, into:Array<Prop>):Void {
+		for (p in out) props.remove(p);
+		for (p in into) props.push(p);
+		indexed = -1;
+	}
+
 	/** The props touching a cell. **/
 	function propsIn(cx:Int, cy:Int):Array<Prop> {
 		if (indexed != props.length) {
 			indexed = props.length;
 			propCells = [for (_ in 0...width * height) NO_PROPS];
-			for (p in props) {
-				// A round footprint can be wider or deeper than the box.
-				var round = p.collisionRadius == null ? 0. : p.collisionRadius;
-				var rx = Math.max(0, round - (p.x1 - p.x0) / 2), ry = Math.max(0, round - (p.y1 - p.y0) / 2);
-				for (y in clampY(p.y0 - ry)...clampY(p.y1 + ry) + 1) for (x in clampX(p.x0 - rx)...clampX(p.x1 + rx) + 1) {
-					var i = y * width + x;
-					if (propCells[i] == NO_PROPS) propCells[i] = [];
-					propCells[i].push(p);
-				}
-			}
+			for (p in props) for (i in cellsOf(p)) file(p, i);
 		}
 		return cx < 0 || cy < 0 || cx >= width || cy >= height ? NO_PROPS : propCells[cy * width + cx];
+	}
+
+	inline function file(p:Prop, cell:Int):Void {
+		if (propCells[cell] == NO_PROPS) propCells[cell] = [];
+		propCells[cell].push(p);
+	}
+
+	/** The cells a prop touches. **/
+	function cellsOf(p:Prop):Array<Int> {
+		// A round footprint can be wider or deeper than the box.
+		var round = p.collisionRadius == null ? 0. : p.collisionRadius;
+		var rx = Math.max(0, round - (p.x1 - p.x0) / 2), ry = Math.max(0, round - (p.y1 - p.y0) / 2);
+		return [for (y in clampY(p.y0 - ry)...clampY(p.y1 + ry) + 1) for (x in clampX(p.x0 - rx)...clampX(p.x1 + rx) + 1) y * width + x];
+	}
+
+	/** Moves one of the map's props, keeping its size, so that its middle stands at (x, y). **/
+	public function moveProp(p:Prop, x:Float, y:Float):Void {
+		// With props added since, the whole index is due to be rebuilt anyway.
+		var indexed = this.indexed == props.length;
+		if (indexed) for (i in cellsOf(p)) propCells[i].remove(p);
+		var rx = (p.x1 - p.x0) / 2, ry = (p.y1 - p.y0) / 2;
+		p.x0 = x - rx;
+		p.x1 = x + rx;
+		p.y0 = y - ry;
+		p.y1 = y + ry;
+		if (indexed) for (i in cellsOf(p)) file(p, i);
 	}
 
 	inline function clampX(x:Float):Int return Std.int(Math.max(0, Math.min(width - 1, Math.floor(x))));

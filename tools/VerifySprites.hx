@@ -84,7 +84,7 @@ class VerifySprites {
 				if(opaque<100) throw 'Empty fixture angle: $name';
 			}
 		}
-		for (name in world.CourtyardTrees.SPECIALS) {
+		for (name in world.CourtyardTrees.SPECIES.concat(world.CourtyardTrees.SPECIALS)) {
 			var tree = art.FoyerArt.surface('sprites/$name.png',palette,256,512,0,1,true);
 			var opaque = 0, transparent = 0;
 			for (y in 0...tree.height) for (x in 0...tree.width)
@@ -139,6 +139,7 @@ class VerifySprites {
 		}
 		checkLegionnaire(palette);
 		checkMasquerade(palette);
+		checkClearGlass(palette);
 		for (statue in SpriteArt.STATUES.keys()) {
 			var marble = SpriteArt.sheet(statue, palette);
 			if (marble.width != SpriteArt.frameWidth(statue) * 5 || marble.height != SpriteArt.frameHeight(statue)) throw 'Wrong dimensions: $statue';
@@ -264,6 +265,20 @@ class VerifySprites {
 	}
 
 	/** A built-in map as the game loads it (res/maps): its people, its pictures and its tables. **/
+	/** Taking the glass out of the picture of a window touches nothing else in it, and all of it is where the wall is open behind (`HouseWindows.opening`). **/
+	static function checkClearGlass(palette:Palette):Void {
+		var size = hxd.Res.load(art.DecalArt.path("window")).toImage().getSize(), w = size.width, h = size.height, cut = 0;
+		var picture = art.FoyerArt.surface(art.DecalArt.path("window"), palette, w, h, 0, 1, true), clear = @:privateAccess art.DecalArt.clearGlass(picture);
+		for (y in 0...h) for (x in 0...w) if (clear.get(x, y) != picture.get(x, y)) {
+			var ramp = Palette.rampOf(picture.get(x, y));
+			if (clear.get(x, y) != 0 || ramp != Palette.NAVY && ramp != Palette.NIGHT) throw 'The curtained window changed at $x, $y';
+			var across = Math.abs((x + .5) / w - .5), up = 1 - (y + .5) / h;
+			if (across > .44 || up < .03 || up > .95) throw 'Clear glass in front of the wall at $x, $y';
+			cut++;
+		}
+		if (cut < w * h * .35 || cut > w * h * .55) throw 'The curtained window has $cut clear pixels of ${w * h}';
+	}
+
 	static function checkMap(name:String):Void {
 		var level = new world.Level(core.MapSource.builtIn(name));
 		if (name == "manor") {
@@ -281,7 +296,7 @@ class VerifySprites {
 			if (spawn.stops != null) {
 				var trouble = world.GuestRounds.problem(map, spawn);
 				if (trouble != null) throw trouble.text;
-				if (world.Masquerade.matches(spawn.art)) {
+				if (SpriteArt.ensemble(spawn.art)) {
 					var route = new world.GuestRounds(spawn, SpriteArt.stride(spawn.art), SpriteArt.WALK_STEPS);
 					var seated = [], steps = new Map<Int, Bool>();
 					for (_ in 0...900) {
@@ -328,6 +343,10 @@ class VerifySprites {
 		if (masks < 27 || men.length < 27 || world.Masquerade.COLORS.length != 7 || guests.length != masks * 7 + men.length)
 			throw "Expected the seven dress colors and all tuxedos";
 		for (guest in men) if (SpriteArt.stride(guest + "_walk") != SpriteArt.stride("male_guest_walk")) throw 'Bad stride for $guest';
+		var staff = art.FoyerArt.source("sprites/staff_heads.png");
+		if (world.Staff.ALL.length != 16 || staff.width != 480 || staff.height != 96 * world.Staff.ALL.length)
+			throw "Staff roster and atlas disagree";
+		guests = guests.concat(world.Staff.ALL);
 		for (scale in 1...3) for (suffix in world.Masquerade.POSES) {
 			var seen = new Map<Int, Bool>();
 			for (guest in guests) {

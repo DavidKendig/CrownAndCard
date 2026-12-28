@@ -83,6 +83,16 @@ class GuestRoundsTest extends utest.Test {
 		Assert.equals(x, r.x);
 		Assert.isTrue(r.greeted);
 		Assert.floatEquals(-1, Math.cos(r.facing), .01);
+		until(r, () -> r.pose == Talking, 3, px, py);
+		var words = new Map<Int, Bool>();
+		until(r, () -> {
+			if (r.pose != Talking) return true;
+			Assert.equals(x, r.x);
+			Assert.equals(-1, r.chairTaken());
+			words.set(r.row, true);
+			return false;
+		}, 3, px, py);
+		Assert.equals(6, [for (k in words.keys()) k].length);
 		// Then he goes on, and doesn't salute again while they stay.
 		until(r, () -> r.x == 7 && r.pose == Standing, 10, px, py);
 		var again = false;
@@ -126,7 +136,7 @@ class GuestRoundsTest extends utest.Test {
 		while (t < 200) {
 			var a = t * .37;
 			r.update(DT, 5 + Math.cos(a) * 4, 5 + Math.sin(a * 1.7) * 4, Std.int(t / 11) % 3 > 0);
-			Assert.isTrue(r.row >= 0 && r.row < 8 && r.x >= 3 && r.x <= 7 && Math.abs(r.y - 5) < .001);
+			Assert.isTrue(r.row >= 0 && r.row < (r.pose == Talking ? 6 : 8) && r.x >= 3 && r.x <= 7 && Math.abs(r.y - 5) < .001);
 			t += DT;
 		}
 	}

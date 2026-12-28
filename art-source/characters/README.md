@@ -20,6 +20,12 @@ Each sheet has eight steps of one round of the walk, four across and two down, i
 
 ## Claude Van Darn
 
+The current art lives in [legionnaire/pixel](legionnaire/pixel/). Run `python tools/build_claude.py` to pack both resolutions into [res/sprites/claude](../../res/sprites/claude/) and export the [animated PNG previews](legionnaire/pixel/animations/). See the [row guide](../../res/sprites/POSES.md#claude-van-darn) and the [ImageGen prompts](legionnaire/pixel/prompts.json).
+
+The masked gentleman and male steward provided the proportions and pixel style for `pixel/turn.png`. That turnaround supplied Claude's identity for all four actions. The five walking paintings also use the matching `guides/guide-gent-*.png` poses. The last row of `pixel/details.png` uses `pixel/seat.png` as a second reference.
+
+### Earlier Claude sheets
+
 Claude wears a sand dress uniform inspired by the French Foreign Legion, with the house crown on his white kepi. His face is uncovered. The eyes, brow, cheekbones and nose were redrawn in pixels on the original paintings, including the tilted heads and the sliver of cheek visible from behind. Keep the visor shadow separate from his brows when editing these frames.
 
 | In `legionnaire/` | What it is |

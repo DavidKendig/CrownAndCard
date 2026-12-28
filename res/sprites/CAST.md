@@ -10,7 +10,7 @@ Crown & Card by David Kendig. Generated with the built-in image_gen tool on 2026
 - `male_staff.png`: blue uniformed steward, used for Quill and Pemberton.
 - `female_staff.png`: blue uniformed steward/dealer, used at the cloakroom and blackjack table.
 
-- `legionnaire.png`, `legionnaire_walk.png`, `legionnaire_seated.png`: Claude Van Darn is the unmasked veteran in the west spare room. His French Foreign Legion-inspired uniform includes a white kepi, sand tunic, green and red epaulettes and a blue sash. See [POSES.md](POSES.md#claude-van-darn).
+- [Claude Van Darn](claude/) is the unmasked veteran in the west spare room. His French Foreign Legion-inspired uniform includes a white kepi, sand tunic, green and red epaulettes and a blue sash. See [POSES.md](POSES.md#claude-van-darn) for his four animation sheets.
 
 The other character PNGs contain five source views, imported to 48x112 pixels per frame. Runtime source-cell partitioning supports widths not divisible by five. These are idle directional sheets, not walk/reaction animations. They retain their authored colors: the old automatic NAVY-to-DARK_WOOD/RED/OLIVE/PURPLE swaps were removed from scene spawns. The palette shade LUT still handles lighting.
 

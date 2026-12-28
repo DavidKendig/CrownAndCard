@@ -3,23 +3,30 @@ package ui;
 
 import games.mahjong.MahjongAi;
 import games.mahjong.MahjongGame;
+import games.mahjong.TileLayout;
 import games.mahjong.Tiles;
+import render.Resolution;
 import ui.ButtonGlyph;
+import ui.MahjongLayout;
+import ui.MahjongResult;
 import ui.TableKit;
 
 /**
 	Seated Mahjong (§6.4): Classic (Hong Kong-style, with flowers) or Riichi.
 	You sit at the bottom; play runs to your right. Discards collect in each
-	player's pond in front of them, melds beside their name. Points only: no
-	Sovereigns change hands.
+	player's pond in front of them, melds lie in that player's right-hand
+	corner (MahjongLayout). Points only: no Sovereigns change hands.
 **/
-/** One tile of a meld as drawn: its face (or back), its kind (-1 face down) and how it lies. **/
-private typedef MeldSlot = {tile:h2d.Tile, kind:Int, sideways:Bool, stacked:Bool};
-
 class MahjongUI extends CardGameScreen {
 	static inline var AI_SECONDS = 0.7;
-	static inline var DRAW_SECONDS = 0.25;
-	static inline var CLAIM_SECONDS = 0.35;
+	static inline var DRAW_SECONDS = 0.1;
+
+	/** How long a discard lies there before play goes on. Always the same: a longer wait would tell that somebody could have called it. **/
+	static inline var CLAIM_SECONDS = 0.3;
+
+	/** How long the winning tile lies on the table before the result covers it. **/
+	static inline var REVEAL_SECONDS = 1.2;
+
 	static final WIND_NAMES = ["East", "South", "West", "North"];
 
 	/** Makes the choice row ignore keys and the pad while you're choosing a tile. **/
@@ -29,19 +36,46 @@ class MahjongUI extends CardGameScreen {
 	final tiles:TileFaces;
 
 	/** Every face-up tile drawn this frame, topmost last, for the name shown under the mouse. **/
-	final spots:Array<{x:Float, y:Float, w:Float, h:Float, kind:Int, dora:Bool}> = [];
+	final spots:Array<TileSpot> = [];
 
+	/** The gold line around the latest discard. **/
+	final marks:h2d.Graphics;
+
+	final result:MahjongResult;
 	final tipBox:h2d.Graphics;
 	final tipText:h2d.Text;
 	final shuffle:rng.IRng;
 	final names:Array<String>;
+	var layout:MahjongLayout;
 	var game:MahjongGame;
 	var timer = 0.0;
 	var note = "";
 	var cursor = 0;
 	var onRow = false;
+
+	/** The actions on offer and whether you're choosing among them, to notice when that changes. **/
+	var rowFocus = "";
+
+	/** You've just drawn: the cursor starts on the win when there is one, so it's never discarded by accident. **/
+	var drew = false;
+
 	var riichiMode = false;
 	var claimKey = "";
+
+	/** The hand being played and each seat's wind in it; the game moves on to the next as soon as a hand ends. **/
+	var round = "";
+
+	var winds:Array<String> = [];
+
+	/** The hand is over and its result is up; then, after the last hand, the final scores. **/
+	var showResult = false;
+
+	var showScores = false;
+
+	/** Whether you're furiten, worked out again only when `furitenKey` changes. **/
+	var furiten = false;
+
+	var furitenKey = "";
 
 	/** Who sits at each variant's table, the player first. **/
 	public static function namesFor(variant:Variant):Array<String>
@@ -51,7 +85,11 @@ class MahjongUI extends CardGameScreen {
 
 	public function new(parent:h2d.Object, faces:CardFaces, tiles:TileFaces, variant:Variant, shuffle:rng.IRng) {
 		super(parent, faces, "mahjong");
-		// Over everything else on the table, the end-of-hand panel included.
+		marks = new h2d.Graphics();
+		addChildAt(marks, getChildIndex(cardLayer) + 1);
+		result = new MahjongResult(tiles);
+		addChildAt(result, getChildIndex(choices));
+		// Over everything else on the table, the result included.
 		tipBox = new h2d.Graphics(this);
 		tipText = TableKit.text(this, TableKit.GOLD);
 		this.variant = variant;
@@ -63,8 +101,19 @@ class MahjongUI extends CardGameScreen {
 
 	function newGame():Void {
 		game = new MahjongGame(variant, names, shuffle);
+		game.holdClaims = true;
+		showScores = false;
 		note = "";
+	}
+
+	function startHand():Void {
+		game.startHand();
+		showResult = false;
+		riichiMode = false;
 		timer = 0;
+		round = game.roundLabel();
+		winds = [for (s in 0...4) WIND_NAMES[game.seatWind(s)]];
+		note = '$round. ${seatName(game.dealer)} ${game.dealer == 0 ? "deal" : "deals"}.';
 	}
 
 	override public function status():String {
@@ -73,39 +122,40 @@ class MahjongUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.phase == GameOver) newGame();
+		newGame();
 	}
 
 	inline function you():MjPlayer return game.players[0];
 
 	function seatName(seat:Int):String return names[seat];
 
+	/** A word for a call as this table says it. **/
+	inline function say(riichi:String, classic:String):String return variant == Riichi ? riichi : classic;
+
 	override public function update(w:Int, dt:Float, input:MenuInput):Void {
 		var cx = w / 2;
 		begin(w);
+		marks.clear();
 		spots.resize(0);
-		var playing = game.phase == Draw || game.phase == Act || game.phase == Claims;
+		result.visible = false;
+		layout = new MahjongLayout(w);
+		if (game.phase == Waiting) startHand();
 		drawTable(w, cx);
-		if (leaveCheck(input, playing, "This game of Mahjong will be abandoned.")) {
-			showTileName(w);
-		end(cx, 160);
-			return;
-		}
-		switch game.phase {
+		var rowY = 275.0;
+		if (leaveCheck(input, game.phase != GameOver, "This game of Mahjong will be abandoned.")) {
+			// The question used the choice row: what was asked before starts afresh.
+			claimKey = rowFocus = "";
+		} else switch game.phase {
 			case Waiting:
-				game.startHand();
-				note = '${game.roundLabel()}. ${seatName(game.dealer)} ${game.dealer == 0 ? "deal" : "deals"}.';
 			case Draw:
 				timer += dt;
 				if (timer >= DRAW_SECONDS) {
 					timer = 0;
 					game.draw();
 					if (game.phase == Act && game.turn == 0) {
-						cursor = handOrder().length;
-						onRow = false;
-						riichiMode = false;
-						var drawn = you().drawn;
-						note = drawn >= 0 ? 'You draw the ${Tiles.name(drawn)}.' : "";
+						cursor = you().hand.length - 1;
+						drew = true;
+						note = 'You draw the ${Tiles.name(you().drawn)}.' + (game.canTsumo(0) ? " It completes your hand." : "");
 					}
 				}
 			case Act:
@@ -118,22 +168,17 @@ class MahjongUI extends CardGameScreen {
 					}
 				}
 			case Claims:
-				var waiting = game.undecided();
-				if (waiting.indexOf(0) >= 0 && waiting.length == 1) myClaim(input);
-				else {
-					timer += dt;
-					if (timer >= CLAIM_SECONDS) {
-						timer = 0;
-						for (s in waiting) if (s != 0) decideFor(s, MahjongAi.claim(game, s));
-					}
-					if (game.phase == Claims && game.undecided().indexOf(0) >= 0) myClaim(input);
-				}
+				timer += dt;
+				var looked = timer >= CLAIM_SECONDS;
+				if (looked) for (s in game.undecided()) if (s != 0) game.decide(s, MahjongAi.claim(game.view(s)));
+				if (game.undecided().indexOf(0) >= 0) myClaim(input);
+				else if (looked) closeClaims();
 			case HandOver, GameOver:
-				handOver(input);
+				rowY = handOver(input, dt, w);
 		}
-		if (note != "" && title == "") label(note, cx, 146, TableKit.GOLD, 1);
+		if (note != "" && title == "" && !result.visible) label(note, cx, 261, TableKit.GOLD, 1);
 		showTileName(w);
-		end(cx, 160);
+		end(cx, rowY);
 	}
 
 	// --- Your turn ---
@@ -152,33 +197,39 @@ class MahjongUI extends CardGameScreen {
 	function myTurn(input:MenuInput):Void {
 		var p = you();
 		var order = handOrder();
-		var legal = riichiMode ? game.riichiDiscards(0) : game.legalDiscards(0);
-		var opts = [];
-		if (game.canTsumo(0)) opts.push(variant == Riichi ? "Tsumo" : "Mahjong");
-		for (k in game.kongOptions(0)) opts.push('Kong ${Tiles.name(k)}');
-		if (game.canRiichi(0)) opts.push(riichiMode ? "Cancel riichi" : "Riichi");
-		if (opts.length == 0) onRow = false;
-		if (opts.length > 0 && input.up) onRow = true;
-		if (input.down) onRow = false;
-		var p2 = offer(opts, onRow ? input : noInput);
-		if (p2 != null) {
-			if (p2 == "Tsumo" || p2 == "Mahjong") {
-				game.tsumo(0);
-				return;
-			}
-			if (p2 == "Riichi" || p2 == "Cancel riichi") {
-				riichiMode = p2 == "Riichi";
+		var win = say("Tsumo", "Mahjong"), riichi = riichiMode ? "Cancel riichi" : "Riichi", kong = say("Kan", "Kong");
+		var kongs = game.kongOptions(0);
+		var opts = game.canTsumo(0) ? [win] : [];
+		for (k in kongs) opts.push('$kong ${Tiles.name(k)}');
+		if (game.canRiichi(0)) opts.push(riichi);
+		if (drew) {
+			onRow = game.canTsumo(0);
+			takeClick(); // One from before the draw was meant for another tile.
+		}
+		if (opts.length == 0 || input.down) onRow = false;
+		else if (input.up) onRow = true;
+		// Only what the button would press is lit: the actions, or the raised tile.
+		var focus = opts.join("|") + onRow;
+		if (drew || focus != rowFocus) {
+			choices.set(opts);
+			choices.selected = onRow ? 0 : -1;
+		}
+		rowFocus = focus;
+		drew = false;
+		var picked = offer(opts, onRow ? input : noInput);
+		if (picked != null) {
+			timer = 0;
+			if (picked == win) game.tsumo(0);
+			else if (picked == riichi) {
+				riichiMode = !riichiMode;
 				onRow = false;
 				note = riichiMode ? "Riichi: choose a discard that keeps your hand ready." : "";
-				return;
+			} else for (k in kongs) if (picked == '$kong ${Tiles.name(k)}') {
+				riichiMode = false;
+				note = 'You declare a ${kong.toLowerCase()} of ${Tiles.name(k)}.';
+				game.kong(0, k);
 			}
-			if (StringTools.startsWith(p2, "Kong ")) {
-				for (k in game.kongOptions(0)) if ('Kong ${Tiles.name(k)}' == p2) {
-					game.kong(0, k);
-					note = 'You declare a kong of ${Tiles.name(k)}.';
-				}
-				return;
-			}
+			return;
 		}
 		if (cursor >= order.length) cursor = order.length - 1;
 		if (!onRow) {
@@ -187,28 +238,39 @@ class MahjongUI extends CardGameScreen {
 		}
 		var click = takeClick();
 		var pick = click >= 0 && click < order.length ? order[click] : (!onRow && input.confirm ? order[cursor] : -1);
-		if (pick >= 0 && legal.indexOf(pick) >= 0) {
-			var declare = riichiMode;
-			game.discard(0, pick, declare);
-			note = declare ? 'Riichi! You discard the ${Tiles.name(pick)}.' : "";
-			riichiMode = false;
-			timer = 0;
-		} else if (pick >= 0) note = p.riichi ? "In riichi you discard the tile you draw." : riichiMode ? "That discard wouldn't leave your hand ready." : "";
+		if (pick >= 0) {
+			if (legalNow().indexOf(pick) >= 0) {
+				note = riichiMode ? 'Riichi! You discard the ${Tiles.name(pick)}.' : "";
+				game.discard(0, pick, riichiMode);
+				riichiMode = false;
+				timer = 0;
+				return;
+			}
+			note = if (p.riichi) "In riichi you discard the tile you draw.";
+				else if (riichiMode) "That discard wouldn't leave your hand ready.";
+				else if (pick == p.melds[p.melds.length - 1].called) "You can't discard the tile you just called.";
+				else "You can't swap the tile you called for the other end of its run.";
+		}
 		hint(Confirm, onRow ? "Choose" : "Discard");
-		hint(null, onRow ? (InputMode.usingPad ? "D-pad down: tiles" : "Down: tiles") : opts.length > 0 ? (InputMode.usingPad ? "D-pad up: actions" : "Up: actions") : (InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose"));
+		if (onRow) hint(null, InputMode.usingPad ? "D-pad down: tiles" : "Down: tiles");
+		else if (opts.length > 0) hint(null, InputMode.usingPad ? "D-pad up: actions" : "Up: actions");
+		else hint(null, InputMode.usingPad ? "D-pad: choose" : "Left/Right: choose");
 		if (note == "") note = p.riichi ? "Riichi: your drawn tile goes unless it wins." : "Your turn: discard a tile.";
 	}
 
+	/** The discards open to you on your turn. **/
+	function legalNow():Array<Int> return riichiMode ? game.riichiDiscards(0) : game.legalDiscards(0);
+
 	function aiTurn(seat:Int):Void {
-		switch MahjongAi.turn(game, seat) {
+		switch MahjongAi.turn(game.view(seat)) {
 			case Win:
 				game.tsumo(seat);
 			case DeclareKong(k):
+				note = '${seatName(seat)} declares a ${say("kan", "kong")} of ${Tiles.name(k)}.';
 				game.kong(seat, k);
-				note = '${seatName(seat)} declares a kong of ${Tiles.name(k)}.';
 			case Discard(tile, riichi):
+				note = '${seatName(seat)} ${riichi ? "declares riichi with" : "discards"} the ${Tiles.name(tile)}.';
 				game.discard(seat, tile, riichi);
-				note = (riichi ? '${seatName(seat)} declares riichi! ' : "") + '${seatName(seat)} discards the ${Tiles.name(tile)}.';
 		}
 	}
 
@@ -216,10 +278,10 @@ class MahjongUI extends CardGameScreen {
 
 	function claimLabel(c:Claim):String {
 		return switch c {
-			case Ron: variant == Riichi ? "Ron" : "Mahjong";
-			case Pon: variant == Riichi ? "Pon" : "Pung";
-			case Kan: variant == Riichi ? "Kan" : "Kong";
-			case Chi(low): (variant == Riichi ? "Chi " : "Chow ") + '${Tiles.rank(low)}-${Tiles.rank(low) + 1}-${Tiles.rank(low) + 2}';
+			case Ron: say("Ron", "Mahjong");
+			case Pon: say("Pon", "Pung");
+			case Kan: say("Kan", "Kong");
+			case Chi(low): say("Chi", "Chow") + ' ${Tiles.rank(low)}-${Tiles.rank(low) + 1}-${Tiles.rank(low) + 2}';
 		}
 	}
 
@@ -228,9 +290,11 @@ class MahjongUI extends CardGameScreen {
 		if (options == null) return;
 		var labels = ["Pass"].concat([for (o in options) claimLabel(o)]);
 		var d = game.lastDiscard;
-		note = '${seatName(d.seat)} discards the ${Tiles.name(d.tile)}. Claim it?';
+		note = d.kong
+			? '${seatName(d.seat)} adds the ${Tiles.name(d.tile)} to a ${say("kan", "kong")}. Win on it?'
+			: '${seatName(d.seat)} discards the ${Tiles.name(d.tile)}. Claim it?';
 		// A new prompt starts on the win when there is one, so it's never passed by accident.
-		var key = '${d.seat}/${game.players[d.seat].discards.length}';
+		var key = '${game.handNumber}/${d.seat}/${game.players[d.seat].discards.length}/${d.kong}';
 		if (key != claimKey) {
 			claimKey = key;
 			choices.set(labels);
@@ -239,151 +303,215 @@ class MahjongUI extends CardGameScreen {
 		var picked = offer(labels, input);
 		hint(Confirm, "Choose");
 		if (picked == null) return;
+		note = "";
 		var claim:Null<Claim> = null;
 		for (o in options) if (claimLabel(o) == picked) claim = o;
-		if (claim == null) note = "";
-		decideFor(0, claim);
+		game.decide(0, claim);
 	}
 
-	function decideFor(seat:Int, claim:Null<Claim>):Void {
+	/** Everyone has decided: play goes on, with the tile or without it. **/
+	function closeClaims():Void {
 		var d = game.lastDiscard;
 		var before = [for (p in game.players) p.melds.length];
-		game.decide(seat, claim);
-		// Narrate what actually happened (a pung outranks a chow, a win outranks both).
-		if (game.phase != Claims && game.result == null) {
-			for (s in 0...4) if (game.players[s].melds.length > before[s]) {
-				var m = game.players[s].melds[game.players[s].melds.length - 1];
-				var word = switch m.type {
-					case Chow: variant == Riichi ? "chi" : "chow";
-					case Pung: variant == Riichi ? "pon" : "pung";
-					default: variant == Riichi ? "kan" : "kong";
-				}
-				note = '${seatName(s)} ${s == 0 ? "call" : "calls"} $word on the ${Tiles.name(d.tile)}.';
+		game.closeClaims();
+		timer = 0;
+		if (game.phase == HandOver || game.phase == GameOver) return;
+		// Narrate what actually happened (a pung outranks a chow).
+		for (s in 0...4) if (game.players[s].melds.length > before[s]) {
+			var word = switch game.players[s].melds[before[s]].type {
+				case Chow: say("chi", "chow");
+				case Pung: say("pon", "pung");
+				default: say("kan", "kong");
 			}
+			note = '${seatName(s)} ${s == 0 ? "call" : "calls"} $word on the ${Tiles.name(d.tile)}.';
 		}
 		if (game.phase == Act && game.turn == 0) {
-			cursor = handOrder().length - 1;
+			cursor = you().hand.length - 1;
 			onRow = false;
 		}
-		timer = 0;
 	}
 
 	// --- End of a hand ---
 
-	function handOver(input:MenuInput):Void {
-		var r = game.result;
-		var over = game.phase == GameOver;
-		var lines = r == null ? [] : r.lines.copy();
-		if (r != null && r.value != "") lines.push(r.value);
-		if (r != null) {
-			var changes = [for (i in 0...4) if (r.deltas[i] != 0) '${seatName(i)} ${r.deltas[i] > 0 ? "+" : ""}${r.deltas[i]}'];
-			if (changes.length > 0) lines.push(changes.join("   "));
+	/** Leaves the last tile in sight for a moment, then shows the result and, after the last hand, the final scores. Returns where the choices go. **/
+	function handOver(input:MenuInput, dt:Float, w:Int):Float {
+		if (!showResult) {
+			note = '${game.result.title}.';
+			timer += dt;
+			// The button that skips the wait doesn't also press a choice on the result.
+			if (timer >= REVEAL_SECONDS || input.confirm) {
+				showResult = true;
+				choices.selected = 0;
+			}
+			hint(Confirm, "Continue");
+			return 0;
 		}
-		if (over) {
-			var order = game.standings();
-			lines.push("");
-			for (i in 0...4) lines.push('${i + 1}. ${seatName(order[i])}  ${game.players[order[i]].score}');
-		}
-		title = over ? (game.standings()[0] == 0 ? "YOU TOP THE TABLE" : '${seatName(game.standings()[0]).toUpperCase()} TOPS THE TABLE') : (r == null ? "HAND OVER" : r.title.toUpperCase());
-		body = lines.join("\n");
 		note = "";
-		var p = offer([over ? "New game" : "Next hand", "Leave table"], input);
-		if (p == "Next hand") {
-			game.startHand();
-			note = '${game.roundLabel()}. ${seatName(game.dealer)} ${game.dealer == 0 ? "deal" : "deals"}.';
-		} else if (p == "New game") newGame();
-		else if (p == "Leave table") leave();
+		var over = game.phase == GameOver;
+		var next = !over ? "Next hand" : showScores ? "New game" : "Final scores";
+		var picked = offer(over && !showScores ? [next] : [next, "Leave table"], input);
+		var rowY = 0.0;
+		if (over && showScores) {
+			var order = game.standings();
+			title = order[0] == 0 ? "YOU TOP THE TABLE" : '${seatName(order[0]).toUpperCase()} TOPS THE TABLE';
+			body = whyOver() + "\n\n" + [for (i in 0...4) '${i + 1}. ${seatName(order[i])}  ${game.players[order[i]].score}'].join("\n");
+		} else {
+			rowY = result.show(game, names, w);
+			for (i in 0...usedTexts) if (result.covers(texts[i])) texts[i].visible = false;
+		}
+		switch picked {
+			case "Next hand":
+				startHand();
+			case "Final scores":
+				showScores = true;
+			case "New game":
+				newGame();
+			case "Leave table":
+				if (over) leave() else confirmLeave = true;
+			default:
+		}
+		return rowY;
+	}
+
+	function whyOver():String {
+		for (i in 0...4) if (variant == Riichi && game.players[i].score < 0) return '${seatName(i)} ${i == 0 ? "are" : "is"} below zero, which ends the game.';
+		return game.handNumber >= MahjongGame.MAX_HANDS ? 'The game ends after ${MahjongGame.MAX_HANDS} hands.' : "The East round is over.";
 	}
 
 	// --- Drawing ---
 
 	function drawTable(w:Int, cx:Float):Void {
-		if (game.phase == Waiting) return;
-		// Round, wall and dora.
-		label('${game.roundLabel()}  ·  Wall ${game.tilesLeft}' + (game.riichiSticks > 0 ? '  ·  Sticks ${game.riichiSticks}' : ""), 8, 4);
-		if (variant == Riichi) {
-			// Top left, under the round: the top right is where the player across lays their melds.
-			label("Dora", 8, 28);
-			for (i in 0...5) {
-				var x = 38 + i * (TileFaces.SW + 1);
-				card(i < game.doraShown ? tiles.face(game.indicators[i], true) : tiles.back(true), x, 20);
-				if (i < game.doraShown) spot(x, 20, TileFaces.SW, TileFaces.SH, game.indicators[i], true);
+		// The dora with the round and the wall under them, right of the pond across.
+		var size = layout.size, x = layout.pondX(1), y = layout.pondY(2), wall = 'Wall ${game.tilesLeft}';
+		if (variant == Classic) label(round + dot() + wall, x, y + 20);
+		else {
+			label("Dora", x, y + size.height / 2 - 6);
+			for (i in 0...game.indicators.length) {
+				var up = i < game.doraShown;
+				lay({kind: game.indicators[i], faceUp: up, x: layout.doraX(i), y: y, w: size.width, h: size.height, turn: 0}, size, false, up);
 			}
+			y += size.height + 2;
+			label(round, x, y);
+			label(wall + (game.riichiSticks > 0 ? '${dot()}Sticks ${game.riichiSticks}' : ""), x, y + 11);
 		}
-		// Players: plates, melds and ponds. Seat 1 is on your right, 2 across, 3 on your left.
-		var pondX = [cx - 66, cx + 76, cx - 66, cx - 208];
-		var pondY = [180.0, 90.0, 26.0, 90.0];
+		var d = game.lastDiscard;
 		for (s in 0...4) {
 			var p = game.players[s];
-			var wind = WIND_NAMES[game.seatWind(s)];
-			var active = (game.phase == Act || game.phase == Draw) && game.turn == s;
-			var color = active ? TableKit.GOLD : TableKit.CREAM;
-			var tag = p.riichi ? "  RIICHI" : "";
-			var flowers = variant == Classic && p.flowers.length > 0 ? '  ·  ${p.flowers.length} flower${p.flowers.length == 1 ? "" : "s"}' : "";
-			switch s {
-				case 0:
-					label('You  ·  $wind  ·  ${p.score}$tag$flowers', 8, 286, color);
-				case 1:
-					// The top right corner: below it the player across lays their melds, and this player's run up the right edge.
-					label(seatName(s), w - 8, 3, color, 2);
-					label('$wind  ·  ${p.score}$tag$flowers', w - 8, 13, color, 2);
-				case 2:
-					label('${seatName(s)}  ·  $wind  ·  ${p.score}$tag$flowers', cx, 14, color, 1);
-				case 3:
-					label(seatName(s), 8, 50, color);
-					label('$wind  ·  ${p.score}$tag', 8, 62, color);
-					if (flowers != "") label(flowers.substr(5), 8, 74, TableKit.DIM);
+			var laid = TileLayout.pond(p);
+			var latest = d != null && !d.kong && d.seat == s;
+			// A Classic winner takes the tile, but only once everyone has seen it.
+			if (latest && p.claimed[p.discards.length - 1]) {
+				if (showResult) latest = false;
+				else laid.push({kind: d.tile, faceUp: true, sideways: false, stacked: false});
 			}
-			pond(p, pondX[s], pondY[s]);
-			melds(s, w, cx);
+			var pond = layout.pond(s, laid);
+			for (t in pond) lay(t, size);
+			if (latest) {
+				var t = pond[pond.length - 1];
+				TileFaces.outline(marks, Resolution.snap(t.x), Resolution.snap(t.y), t.w, t.h);
+			}
+			if (s != 0) for (t in layout.melds(s, variant, p.melds)) lay(t, size);
+			seatPlate(s, cx);
 		}
-		// Your hand.
-		var p = you();
-		if (game.phase == HandOver || game.phase == GameOver || p.hand.length == 0) return;
-		var order = handOrder();
+		if (you().hand.length > 0) hand();
+	}
+
+	/** Your tiles, the one under the cursor raised, and your melds beside them. **/
+	function hand():Void {
+		var p = you(), order = handOrder(), drawn = p.drawn >= 0;
+		var place = layout.hand(order.length, drawn, variant, p.melds);
 		var myTurn = game.phase == Act && game.turn == 0;
-		var legal = myTurn ? (riichiMode ? game.riichiDiscards(0) : game.legalDiscards(0)) : [];
-		var x0 = handLeft(cx);
+		var legal = myTurn ? legalNow() : [];
 		for (i in 0...order.length) {
-			var gap = p.drawn >= 0 && i == order.length - 1 ? 6 : 0;
-			var x = x0 + i * (TileFaces.W + 1) + gap;
-			var lifted = myTurn && !onRow && i == cursor;
-			var dim = myTurn && legal.indexOf(order[i]) < 0;
-			card(tiles.face(order[i]), x, lifted ? 294 : 300, dim);
-			spot(x, lifted ? 294 : 300, TileFaces.W, TileFaces.H, order[i]);
-			if (myTurn) hit(i, x, 294, TileFaces.W, TileFaces.H + 6);
+			var y = MahjongLayout.HAND_Y - (myTurn && !onRow && i == cursor ? MahjongLayout.LIFT : 0);
+			lay({kind: order[i], faceUp: true, x: place.x[i], y: y, w: Hand.width, h: Hand.height, turn: 0}, Hand, myTurn && legal.indexOf(order[i]) < 0);
+			if (myTurn) hit(i, place.x[i], MahjongLayout.HAND_Y - MahjongLayout.LIFT, Hand.width, Hand.height + MahjongLayout.LIFT);
+		}
+		for (t in layout.melds(0, variant, p.melds, place.corner)) lay(t, layout.size);
+	}
+
+	/** Between two parts of a line. **/
+	function dot():String return layout.compact ? " · " : "  ·  ";
+
+	/** Draws a tile on whole frame pixels and remembers its name for the mouse. **/
+	function lay(t:PlacedTile, size:TileSize, dim = false, dora = false):Void {
+		var x = Resolution.snap(t.x), y = Resolution.snap(t.y);
+		card(t.faceUp ? tiles.face(t.kind, size, t.turn) : tiles.back(size, t.turn), x, y, dim).setPosition(x, y);
+		if (t.faceUp) spots.push({x: x, y: y, w: t.w, h: t.h, kind: t.kind, dora: dora});
+	}
+
+	/** Who sits where: the name, wind and score beside their pond, with their flowers in Classic. **/
+	function seatPlate(s:Int, cx:Float):Void {
+		var p = game.players[s], x = layout.pondX(s), y = layout.pondY(s);
+		var active = (game.phase == Act || game.phase == Draw) && game.turn == s;
+		var color = active ? TableKit.GOLD : TableKit.CREAM;
+		var name = seatName(s) + (s == 0 && isFuriten() ? dot() + "FURITEN" : "");
+		var score = winds[s] + dot() + p.score + (p.riichi ? dot() + "RIICHI" : "");
+		var flowerY = y - 45;
+		switch s {
+			case 0:
+				// Beside the pond's last row, under the end of the left player's.
+				x -= 6;
+				y += 4 * layout.size.height - 12;
+				if (variant == Riichi) {
+					label(name, x, y - 11, color, 2);
+					label(score, x, y, color, 2);
+				} else label(name + dot() + score, x, y, color, 2);
+				flowerY = y - 20;
+			case 1:
+				label(name, x, y - 27, color);
+				label(score, x, y - 16, color);
+			case 2:
+				// On the rail, so it gets a dark strip.
+				var t = label(name + dot() + score, cx, 12, color, 1);
+				bg.beginFill(TableKit.PANEL, .6);
+				bg.drawRect(t.x - 6, t.y - 1, Math.round(t.textWidth) + 12, 13);
+				bg.endFill();
+				x = layout.pondX(1);
+				flowerY = y;
+			case 3:
+				x += layout.pondWidth();
+				label(name, x, y - 27, color, 2);
+				label(score, x, y - 16, color, 2);
+		}
+		// Side by side as long as there's room, overlapping after that.
+		var step = Math.min(Flower.width + 1.5, 67.5 / Math.max(1, p.flowers.length - 1));
+		var rightward = s == 1 || s == 2;
+		for (i in 0...p.flowers.length) {
+			var fx = rightward ? x + i * step : x - Flower.width - (p.flowers.length - 1 - i) * step;
+			lay({kind: p.flowers[i], faceUp: true, x: fx, y: flowerY, w: Flower.width, h: Flower.height, turn: 0}, Flower);
 		}
 	}
 
-	/** Discards, six to a row; claimed ones dimmed, the riichi tile marked. **/
-	function pond(p:MjPlayer, x:Float, y:Float):Void {
-		for (i in 0...p.discards.length) {
-			var col = i % 6, row = Std.int(i / 6);
-			var tx = x + col * (TileFaces.SW + 1), ty = y + row * (TileFaces.SH + 1);
-			card(tiles.face(p.discards[i], true), tx, ty, p.claimed[i]);
-			spot(tx, ty, TileFaces.SW, TileFaces.SH, p.discards[i]);
-			if (i == p.riichiDiscard) label("^", tx + TileFaces.SW / 2, ty + TileFaces.SH - 6, TableKit.GOLD, 1);
+	/** Whether you wait on a tile you can't win on, since the table then never offers it. **/
+	function isFuriten():Bool {
+		if (variant != Riichi) return false;
+		var p = you();
+		// Between your turns only: with fourteen tiles the wait isn't settled.
+		if (game.phase == Act && game.turn == 0) return furiten && p.riichi;
+		var key = '${game.handNumber}/${p.discards.length}/${p.melds.length}/${p.furitenTemp}/${p.furitenRiichi}/${p.hand.length}';
+		if (key != furitenKey) {
+			furitenKey = key;
+			furiten = p.waits().length > 0 && game.furiten(0);
 		}
+		return furiten;
 	}
-
-	/** Notes a face-up tile's box (in this screen's pixels) so its name can show under the mouse. **/
-	function spot(x:Float, y:Float, w:Float, h:Float, kind:Int, dora = false):Void
-		spots.push({x: x, y: y, w: w, h: h, kind: kind, dora: dora});
 
 	/**
 		The English name of the tile under the mouse, in a small label above it
 		(below it at the top edge): "5 dots", "East wind", "Red dragon". A dora
-		indicator also says which tile it makes dora. Hidden while a panel is up.
+		indicator also says which tile it makes dora.
 	**/
 	function showTileName(w:Int):Void {
 		tipBox.clear();
 		tipText.visible = false;
 		var scene = getScene();
 		if (scene == null || title != "") return;
+		var shown = result.visible ? result.spots : spots;
 		var mouse = globalToLocal(new h2d.col.Point(scene.mouseX, scene.mouseY));
-		var i = spots.length;
+		var i = shown.length;
 		while (--i >= 0) {
-			var t = spots[i];
+			var t = shown[i];
 			if (mouse.x < t.x || mouse.y < t.y || mouse.x >= t.x + t.w || mouse.y >= t.y + t.h) continue;
 			tipText.text = Tiles.name(t.kind) + (t.dora ? "  ·  makes " + Tiles.name(Tiles.doraFrom(t.kind)) + " dora" : "");
 			var tw = tipText.textWidth + 8, th = tipText.textHeight + 4;
@@ -395,131 +523,5 @@ class MahjongUI extends CardGameScreen {
 			tipText.visible = true;
 			return;
 		}
-	}
-
-	/**
-		A seat's melds, laid along the table edge in front of that player and
-		turned to face them: yours upright below your hand, the right player's
-		up the right edge, the player across along the top, the left player's
-		down the left edge. As at a real table, the called tile lies sideways
-		at the end nearest the player who discarded it: first if from their
-		left, in the middle if from across, last if from their right. A chow
-		is only ever called from the left. An added kong stacks its fourth tile
-		on the sideways one.
-	**/
-	function melds(s:Int, w:Int, cx:Float):Void {
-		var p = game.players[s];
-		if (p.melds.length == 0) return;
-		// Each seat's row runs left to right from that player's point of view.
-		var theta = [0.0, -Math.PI / 2, Math.PI, Math.PI / 2][s];
-		var perLine = s == 0 ? p.melds.length : 2;
-		var lineLength = [0.0, 0.0, 0.0, 0.0];
-		for (i in 0...p.melds.length) {
-			var line = Std.int(i / perLine);
-			lineLength[line] += (i % perLine == 0 ? 0 : MELD_GAP) + meldLength(meldSlots(s, p.melds[i]));
-		}
-		var u = 0.0;
-		for (i in 0...p.melds.length) {
-			var line = Std.int(i / perLine);
-			if (i % perLine == 0) u = 0;
-			// Where local (0, 0) lands: the first tile's far corner. Later lines move in toward the table.
-			var ox:Float, oy:Float;
-			switch s {
-				case 0:
-					ox = handLeft(cx) + handWidth() + 6;
-					oy = 312;
-				case 1:
-					ox = w - 8 - TileFaces.SH;
-					oy = 290;
-				case 2:
-					ox = cx + 76 + lineLength[line];
-					oy = 28 + TileFaces.SH;
-				default:
-					ox = 8 + TileFaces.SH;
-					oy = 96;
-			}
-			var v0 = -line * (TileFaces.SH + 4.0);
-			var slots = meldSlots(s, p.melds[i]);
-			var x = u;
-			for (slot in slots) {
-				var width = slot.sideways ? TileFaces.SH : TileFaces.SW;
-				if (slot.stacked) {
-					// On top of the sideways tile before it, further into the table.
-					meldTile(slot.tile, slot.kind, ox, oy, theta, x - 1 - TileFaces.SH / 2, v0 + TileFaces.SH - TileFaces.SW - 1 - TileFaces.SW / 2, true);
-					continue;
-				}
-				var vc = slot.sideways ? TileFaces.SH - TileFaces.SW / 2 : TileFaces.SH / 2;
-				meldTile(slot.tile, slot.kind, ox, oy, theta, x + width / 2, v0 + vc, slot.sideways);
-				x += width + 1;
-			}
-			u = x - 1 + MELD_GAP;
-		}
-	}
-
-	static inline var MELD_GAP = 6;
-
-	/** The tiles of a meld in order, from the claiming player's point of view. **/
-	function meldSlots(seat:Int, m:Meld):Array<MeldSlot> {
-		inline function up(kind:Int) return {tile: tiles.face(kind, true), kind: kind, sideways: false, stacked: false};
-		if (m.type == ClosedKong)
-			return [{tile: tiles.back(true), kind: -1, sideways: false, stacked: false}, up(m.kind), up(m.kind), {tile: tiles.back(true), kind: -1, sideways: false, stacked: false}];
-		var called = m.called != null && m.called >= 0 ? m.called : m.kind;
-		if (m.type == Chow) {
-			// Always from the player on the left: the called tile first, then the other two in order.
-			var out = [{tile: tiles.face(called, true), kind: called, sideways: true, stacked: false}];
-			for (k in m.kind...m.kind + 3) if (k != called) out.push(up(k));
-			return out;
-		}
-		var added = m.type == Kong && m.added == true;
-		var count = m.type == Pung || added ? 3 : 4;
-		// Where the discarder sits relative to the claimer: 3 on their left, 2 across, 1 on their right.
-		var side = m.from < 0 ? -1 : (m.from - seat + 4) % 4;
-		var turned = side == 3 ? 0 : side == 2 ? 1 : side == 1 ? count - 1 : -1;
-		var out = [];
-		for (j in 0...count) {
-			out.push({tile: tiles.face(m.kind, true), kind: m.kind, sideways: j == turned, stacked: false});
-			if (added && j == turned) out.push({tile: tiles.face(m.kind, true), kind: m.kind, sideways: true, stacked: true});
-		}
-		return out;
-	}
-
-	/** How far a meld runs along its row. **/
-	static function meldLength(slots:Array<MeldSlot>):Float {
-		var n = 0.0;
-		for (slot in slots) if (!slot.stacked) n += (slot.sideways ? TileFaces.SH : TileFaces.SW) + 1;
-		return n - 1;
-	}
-
-	/**
-		Draws a small tile with its center at (uc, vc) in a meld row turned by
-		`theta` from `(ox, oy)`; `sideways` lays it a quarter turn further.
-		Heaps turns a bitmap about its top-left corner, so the corner is placed
-		back from the center by the turned half-size.
-	**/
-	function meldTile(tile:h2d.Tile, kind:Int, ox:Float, oy:Float, theta:Float, uc:Float, vc:Float, sideways:Bool):Void {
-		var c = Math.cos(theta), sn = Math.sin(theta);
-		var centerX = ox + uc * c - vc * sn, centerY = oy + uc * sn + vc * c;
-		var phi = theta + (sideways ? -Math.PI / 2 : 0);
-		var pc = Math.cos(phi), ps = Math.sin(phi);
-		var hw = TileFaces.SW / 2, hh = TileFaces.SH / 2;
-		var b = card(tile, centerX - (hw * pc - hh * ps), centerY - (hw * ps + hh * pc));
-		b.rotation = phi;
-		// Lying across the view (a quarter turn either way), it's wider than tall.
-		var across = Math.abs(Math.sin(phi)) > .5;
-		var bw = across ? TileFaces.SH : TileFaces.SW, bh = across ? TileFaces.SW : TileFaces.SH;
-		if (kind >= 0) spot(centerX - bw / 2, centerY - bh / 2, bw, bh, kind);
-	}
-
-	/** Your hand's width, and where it starts so that it and your melds sit centered together. **/
-	function handWidth():Float {
-		var p = you();
-		return handOrder().length * (TileFaces.W + 1) + (p.drawn >= 0 ? 6 : 0);
-	}
-
-	function handLeft(cx:Float):Float {
-		var p = you();
-		var meldWidth = 0.0;
-		for (m in p.melds) meldWidth += meldLength(meldSlots(0, m)) + MELD_GAP;
-		return Math.round(Math.max(8, cx - (handWidth() + meldWidth) / 2));
 	}
 }

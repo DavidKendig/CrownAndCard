@@ -28,6 +28,11 @@ class HandEval {
 
 	public static function score(cards:Array<Card>):Int {
 		if (cards.length < 5) throw 'Need at least 5 cards, got ${cards.length}';
+		return value(cards);
+	}
+
+	/** `score` for any number of cards. Fewer than five make only pairs, trips and quads: a stud hand's up cards, or one still being dealt. **/
+	public static function value(cards:Array<Card>):Int {
 		var counts = [for (_ in 0...15) 0];
 		var suitMasks = [0, 0, 0, 0], suitCounts = [0, 0, 0, 0];
 		var mask = 0;
@@ -76,6 +81,16 @@ class HandEval {
 		return make(HIGH_CARD, kickers(counts, [], 5));
 	}
 
+	/** The five of up to seven cards that make the hand `score` finds in them, in the order given. **/
+	public static function best(cards:Array<Card>):Array<Card> {
+		var target = score(cards), n = cards.length;
+		for (mask in 0...1 << n) {
+			var five = [for (i in 0...n) if (mask & (1 << i) != 0) cards[i]];
+			if (five.length == 5 && score(five) == target) return five;
+		}
+		throw 'No five of ${n} cards score $target';
+	}
+
 	public static inline function category(score:Int):Int return Std.int(score / DIGIT);
 
 	/** "Two pair, kings and sevens" style description of a score. **/
@@ -106,7 +121,7 @@ class HandEval {
 		}
 	}
 
-	static function plural(r:Int):String {
+	public static function plural(r:Int):String {
 		return switch r {
 			case 6: "sixes";
 			case 11: "jacks";

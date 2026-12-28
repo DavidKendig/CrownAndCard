@@ -14,7 +14,15 @@ Every visit to the built-in manor reshuffles the 84 unnamed guest roles. Named c
 
 `world.ManorGuests` uses a separate random stream for the crowd. The target mix is 60% White, 20% Asian, 15% Hispanic and 5% Black. Each count rounds up or down by less than one guest. Men and women each fill 40–60% of the roles. Within each group the game draws all available masks of each outfit type before reusing one. Repeated dress designs cycle through shuffled colors.
 
-Press **F2** in play, then **H** once for the masked women, twice for the men in tuxedos, and a third time to return to the original cast. **C** cycles guests forward, **Shift+C** goes back, **J** switches to dresses and changes color, **K** cycles standing, walking and sitting, and **R** rotates.
+Press **F2** in play, then **H** once for the masked women, twice for the men in tuxedos, three times for the blue-uniformed staff, and four times to return to the original cast. **C** cycles guests forward, **Shift+C** goes back, **J** switches to dresses and changes color, **K** cycles standing, walking and sitting, and **R** rotates.
+
+### Blue-uniformed staff
+
+The [lineup](../../art-source/characters/staff/lineup.png) shows `staff_m1` through `staff_m8` above `staff_f1` through `staff_f8`. These are fixed staff roles. The original `male_staff` and `female_staff` standing sprites are still available.
+
+Choose the base ID in Haxen for standing or rounds, add `_walk` for a two-point route or `_seated` for a permanent seat. The saloon and library attendants walk to their chairs, sit, adjust their collars and return to work. The [animation preview](../../art-source/characters/staff/preview.gif) shows the eight walking steps and four seated poses for each uniform.
+
+The [source sheets and generation prompts](../../art-source/characters/staff/) supply the five painted views per pose. The game mirrors three views for the remaining directions. Rebuild the shared layers with `haxe -cp src -cp tools -lib heaps -main PackStaff -js bin/staff.js` followed by `node bin/staff.js`. Run `haxe tests-sprites.hxml` to check both render scales.
 
 ### Tuxedos
 
@@ -76,7 +84,9 @@ Repack the head and seated atlases for both costumes from the project root with 
 
 ## Claude Van Darn
 
-`legionnaire.png`, `legionnaire_walk.png` and `legionnaire_seated.png` each have five directions across and eight rows down. Claude appears unmasked in every view. Standing and walking frames measure 80x128 at 64 texels/m. Seated frames measure 168x224 at 128 texels/m to leave room for the forward lean when he sits down. `tools/build_legionnaire.py` makes them from the paintings in `art-source/characters/legionnaire/`.
+The active sheets live in [claude/](claude/). `legionnaire.png`, `legionnaire_walk.png` and `legionnaire_seated.png` each have five directions across and eight rows down. Claude appears unmasked in every view. Standing, talking and walking frames measure 80x128 at 64 texels/m. Seated frames measure 168x224 at 128 texels/m to leave room for the forward lean when he sits down. `tools/build_claude.py` packs the [paintings](../../art-source/characters/legionnaire/pixel/) at both resolutions.
+
+`legionnaire_talk.png` has six rows. In order they show rest, the hand lifting, the open palm, the raised finger and alternate mouth shapes for the last two gestures. After the salute Claude plays this silent greeting once if the player is still nearby.
 
 | Row | Standing | Walking | Seated |
 |---|---|---|---|
@@ -93,7 +103,7 @@ Repack the head and seated atlases for both costumes from the project root with 
 
 ## In the game
 
-Find Claude in the west spare room off the Main Corridor. In normal play, press F2 to open the preview, C to advance through the cast and R to rotate the view. His standing, walking and seated animations are the three entries with his name. The other guests stand, walk and sit in the Ballroom Casino, the Entrance Hall and the rooms around them.
+Find Claude in the west spare room off the Main Corridor. In normal play, press F2 to open the preview, C to advance through the cast and R to rotate the view. His four entries show saluting, walking, sitting and talking. The other guests stand, walk and sit in the Ballroom Casino, the Entrance Hall and the rooms around them.
 
 Validation: `haxe tests-sprites.hxml` checks every imported cel, transparency gutters, animation variation, blue lighting, references and walking-route bounds/collision/reversal. It also compares every step's height, floor line and head with the standing guest.
 

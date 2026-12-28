@@ -38,6 +38,8 @@ class RouletteTableUI extends h2d.Object {
  var shownPurse=0;
  var spins=0;
  static final ACTIONS=["Spin", "Undo", "Clear", "Leave"];
+ /** The row when there's nothing left to bet with (§10.3). */
+ static final BROKE=["Accept Pemberton's marker", "Leave"];
 
  public function new(parent:h2d.Object,wallet:core.Wallet,rng:rng.IRng,palette:render.Palette) {
   super(parent);
@@ -77,8 +79,15 @@ class RouletteTableUI extends h2d.Object {
   if(tray.place(i,layout))message='Placed $amount Sov. Add more bets or spin.';
   else message="First click chips on the right to build your bet.";
  }
+ /** Nothing in the purse, in hand or on the mat. */
+ function broke():Bool return !tray.locked && game.purse<Roulette.MIN_BET;
  function choose(i:Int):Void {
   if(tray.locked)return;
+  if(broke()) {
+   if(i==0){wallet.takeMarker();game.seatPurse(wallet.sovereigns);focus=0;message="Click denominations to build a bet, then click the mat.";}
+   else if(i==BROKE.length-1)onLeave();
+   return;
+  }
   switch i {
    case 0: spin();
    case 1: tray.undo();message="Removed the last chip in hand, or last placement.";
@@ -105,8 +114,9 @@ class RouletteTableUI extends h2d.Object {
    tray.finish();
   }
   if(!tray.locked) {
-   if(input.back){choose(3);return;}
-   if(input.alt){focus=(focus+1)%3;hovered=-1;}
+   if(input.back){tray.clear();onLeave();return;}
+   if(broke())focus=2;
+   else if(input.alt){focus=(focus+1)%3;hovered=-1;if(focus==2 && tray.onMat()>0)actions.selected=0;} // on Spin, not on Leave
    if(focus==0) {
     if(input.up || input.left)chipIndex=(chipIndex+6)%7;
     if(input.down || input.right)chipIndex=(chipIndex+1)%7;
@@ -118,13 +128,14 @@ class RouletteTableUI extends h2d.Object {
     if(input.confirm)place(selected);
    }
   }
-  actions.set(ACTIONS,[!tray.locked && tray.onMat()>0 && tray.inHand()==0,!tray.locked && (tray.onMat()>0 || tray.inHand()>0),!tray.locked && (tray.onMat()>0 || tray.inHand()>0),!tray.locked]);
+  if(broke())actions.set(BROKE);
+  else actions.set(ACTIONS,[!tray.locked && tray.onMat()>0 && tray.inHand()==0,!tray.locked && (tray.onMat()>0 || tray.inHand()>0),!tray.locked && (tray.onMat()>0 || tray.inHand()>0),!tray.locked]);
   actions.layout(320,310,68);
   if(!tray.locked && focus==2)actions.handle(input);
   boardHit.visible=!tray.locked;
   for(hit in rackHits)hit.visible=!tray.locked;
   drawTable();
-  hints.show(tray.locked?[{glyph:null,label:"Bets locked until the ball lands"}]:[
+  hints.show(tray.locked?[{glyph:null,label:"Bets locked until the ball lands"}]:broke()?[{glyph:Confirm,label:"Choose"},{glyph:Back,label:"Leave"}]:[
    {glyph:Confirm,label:focus==0?"Add chip":focus==1?"Place bet":"Choose"},
    {glyph:null,label:InputMode.usingPad?"X: switch area":"Space: switch area"},
    {glyph:Back,label:"Leave"}],320,341);
@@ -140,10 +151,10 @@ class RouletteTableUI extends h2d.Object {
  function drawTable():Void {
   usedLabels=usedChips=0;board.clear();marks.clear();
   TableKit.panel(board,10,7,620,46,.82);
-  text('Purse ${tray.locked?shownPurse:game.purse} Sov',18,12,TableKit.GOLD);
+  text('Purse ${tray.locked?shownPurse:game.purse} Sov'+(wallet.marker>0?'   Marker ${wallet.marker}':""),18,12,TableKit.GOLD);
   text('ROULETTE  /  SINGLE ZERO',332,12,TableKit.GOLD,true);
   text(tray.locked?"BETS LOCKED":'Free ${tray.available(game.purse)} Sov',622,12,TableKit.GOLD).x=496;
-  text(message,320,32,TableKit.CREAM,true);
+  text(broke()?(result==null?"":message+" ")+'Your purse is empty: Pemberton can advance a marker of ${core.Wallet.MARKER_ADVANCE}.':message,320,32,TableKit.CREAM,true);
   text('In hand: ${tray.inHand()} Sov',360,64,TableKit.GOLD,true);
   text("CHIPS",601,53,TableKit.GOLD,true);
   for(i in 0...layout.spots.length) {

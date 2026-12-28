@@ -55,7 +55,7 @@ class SlapjackUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.winner >= 0 || game.out[0]) newGame();
+		newGame(); // the last one was abandoned, or over
 	}
 
 	override public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -161,7 +161,7 @@ class SlapjackUI extends CardGameScreen {
 			switch i {
 				case 0: label(NAMES[i] + tag, cx, 222, color, 1);
 				case 2: label(NAMES[i] + tag, cx, 20, color, 1);
-				default: label(NAMES[i] + tag, s.x + 20, 102, color, 1);
+				default: plate(NAMES[i] + tag, s.x + 20, 102, color);
 			}
 		}
 		hit(101, cx - 20, 236, CardFaces.W, CardFaces.H);

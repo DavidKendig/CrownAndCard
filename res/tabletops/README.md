@@ -24,8 +24,20 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 | craps.png | Craps: bottle-green felt with a gold border; the screen draws its own betting box |
 | slots.png | Slots: midnight damask over a mahogany counter, behind the machine |
 | roulette.png | Single-zero betting grid, outside bets, and a stationary wheel; shared with world tables |
+| baccarat.png | Baccarat: green felt with PLAYER and BANKER over the two hands, and the Tie, Banker and Player lanes with a place for a guest at each side; the screen draws the scoreboards |
+| chemin-de-fer.png | Chemin de Fer: navy felt with BANQUE and PONTE over the two hands |
+| three-card-poker.png | Three Card Poker: midnight-blue felt, burgundy rail, the title between the dealer's cards and the bets |
+| video-poker.png | Video Poker: midnight damask over a mahogany counter, behind the machine |
+| stud.png | Seven-card stud: wine-red felt, a diamond and a club in the lower corners, the title between the hands |
+| liars-dice.png | Liar's Dice: the manor's round table seen from a chair, navy felt, two brass rings, an arched title |
+| chuck-a-luck.png | Chuck-a-luck: burgundy felt with a gold border, the title at the top; the cage and the six boxes are drawn over it (`res/chuck-a-luck/`) |
+| big-six.png | Big Six Wheel: burgundy damask behind the wheel, a green counter in front from y 200 down; the wheel and the seven spots are drawn over it (`res/big-six/`) |
 
-Bridge to Slots come from `python tools/manor/compose_felts.py [name ...]` (Pillow and NumPy). It takes the rails and corner ornaments of the painted tables above, of `art-source/roulette/mat.png` and of the blackjack table, fills whatever was printed on their cloth with clean cloth from beside it, dyes the cloth, and sets the title in the blackjack table's painted letters. Edit the script, not the PNGs.
+Bridge to Slots, and Baccarat to Big Six Wheel, come from `python tools/manor/compose_felts.py [name ...]` (Pillow and NumPy). It takes the rails and corner ornaments of the painted tables above, of `art-source/roulette/mat.png` and of the blackjack table, fills whatever was printed on their cloth with clean cloth from beside it, dyes the cloth, and sets the title in the blackjack table's painted letters. Edit the script, not the PNGs. Stud's rail and title come from the painted table in the manor (`art-source/manor/tables/table-stud.png`), where the title is arched; the script lays it straight.
+
+Liar's Dice is the exception among them: its table is the manor's own round top, laid down as an oval, with two brass rings and the title set on an arc. The leather cup on it is a picture of its own in `res/dice/`, drawn by `python tools/manor/compose_cups.py`.
+
+What cards and chips have to line up with is not on a felt, because the felt stretches with the window. `python tools/manor/compose_seated.py [name ...]` makes those pieces at two pixels to a layout unit: `res/chips/three-card-spots.png` (Three Card Poker's bet spots) from `art-source/manor/tables/table-three-card.png`, and `res/slots/poker-cabinet.png` and `res/slots/hold-lamp.png` (the Video Poker machine and a lit hold lamp) from `art-source/manor/furniture1/machine-poker.png`. Edit the script, not the PNGs.
 
 For a new table:
 

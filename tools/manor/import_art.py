@@ -13,7 +13,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from art_tools import OUT, adjust, crop, load, nine_slice, on_palette, reduce, save, tile_mirrored
 
@@ -232,6 +232,27 @@ SURFACES = {
     "lampGlass": ("materials/lamp-glass", .18, .38, 128, {}),
 }
 
+
+def lettered(text):
+    """A door sign: gilt capitals on the blank plate, cut to look like the painted ones."""
+    im = load("signs/sign-blank")
+    font = ImageFont.truetype("georgiab.ttf", 250)
+    box = font.getbbox(text)
+    mask = Image.new("L", (box[2] - box[0] + 40, box[3] - box[1] + 40))
+    ImageDraw.Draw(mask).text((20 - box[0], 20 - box[1]), text, fill=255, font=font)
+    # As tall as the painted signs' letters, or as wide as the plate leaves room for.
+    w = min(1740, round(mask.width * 225 / mask.height))
+    mask = mask.resize((w, 225), Image.LANCZOS)
+    x, y = (im.width - w) // 2, (im.height - 225) // 2
+    bevel = mask.filter(ImageFilter.MaxFilter(9))
+    for shift, color, shape in ((10, (24, 4, 6), bevel), (4, (92, 46, 12), bevel)):
+        im.paste(color, (x + shift, y + shift), shape)
+    fade = np.linspace(0, 1, 225)[:, None, None]
+    gilt = np.repeat(np.array([[[246, 205, 122]]]) * (1 - fade) + np.array([[[196, 128, 46]]]) * fade, w, 1)
+    im.paste(Image.fromarray(gilt.round().astype(np.uint8), "RGB"), (x, y), mask)
+    return im
+
+
 # Surfaces that join on one side only, or not at all.
 WRAP = {"damask": (1, 0), "green": (1, 0), "partyWall": (1, 0), "planks": (1, 0), "tileWall": (1, 0), "books": (1, 0), "tableApron": (1, 0), "fascia": (1, 0),
         "crapsRubber": (1, 0), "flame": (0, 0), "lampGlass": (0, 0), "booksUpper": (1, 0), "booksHigh": (1, 0),
@@ -242,6 +263,9 @@ WRAP = {"damask": (1, 0), "green": (1, 0), "partyWall": (1, 0), "planks": (1, 0)
 DOOR = part("foyer/grand-doors.png", 103, 352, 507, 1530)
 SIGNS = ("ballroom-casino", "cashier", "conservatory", "dining-hall", "entrance-hall", "garden-pavilion", "kitchen", "library", "library-gallery", "men",
          "private-party", "saloon", "security", "spare-room", "target-range", "women")
+# Signs without a painted master, lettered here: the second and third floors.
+LETTERED = ("accounts", "bedrooms", "board-room", "conference-room", "dumbwaiter", "elevator", "emerald", "garnet", "manager", "master-bedroom",
+            "meeting-room", "onyx", "records", "ruby", "sapphire", "second-floor", "secretary", "topaz")
 
 PICTURES = {
     # The Entrance Hall.
@@ -336,6 +360,8 @@ PICTURES = {
     "security-vhs": ("shared/security-vhs", .9, .3, 128, {}),
     "washstand-top": ("furniture2/washstand-top", 2.6, .55, 128, {}),
     "washstand-front": ("furniture2/washstand-front", 2.6, .86, 96, dict(avoid=MARBLE)),
+    "washstand-top-1": (part("furniture2/washstand-top", 1 / 3, 0, 2 / 3, 1), .867, .55, 128, {}),
+    "washstand-front-1": (part("furniture2/washstand-front", 1 / 3, 0, 2 / 3, 1), .867, .86, 96, dict(avoid=MARBLE)),
     "washstand-end": ("extras2/washstand-end", .55, .86, 96, dict(avoid=MARBLE)),
     "cubicle-door": ("furniture2/cubicle-door", .73, 2, 96, {}),
     "cubicle-side": ("furniture2/cubicle-side", 1.7, 2.05, 80, {}),
@@ -357,6 +383,8 @@ PICTURES = {
 }
 for name in SIGNS:
     PICTURES["sign-" + name] = ("signs/sign-" + name, 1.7, .34, 128, {})
+for name in LETTERED:
+    PICTURES["sign-" + name] = (lambda text=name.replace("-", " ").upper(): lettered(text), 1.7, .34, 128, {})
 for i in range(1, 11):
     PICTURES["portrait-%d" % i] = ("portraits/portrait-%d" % i, 1.2, 1.6, 96, {})
 

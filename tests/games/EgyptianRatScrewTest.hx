@@ -105,6 +105,35 @@ class EgyptianRatScrewTest extends utest.Test {
 		Assert.equals(1, g.center[0].seat); // the burned card sits at the bottom
 	}
 
+	function testAFalseSlapWithTheLastCardPassesTheTurn() {
+		var g = EgyptianRatScrew.fromPiles([h("2c 3c"), h("9d"), h("7h 8h")], rng("l"));
+		g.play();
+		Assert.equals(1, g.turn);
+		g.slap(1); // burns the only card seat 1 could have played
+		Assert.equals(2, g.turn);
+		g.play();
+		Assert.equals(0, g.turn);
+	}
+
+	function testWhoeverPlaysTheVeryLastCardTakesThePile() {
+		// Every card is in the center and there's nothing to slap: no one could go on.
+		var g = EgyptianRatScrew.fromPiles([h("2c"), h("9d")], rng("m"));
+		g.play();
+		g.play();
+		Assert.equals(1, g.winner);
+		Assert.equals(2, g.piles[1].length);
+	}
+
+	function testEveryGameEnds() {
+		for (n in 0...60) {
+			var r = rng('sim/$n'), g = new EgyptianRatScrew(4, r), steps = 0;
+			while (g.winner < 0 && steps++ < 20000) {
+				if (g.slappable() != "" || r.chance(.05)) g.slap(r.below(4)) else g.play();
+			}
+			Assert.isTrue(g.winner >= 0);
+		}
+	}
+
 	function testAPlayerWithNoCardsCanStillSlapBackIn() {
 		var g = EgyptianRatScrew.fromPiles([h("2c 2d"), h("3h")], rng("j"));
 		g.piles[1] = []; // seat 1 is out of cards

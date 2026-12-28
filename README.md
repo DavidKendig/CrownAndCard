@@ -23,6 +23,7 @@ haxelib install utest 1.13.2
 | Unit tests (interpreter) | `haxe tests.hxml` |
 | Unit tests (JavaScript / Node, cross-target check) | `haxe tests-js.hxml` |
 | PNG sprite import checks (JavaScript / Node) | `haxe tests-sprites.hxml` |
+| Browser checks: keys, mouse, controllers, the page and Haxen (needs Python's `playwright` and Chrome; build the web game and Haxen first) | `python tests/browser/world_checks.py` |
 | Regenerate the card faces and back in `res/cards/` (needs `npm install --no-save sharp`) | `node tools/build_cards.cjs` |
 | RNG lint (no `Std.random` / `Math.random`) | `python tools/lint_rng.py` |
 | Regenerate RNG reference vectors | `python tools/rng_reference.py` |
@@ -55,6 +56,7 @@ haxelib install utest 1.13.2
 | V | Walk at 1×, 2× or 4× speed |
 | G | Ghost mode: pass through walls. R and X go up and down |
 | C | Hide or show the guests |
+| N | In or beside a secret room: put the next type of room in it |
 | T | Restart the distance and time |
 | F4 | Finish |
 
@@ -68,7 +70,7 @@ The guests, the chandeliers and the plants are generated PNGs in `res/sprites/`.
 
 ## Games
 
-Every game has its own table: casino games, poker and mahjong in the Ballroom Casino (through the hall's west door), partnership and rummy games in the Library, and parlour games in the Saloon. Step up to a table from the guests' side and face it. The prompt shows **F** (keyboard) or the green **A** (controller); press it to sit down.
+Every game has its own table: casino games, poker and mahjong in the Ballroom Casino (through the hall's west door), partnership and rummy games in the Library, and parlour games in the Saloon. Garden chess is played on the big board in the Conservatory. Step up to a table from the guests' side and face it. The prompt shows **F** (keyboard) or the green **A** (controller); press it to sit down.
 
 | Game | Players | Stakes | Rules reference |
 |---|---|---|---|
@@ -76,44 +78,60 @@ Every game has its own table: casino games, poker and mahjong in the Ballroom Ca
 | Roulette | You vs the house | Straight up 35 to 1, down to even money | Single-zero European wheel with French La Partage. No governing body; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
 | Craps | You vs the house | Pass/Don't Pass, Come/Don't Come, Field, Place, Hardways, props | No governing body; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
 | Slots | Solo | Bets of 1–10 Sovereigns | One authored three-reel machine; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Baccarat | You vs the house, beside 2 NPCs | Bets of 1–50 Sovereigns on Player, Banker (less 5%) or Tie (8 to 1) | [Pagat: Baccarat](https://www.pagat.com/banking/baccarat.html). Punto banco, eight decks. No governing body; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Chemin de Fer | You and 4 NPCs | Banks of 5–50 Sovereigns; the house keeps 5% of a bank's wins | [Pagat: Baccarat](https://www.pagat.com/banking/baccarat.html). Six decks. No governing body; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Three Card Poker | You vs the dealer | Bets of 1–50 Sovereigns on the Ante, on Pair Plus, or on both | [Pagat: Three Card Poker](https://www.pagat.com/banking/3cardpoker.html); pay tables are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Video Poker | Solo | One to five coins of 1, 2, 5 or 10 Sovereigns | 9/6 Jacks or Better; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Chuck-a-luck | You vs the house | Bets of 1–50 Sovereigns on the numbers 1 to 6 | Pays 1, 2 or 3 to 1. No governing body; [Wikipedia: Chuck-a-luck](https://en.wikipedia.org/wiki/Chuck-a-luck) describes the standard game, and our house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Big Six Wheel | You vs the house | Bets of 1–50 Sovereigns on seven spots | Pays 1, 2, 5, 10, 20 or 45 to 1. No governing body; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Liar's Dice | You and 3 NPCs | Equal stakes of 5–50 Sovereigns; the last one with dice takes the pot | [Wikipedia: Liar's dice](https://en.wikipedia.org/wiki/Liar%27s_dice). There's no governing body; ones are wild and rank above sixes, and the other house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
 | Texas Hold'em | You and 3 NPCs | 100-Sovereign buy-in, blinds 1/2, no-limit | [Pagat: Texas Hold'em](https://www.pagat.com/poker/variants/texasholdem.html). For tournament play, the rules authority is the [Poker TDA](https://www.pokertda.com/view-poker-tda-rules/) |
 | Five-card draw | You and 3 NPCs | 100-Sovereign buy-in, ante 1, no-limit | [Pagat: Draw Poker](https://www.pagat.com/poker/variants/5draw.html) |
+| Seven-card stud | You and 3 NPCs | 100-Sovereign buy-in, ante 1, bring-in 2, fixed limit 4 and 8 | [Pagat: Seven Card Stud](https://www.pagat.com/poker/variants/7stud.html) |
 | Spades | You and a partner vs 2 NPCs | Points (game to 500) | [Bicycle Cards: Spades](https://bicyclecards.com/how-to-play/spades) |
 | Go Fish | You and 3 NPCs | Books | [Bicycle Cards: Go Fish](https://bicyclecards.com/how-to-play/go-fish) |
 | Slapjack | You and 3 NPCs | Every card | [Bicycle Cards: Slapjack](https://bicyclecards.com/how-to-play/slapjack) |
 | War | You vs 1 NPC | Every card | [Bicycle Cards: War](https://bicyclecards.com/how-to-play/war) |
 | Solitaire (Klondike) | Solo | None | [Bicycle Cards: Solitaire](https://bicyclecards.com/how-to-play/solitaire) |
-| Classic Mahjong | You and 3 NPCs | Points (one East round) | [Pagat: Mah Jong](https://www.pagat.com/rummy/mahjong.html). Hong Kong-style play with flowers; the faan table is a house table (GAME_DESIGN.md §6.4) |
+| Classic Mahjong | You and 3 NPCs | Points (one East round) | Hong Kong-style play with flowers. Tiles are turned as in the [World Series of Mahjong rules](https://www.mahjongtime.com/Mahjong-WSOM-Rules-4.html); the faan table is a house table (GAME_DESIGN.md §6.4) |
 | Riichi Mahjong | You and 3 NPCs | Points (25,000 start, one East round) | [World Riichi Championship rules](https://www.worldriichi.org/wrc-rules), the rules authority for Riichi |
 | Euchre | You and a partner vs 2 NPCs | Points (game to 10) | [Pagat: Euchre](https://www.pagat.com/euchre/euchre.html) |
 | Hearts | You and 3 NPCs | Points (game ends at 100, low score wins) | [Pagat: Hearts](https://www.pagat.com/reverse/hearts.html) |
 | Gin Rummy | You vs 1 NPC | Points (game to 100) | [Pagat: Gin Rummy](https://www.pagat.com/rummy/ginrummy.html) |
-| Canasta | You and a partner vs 1 NPC | Points | [Pagat: Canasta](https://www.pagat.com/rummy/canasta.html). Simplified: no jokers (the card model can't represent them), no red/black threes or freeze pile; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
+| Canasta | You vs 1 NPC | Points | [Pagat: Canasta](https://www.pagat.com/rummy/canasta.html). Simplified: no jokers (the card model can't represent them), no red/black threes or freeze pile; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
 | Bridge | You and a partner vs 2 NPCs | Points (game to 700) | [Pagat: Bridge](https://www.pagat.com/auctionwhist/bridge.html). Simplified: no doubling, redoubling, conventions or vulnerability; house rules are in [GAME_DESIGN.md §6.4](GAME_DESIGN.md) |
 | Egyptian Rat Screw | You and 3 NPCs | Every card | [Bicycle Cards: Egyptian Rat Screw](https://bicyclecards.com/how-to-play/egyptian-rat-screw) |
 | Durak | You vs 1 NPC | Last one holding cards loses | [Pagat: Durak](https://www.pagat.com/beating/durak.html) |
+| Garden chess | You vs a guest | None | [FIDE Laws of Chess](https://handbook.fide.com/chapter/E012023), the rules authority for chess |
 
-Poker (the Poker Tournament Directors Association, for tournaments) and Riichi Mahjong (the World Riichi Championship) have recognized rules authorities. For the other games, the links point to the standard published rules from the US Playing Card Company (Bicycle) or to [Pagat](https://www.pagat.com/), the reference card-game rules site. Where those rules leave something open, the game's house rule is written in the rules engine (`src/games/`) and in GAME_DESIGN.md §6.4.
+Poker (the Poker Tournament Directors Association, for tournaments), Riichi Mahjong (the World Riichi Championship) and chess (FIDE) have recognized rules authorities. For the other games, the links point to the standard published rules from the US Playing Card Company (Bicycle) or to [Pagat](https://www.pagat.com/), the reference card-game rules site. Where those rules leave something open, the game's house rule is written in the rules engine (`src/games/`) and in GAME_DESIGN.md §6.4.
 
 **Controls at the table:**
 
 - **Menus:** arrow keys, WASD, the d-pad or the left stick move the highlight. F, Enter or A chooses; Esc or B goes back (or offers to leave the table). The mouse works too.
-- **Second action:** Space on the keyboard, the blue X on a controller. It slaps in Slapjack, marks cards to exchange in five-card draw, sends a card to a foundation (or finishes the game) in Solitaire, and toggles auto-play in War.
+- **Second action:** Space on the keyboard, the blue X on a controller. It slaps in Slapjack, marks cards to exchange in five-card draw, sends a card to a foundation (or finishes the game) in Solitaire, toggles auto-play in War, and calls "Liar!" in Liar's Dice.
 - **Blackjack:** up/down sets the bet (even amounts, so 3:2 always pays whole Sovereigns). Hit, Stand, Double, Split and Surrender appear when they're allowed.
 - **Roulette:** click chips on the right to build a bet, then click a number, a line between numbers or an outside bet to place it, and Spin. Undo takes back the last chip or bet and Clear takes back all of them. On the keyboard or a controller, Space or X switches between the chips, the mat and the buttons, the arrows move, and F or A picks.
 - **Craps:** the menu walks you through each bet family (line, odds, Come/Don't Come, Field, Place, Hardway, props); up/down sets the amount. Roll the dice from the same menu once your bets are down.
 - **Slots:** up/down sets the bet, then pull the lever.
+- **Baccarat:** up/down picks a bet and left/right sets the stake, or click the lanes and their arrows. Deal, and the cards come by the table's rules. With 25 or more on a hand you turn its cards yourself: bend the corner, turn the card over, or turn them all. The Banker's 5% is collected when the shoe ends or you leave.
+- **Chemin de Fer:** when a bank is up, stake a part of it, call banco for all of it, or pass; up/down (or a click on the arrows) sets the amount. When the bank is offered to you, choose its size or decline. The largest stake plays the punters' hand. Space or X, or a click on the cloth, hurries the others.
+- **Three Card Poker:** up/down changes a bet, and Space or X switches between the ante and Pair Plus; with the mouse, click a bet's spot or its − and +. After the deal, Play or Fold. Leaving mid-hand folds.
+- **Video Poker:** up/down or 1–5 sets the coins (or click the pay table), and Space or X changes what a coin is worth (or click the Coin meter). After the deal, left/right moves along the cards, Space or X holds one, and F draws; 1–5 or a click holds a card directly. Down turns the hint on or off.
+- **Chuck-a-luck and Big Six Wheel:** click a chip on the right, then the spots to bet on. On the keyboard or a controller, left/right picks a spot or a button, up/down picks a chip, and F or A puts it down. Space or X turns the cage or spins the wheel, and between rounds puts the same bets down again.
+- **Liar's Dice:** up/down sets how many dice and left/right the face; only legal bids come up. F or A makes the bid, and Space or X calls "Liar!". While the dice are counted, F or A hurries the count. With the mouse, click the arrows, a face and the buttons, or "Leave table" at the bottom.
 - **Poker:** Fold, Check or Call, Bet or Raise, and All in; up/down changes the bet size. Leaving mid-hand folds, and your stack goes back to your purse.
 - **Spades:** left/right picks a card (only legal cards light up) or sets your bid.
 - **Go Fish:** left/right picks the rank to ask for, up/down picks the player.
 - **Solitaire:** move the cursor with left/right, and up/down to switch rows or reach deeper into a pile. F picks cards up and puts them down.
-- **Euchre:** order it up, pass, or name trump from the menu; discard and play a card with left/right and F.
+- **Euchre:** order it up, pass, or name trump from the menu; discard and play a card with left/right and F, or click it.
 - **Hearts:** select three cards to pass (F toggles a card, Space commits your three), then play with left/right and F.
 - **Gin Rummy:** draw from the stock or the discard, then play (or knock) a card with left/right and F.
-- **Canasta:** menu-driven: draw, meld a rank, lay off, or discard, all chosen from the menu.
-- **Bridge:** bid a level then a strain from the menu, or pass; play your hand (and the dummy's, once it's revealed) with left/right and F.
+- **Canasta:** menu-driven: draw, meld a rank, lay off, add a deuce to a meld, or discard, all chosen from the menu.
+- **Bridge:** bid a level then a strain from the menu, or pass; play your hand (and the dummy's, once it's revealed) with left/right and F, or click a card.
 - **Egyptian Rat Screw:** F turns over your top card; Space slaps the pile for doubles, sandwiches, top-bottom or a marriage.
 - **Durak:** attack or defend with left/right and F; take the table with the second action when you can't beat it.
+- **Garden chess:** face the board and press F or A, then carry on the game that stands there as Black, or start a new one. Move the cursor with the arrows, the d-pad or the stick, and F or A picks a piece up and puts it down; or click the piece and its square. Space or X lets you offer a draw or resign. Esc or B puts a piece back, or steps away from the board, where the game waits.
 - **Saving:** the purse is saved when you check in with Mr. Quill.
 
 ## Haxen: the map editor
@@ -128,8 +146,9 @@ Poker (the Poker Tournament Directors Association, for tournaments) and Riichi M
   - **Pictures** (I): portraits, signs, doors, rugs and the painted fronts of furniture. Pick one, then click a wall, the side of a prop, or the floor. On the plan, a wall picture is a pink line with a tick on the side it faces, and a floor picture is a pink outline.
   - **Guests** (G): characters with art, facing and an optional walk route. The legionnaire can go on rounds instead: a list of stops where he stands or sits for a while.
   - **Lights** (L) and **chandeliers** (C).
-  - **Fixtures** (X): the front doors (leave the game), the front desk (check in and save), the fountain, the grand, curved and basement stairs, the lift, the card table and the roulette table (the menu of games), a **game table** for any one game, turned to face any side, the private party table (multiplayer), a four-poster bed, garden chess, archery targets, potted plants, and windows onto the storm (in a tall room's outside wall, on the ground floor).
+  - **Fixtures** (X): the front doors (leave the game), the front desk (check in and save), the fountain, the grand, curved and basement stairs, the lift, the dumbwaiter, the card table and the roulette table (the menu of games), a **game table** for any one game, turned to face any side, the private party table (multiplayer, closed for now), a velvet rope, a four-poster bed, garden chess (a board to play on, with an unfinished game; each board keeps its own), archery targets, potted plants, and windows onto the storm (in a tall room's outside wall, on the ground floor).
   - **The player start** (S).
+- **Secret rooms:** a room beside a dumbwaiter's shaft can be a secret one, whose contents can be swapped. Its panel shows **What's in it**, and whether the **Secret walls** are glass, for testing, or solid, for players. [Secret rooms](res/maps/README.md#secret-rooms) says how to add one to a map.
 - **Select** (V): click to pick, drag to move, and drag a prop's corners to resize. Delete removes, Ctrl+D duplicates, and the arrow keys nudge (Shift for bigger steps). The pictures on a prop move, copy and delete with it. A copy lands beside the original, clear of other furniture if there's room. If you leave a prop right on top of another, the two may mix up their pictures. Alt+click picks a picture that lies on a prop, and again for the next one there.
 - **View:** scroll to zoom, right-drag or Space-drag to pan, Home to fit. Ctrl+Z / Ctrl+Y undo and redo, and Ctrl+S saves.
 - **Older maps:** maps made with any earlier release open, and save in the current format, which those releases can't read.
@@ -152,7 +171,7 @@ The launcher follows the manor's navy, burgundy, brass and ivory palette. Its ne
 - **Game log:** the native window has no browser console, so the game logs what it's doing (window size and focus, the graphics driver and frame pacing, controllers connecting, slow frames, uncaught errors with their stack, and every play at the tables, yours and the house players': cards played, bids, bets, draws, rolls and who won) and the launcher shows it live in the game log window beside the game, with the game's reported events and the launcher's own notes. Plays only record what the table can see (a card drawn from the stock stays hidden until it's played). Filter by level or source (**Plays at the tables** shows just the moves), search (Ctrl+F), copy lines, or follow along. It opens with the game (Settings > Launcher), from the **LOG** button, or from **Open log** in Reports for a past session; each session keeps it as `session.log`. Run on its own, the game writes `%LOCALAPPDATA%\CrownAndCard\logs\game.log`. In devtools builds F10 throws a test error to check the whole path.
 - **Play:** starts the native build (its own window, reading controllers through SDL) if there is one; Settings > Graphics > **Run the game in** can choose the browser instead. Otherwise it plays the web build, served locally and opened as an app window in guest mode: in Chrome if it's installed, otherwise in Edge. In Edge, a controller starts out moving a pointer; right-click the game and choose **Use game controls** to play with it. While the game loads (up to a minute or two on a slow PC) it shows a loading screen, and if it can't start it says why. When the native window can't start on a PC, the launcher offers the browser window instead.
 - **Maps:** the **MAP** button picks what PLAY starts, Dodriec Manor or one of your own maps, and can start it as a walkthrough. **HAXEN** opens the map editor (see above).
-- **Multiplayer:** in the game, take the empty chair at the Private Party table to host or join a Texas Hold'em table with friends on the same version (up to six players; the host can fill seats with house players). The host's lobby shows a 16-character join code, and friends type or paste it at their own Private Party table. On the same network it just works; over the internet the host forwards TCP port 47724 to their PC and chooses **Host over the internet** with their public address, so the code points there. The launcher carries the connection (it has no multiplayer controls of its own), and your name at the table is in its Settings. Everyone sits down with 1,000 chips that never touch your purse or save. Each hand is shuffled from a seed every player adds to, and every guest's game replays the hand afterwards to check the host dealt it fairly ([GAME_DESIGN.md §13.13](GAME_DESIGN.md)).
+- **Multiplayer** isn't open yet: a velvet rope closes the Private Party until it's finished. To open it, set `Level.MULTIPLAYER_OPEN` in `src/world/Level.hx` and take the rope out of `tools/manor/build_manor.py`. When it's open: take the empty chair at the Private Party table to host or join a Texas Hold'em table with friends on the same version (up to six players; the host can fill seats with house players). The host's lobby shows a 16-character join code, and friends type or paste it at their own Private Party table. On the same network it just works; over the internet the host forwards TCP port 47724 to their PC and chooses **Host over the internet** with their public address, so the code points there. The launcher carries the connection (it has no multiplayer controls of its own), and your name at the table is in its Settings. Everyone sits down with 1,000 chips that never touch your purse or save. Each hand is shuffled from a seed every player adds to, and every guest's game replays the hand afterwards to check the host dealt it fairly ([GAME_DESIGN.md §13.13](GAME_DESIGN.md)).
 - **Install:** `CrownAndCard-Setup-<version>.exe` (Inno Setup) installs for the current user into `%LOCALAPPDATA%\Programs\CrownAndCard` with no admin prompt: one page, one click, and the launcher opens. The Setup exe isn't signed yet, so Windows may say it protected your PC; **More info > Run anyway** goes on. The native game, its HashLink runtime, the web build and Haxen are inside. It adds a Start menu entry (and an optional desktop icon) and a normal uninstaller in Windows' installed apps. The zip is a portable alternative.
 - **Updates:** on start it checks the latest [GitHub release](https://github.com/DavidKendig/CrownAndCard/releases) and offers anything newer. When you click Install, it downloads that release's Setup exe, checks its SHA-256 against GitHub's digest, runs it and closes; the installer replaces the files. A copy inside a git checkout only reports the new version.
 - **Controller:** A or Start plays, LB/RB switch tabs, Y toggles the music.
@@ -165,7 +184,7 @@ The launcher follows the manor's navy, burgundy, brass and ivory palette. Its ne
 | Build the exe and check the Guest Register save store and the local save API | `powershell -File launcher\build.ps1 -Verify` |
 | Build the release: `dist\CrownAndCard\`, the portable zip and the Setup exe (run `haxe build-hl.hxml`, `tools\fetch_hashlink.ps1`, `haxe build-js.hxml` and `haxe haxen.hxml` first; also needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`) | `powershell -File launcher\build.ps1 -Package` |
 | Show or bump the version (0.YY.BBB: year, then build number) | `python tools/version.py` / `python tools/version.py bump` |
-| Build, package and publish a GitHub release (needs `gh`). It builds the games and Haxen itself, and fetches HashLink when `native\hl.exe` is missing. `-Target` is the branch or commit to tag; without it GitHub tags the default branch | `powershell -File tools\release.ps1 -Bump -Notes "What changed"` |
+| Build, package and publish a GitHub release (needs `gh`). It builds the games and Haxen itself, and fetches HashLink when `native\hl.exe` is missing. `-Target` is the branch or commit to tag; without it GitHub tags the default branch. It stops while the manor's secret rooms still have the glass walls they have for testing | `powershell -File tools\release.ps1 -Bump -Notes "What changed"` |
 | Check the menu music decodes and the audio device opens (result in `%LOCALAPPDATA%\CrownAndCard\launcher.log`) | `CrownAndCardLauncher.exe --check-audio` |
 | Regenerate the launcher icon | `python tools/make_launcher_icon.py` |
 

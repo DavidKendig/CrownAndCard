@@ -192,6 +192,20 @@ class MapDataTest extends utest.Test {
 		Assert.equals(1, errors(m -> m.props.push({x0: 7, y0: 1.5, x1: 9, y1: 2.5, height: 1, topTex: "stone", sideTex: "stone"})).length);
 	}
 
+	/** Halfway up stairs under a low ceiling there's no room to stand. Wedged in there, the player could walk on through every wall. **/
+	function testStartingUnderALowCeiling() {
+		var m = MapData.blank("Low"), upstairs = "The player starts inside a prop or fixture.";
+		function errors() return [for (p in MapData.check(m)) if (p.error) p.message];
+		m.fixtures = [{type: "grandStairs", x: 8, y: 3}];
+		m.start = {x: 8, y: 6, facing: 90};
+		m.sectors[0].ceilZ = 6;
+		Assert.same([], errors());
+		m.sectors[0].ceilZ = 2.4;
+		Assert.same([upstairs], errors());
+		m.start.y = 2; // in front of them
+		Assert.same([], errors());
+	}
+
 	/** Beside a raised room or steps the player can start and walk away, whether the map has storeys or not. Inside something they can't. **/
 	function testStartingBesideARaisedRoom() {
 		var m = MapData.blank("Dais"), dais:SectorDef = Reflect.copy(m.sectors[0]);

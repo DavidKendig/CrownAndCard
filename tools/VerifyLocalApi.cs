@@ -90,6 +90,8 @@ static class VerifyLocalApi
 		client.UploadString(api + "/maps/Other%20Map", "PUT", good.Replace("Test Map", "Other Map"));
 		if (maps.Read("Other Map") == null || !client.DownloadString(api + "/maps/Other%20Map").Contains("Other Map")) throw new Exception("PUT/GET failed");
 		if (Status(() => client.UploadString(api + "/maps/Bad", "PUT", "{}")) != 400) throw new Exception("PUT of a non-map not rejected");
+		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "PUT", good.Replace("Test Map", "Other Map") + new string(' ', 1500000))) != 200) throw new Exception("A map three times the manor's size not saved");
+		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "PUT", good + new string(' ', MapStore.MaxBytes))) != 413) throw new Exception("A map over the limit not refused");
 		if (Status(() => client.UploadString(api + "/maps/manor", "PUT", good)) != 400) throw new Exception("Reserved name not rejected");
 		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "DELETE", "")) != 200 || maps.Read("Other Map") != null) throw new Exception("DELETE failed");
 		if (Status(() => client.DownloadString(api + "/maps/Other%20Map")) != 404) throw new Exception("Deleted map still served");

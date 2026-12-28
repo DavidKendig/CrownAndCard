@@ -162,8 +162,8 @@ class Euchre {
 
 	public function dealerDiscard(card:Card):Void {
 		if (phase != DealerDiscard) throw "Not discarding now";
+		if (card != turnUp && hands[dealer].indexOf(card) < 0) throw 'The dealer does not hold ${card.code}';
 		hands[dealer].push(turnUp);
-		if (hands[dealer].indexOf(card) < 0) throw 'The dealer does not hold ${card.code}';
 		hands[dealer].remove(card);
 		PlayLog.play(dealer, "picks up the turned card and discards one");
 		startPlay();

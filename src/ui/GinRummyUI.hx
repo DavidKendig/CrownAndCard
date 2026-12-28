@@ -7,7 +7,7 @@ import games.rummy.GinRummyAi;
 import ui.ButtonGlyph;
 import ui.TableKit;
 
-/** Gin Rummy against the Deacon, one hand at a time to 100. **/
+/** Gin Rummy against the Colonel, one hand at a time to 100. **/
 class GinRummyUI extends CardGameScreen {
 	static inline var AI_SECONDS = 0.8;
 
@@ -37,7 +37,7 @@ class GinRummyUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.phase == GameOver) newGame();
+		newGame(); // leaving gave up whatever was on the table
 	}
 
 	override public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -52,7 +52,7 @@ class GinRummyUI extends CardGameScreen {
 		switch game.phase {
 			case RoundOver, GameOver:
 				var over = game.phase == GameOver;
-				title = over ? (game.winner == 0 ? "YOU WIN THE GAME" : "THE DEACON WINS THE GAME") : roundTitle();
+				title = over ? (game.winner == 0 ? "YOU WIN THE GAME" : "THE COLONEL WINS THE GAME") : roundTitle();
 				body = roundBody();
 				var p = offer([over ? "New game" : "Next hand", "Leave table"], input);
 				if (p == "Next hand" || p == "New game") {
@@ -72,17 +72,19 @@ class GinRummyUI extends CardGameScreen {
 
 	function roundTitle():String {
 		if (game.knocker < 0) return "NO SCORE THIS HAND";
-		var who = game.lastScorer == 0 ? "You" : "The Deacon";
-		return game.lastGin ? '$who GIN!' : game.lastUndercut ? '$who UNDERCUT!' : '$who KNOCKS';
+		var you = game.lastScorer == 0;
+		if (game.lastGin) return you ? "YOU GO GIN!" : "THE COLONEL GOES GIN!";
+		if (game.lastUndercut) return you ? "YOU UNDERCUT THE COLONEL!" : "THE COLONEL UNDERCUTS YOU!";
+		return you ? "YOU KNOCK" : "THE COLONEL KNOCKS";
 	}
 
 	function roundBody():String {
 		if (game.knocker < 0) return "The stock ran out before anyone could knock.";
 		var lines = [];
-		lines.push('Your deadwood: ${sumPoints(game.lastDeadwood[0])}   ·   Deacon\'s deadwood: ${sumPoints(game.lastDeadwood[1])}');
-		var who = game.lastScorer == 0 ? "You score" : "The Deacon scores";
+		lines.push('Your deadwood: ${sumPoints(game.lastDeadwood[0])}   ·   Colonel\'s deadwood: ${sumPoints(game.lastDeadwood[1])}');
+		var who = game.lastScorer == 0 ? "You score" : "The Colonel scores";
 		lines.push('$who ${game.lastPoints}.');
-		lines.push('Score: You ${game.scores[0]}   ·   Deacon ${game.scores[1]}');
+		lines.push('Score: You ${game.scores[0]}   ·   Colonel ${game.scores[1]}');
 		return lines.join("\n");
 	}
 
@@ -118,7 +120,7 @@ class GinRummyUI extends CardGameScreen {
 			cursor = game.hands[0].length - 1;
 		} else if (p != null) {
 			game.drawFromDiscard(0);
-			cursor = game.hands[0].length - 1;
+			cursor = 0; // the card just taken has to stay
 		}
 	}
 
@@ -126,8 +128,9 @@ class GinRummyUI extends CardGameScreen {
 		var hand = game.hands[0];
 		if (cursor >= hand.length) cursor = hand.length - 1;
 		if (cursor < 0) cursor = 0;
-		if (input.left) cursor = (cursor + hand.length - 1) % hand.length;
-		if (input.right) cursor = (cursor + 1) % hand.length;
+		var step = input.left ? hand.length - 1 : 1;
+		if (input.left || input.right) cursor = (cursor + step) % hand.length;
+		if (!game.canDiscard(0, hand[cursor])) cursor = (cursor + step) % hand.length; // over the card just taken
 		var picked = hand[cursor];
 		var canKnock = game.canKnock(0, picked);
 		hint(Confirm, "Discard");
@@ -153,14 +156,14 @@ class GinRummyUI extends CardGameScreen {
 
 	function drawTable(cx:Float):Void {
 		// The stock (face down) and the discard pile (face up), side by side.
-		pile(game.stock.length, cx - 60, 96);
-		label("Stock", cx - 60 + CardFaces.W / 2, 96 + CardFaces.H + 2, TableKit.DIM, 1);
+		pile(game.stock.length, cx - 60, 96, false);
+		label('Stock ${game.stock.length}', cx - 60 + CardFaces.W / 2, 96 + CardFaces.H + 2, TableKit.DIM, 1);
 		if (game.discardPile.length > 0) card(faces.face(game.discardPile[game.discardPile.length - 1]), cx + 16, 96);
 		else pile(0, cx + 16, 96, false);
 		label("Discard", cx + 16 + CardFaces.W / 2, 96 + CardFaces.H + 2, TableKit.DIM, 1);
 
-		label('The Deacon: ${game.hands[1].length} cards', cx, 26, TableKit.CREAM, 1);
-		label('You: ${game.hands[0].length} cards   ·   You ${game.scores[0]}  ·  Deacon ${game.scores[1]}', cx, 178, TableKit.CREAM, 1);
+		label('The Colonel: ${game.hands[1].length} cards', cx, 26, TableKit.CREAM, 1);
+		label('You: ${game.hands[0].length} cards   ·   You ${game.scores[0]}  ·  Colonel ${game.scores[1]}', cx, 178, TableKit.CREAM, 1);
 
 		if (game.phase == RoundOver || game.phase == GameOver) return;
 		var hand = game.hands[0];
@@ -169,7 +172,7 @@ class GinRummyUI extends CardGameScreen {
 		var myTurn = game.turn == 0;
 		for (i in 0...hand.length) {
 			var lifted = myTurn && game.phase == Discard && i == cursor;
-			card(faces.face(hand[i]), x0 + i * step, lifted ? 224 : 232);
+			card(faces.face(hand[i]), x0 + i * step, lifted ? 224 : 232, myTurn && game.phase == Discard && !game.canDiscard(0, hand[i]));
 		}
 		if (myTurn && game.phase == Discard) label('Deadwood if you keep this hand: ${GinRummy.evaluate(hand).deadwoodPoints}', cx, 202, TableKit.DIM, 1);
 	}

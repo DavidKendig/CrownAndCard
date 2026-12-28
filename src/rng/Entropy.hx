@@ -9,8 +9,9 @@ import haxe.io.Bytes;
 **/
 class Entropy {
 	/**
-		False if the platform had no OS random source and a timing-based
-		fallback was used. Release builds must never ship with this false.
+		False if the operating system gave no random bytes and the seed was
+		pieced together from clocks and timing noise instead. That's enough to
+		keep two evenings apart, not to stop someone who sets out to guess it.
 	**/
 	public static var isStrong(default, null) = true;
 
@@ -20,27 +21,67 @@ class Entropy {
 		js.Syntax.code("globalThis.crypto.getRandomValues({0})", data);
 		return Bytes.ofData(data.buffer);
 		#elseif sys
-		// TODO(hl): call BCryptGenRandom / getrandom / SecRandomCopyBytes through
-		// a small HashLink native extension. Until then, native builds use this
-		// weak fallback and report isStrong = false.
+		var strong = fromSystem(count);
+		if (strong != null) return strong;
+		// TODO(hl): call BCryptGenRandom through a small HashLink native
+		// extension. Until then, Windows builds use this weak fallback and
+		// report isStrong = false.
 		isStrong = false;
-		return timingFallback(count);
+		return fallback(count);
 		#else
 		#error "Entropy: no random source for this target"
 		#end
 	}
 
 	#if sys
+	/** Linux and macOS hand out random bytes as a file. Windows has no such file, and HashLink no call for its own source. **/
+	static function fromSystem(count:Int):Null<Bytes> {
+		if (Sys.systemName() == "Windows") return null;
+		try {
+			var file = sys.io.File.read("/dev/urandom");
+			var out = try file.read(count) catch (_:Dynamic) null;
+			file.close();
+			return out;
+		} catch (_:Dynamic) {
+			return null;
+		}
+	}
+
+	/** What the fallback found to go by, gathered once: it takes some 16 ms. **/
+	static var found:Null<Bytes> = null;
+
 	/** Makes back-to-back fallback seeds differ even within the same timer tick. **/
 	static var fallbackCalls = 0;
 
-	static function timingFallback(count:Int):Bytes {
+	/**
+		The clock alone would leave only as many shuffles as there are
+		milliseconds in the evening. So this adds what else differs from one
+		start to the next: the launcher's one-time address in the arguments,
+		where Windows put the program's memory, and how far the program gets in
+		each of 16 milliseconds, which the rest of the PC decides.
+	**/
+	static function gather():Bytes {
+		var parts = [Sys.args().join(" "), '${Sys.time()}', '${Sys.cpuTime()}', '${Date.now().getTime()}'];
+		#if hl
+		for (size in [16, 4096, 1 << 20]) parts.push(Std.string(new hl.Bytes(size).address()));
+		#end
+		for (_ in 0...16) {
+			var from = Sys.time(), steps = 0;
+			// Never more than a moment, whatever the clock does.
+			while (Math.abs(Sys.time() - from) < .001 && steps < 1000000) steps++;
+			parts.push('$steps ${Sys.time()}');
+		}
+		return Sha256.make(Bytes.ofString(parts.join("|")));
+	}
+
+	static function fallback(count:Int):Bytes {
+		if (found == null) found = gather();
 		var out = Bytes.alloc(count);
-		var seed = '${fallbackCalls++}|${Sys.time()}|${Sys.cpuTime()}|${haxe.Timer.stamp()}|${Date.now().getTime()}';
+		var seed = '${found.toHex()}|${fallbackCalls++}|${Sys.time()}|${Sys.cpuTime()}|${haxe.Timer.stamp()}';
 		var filled = 0;
 		var round = 0;
 		while (filled < count) {
-			var block = Sha256.make(Bytes.ofString('$seed|$round|${haxe.Timer.stamp()}'));
+			var block = Sha256.make(Bytes.ofString('$seed|$round'));
 			var n = count - filled < block.length ? count - filled : block.length;
 			out.blit(filled, block, 0, n);
 			filled += n;

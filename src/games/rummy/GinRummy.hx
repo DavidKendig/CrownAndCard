@@ -23,6 +23,7 @@ enum abstract Phase(String) to String {
 	down as the stock with one card turned to start the discard pile. Each
 	turn is draw (from the stock or the discard pile) then discard, unless
 	the draw leaves a hand worth knocking: 10 points of deadwood or less.
+	A card taken from the discard pile can't go straight back on it.
 
 	A set is 3-4 cards of one rank; a run is 3 or more consecutive cards of
 	one suit (ace low, no wrap to king). Deadwood is whatever's left over
@@ -30,7 +31,8 @@ enum abstract Phase(String) to String {
 	possible (aces 1, tens and courts 10, everything else its rank).
 
 	Knocking lays down the knocker's melds; the opponent lays down theirs
-	and may lay off their own deadwood onto the knocker's melds. The
+	and may lay off their own deadwood onto the knocker's melds, both done
+	for them in the way that leaves the least. The
 	knocker scores the difference in final deadwood; going out at exactly
 	0 (gin) blocks the lay-off and adds a bonus. If the opponent's deadwood,
 	after laying off, comes out equal or lower, they score the difference
@@ -48,6 +50,9 @@ class GinRummy {
 	public final discardPile:Array<Card> = [];
 	public var turn(default, null) = 0;
 
+	/** The card taken from the discard pile this turn, if any: it can't be thrown back at once. **/
+	public var taken(default, null):Null<Card> = null;
+
 	/** Flips before each deal, so the first deal's dealer is 1 and seat 0 (the player) acts first. **/
 	public var dealer(default, null) = 0;
 	public var phase(default, null):Phase = Draw;
@@ -60,6 +65,8 @@ class GinRummy {
 	public var lastUndercut(default, null) = false;
 	public var lastScorer(default, null) = -1;
 	public var lastPoints(default, null) = 0;
+
+	/** What each seat laid down and what was left over when the last round ended. **/
 	public var lastMelds(default, null):Array<Array<Meld>> = [[], []];
 	public var lastDeadwood(default, null):Array<Array<Card>> = [[], []];
 	public var winner(default, null) = -1;
@@ -91,6 +98,7 @@ class GinRummy {
 		phase = Draw;
 		knocker = -1;
 		lastScorer = -1;
+		taken = null;
 	}
 
 	public static function pointValue(rank:Int):Int return rank == Card.ACE ? 1 : rank >= 10 ? 10 : rank;
@@ -115,7 +123,7 @@ class GinRummy {
 		return out;
 	}
 
-	/** Each maximal same-suit run, plus it trimmed by one card from either end (bounded, not every sub-length). **/
+	/** Every same-suit run of three or more, the short ones inside a long one too: an end card, or both, may be worth more in a set. **/
 	static function runCandidates(hand:Array<Card>):Array<Meld> {
 		var out = [];
 		for (suit in Suit.ALL) {
@@ -125,41 +133,23 @@ class GinRummy {
 			while (i < cards.length) {
 				var j = i;
 				while (j + 1 < cards.length && seqRank(cards[j + 1].rank) == seqRank(cards[j].rank) + 1) j++;
-				var len = j - i + 1;
-				if (len >= 3) {
-					out.push(cards.slice(i, j + 1));
-					if (len >= 4) {
-						out.push(cards.slice(i, j));
-						out.push(cards.slice(i + 1, j + 1));
-					}
-				}
+				for (from in i...j - 1) for (to in from + 2...j + 1) out.push(cards.slice(from, to + 1));
 				i = j + 1;
 			}
 		}
 		return out;
 	}
 
-	/** The lowest-deadwood grouping found for a hand (a bounded search, not exhaustive on pathological hands). **/
-	public static function evaluate(hand:Array<Card>):HandValue {
+	/** Calls `visit` with every way of laying a hand's cards down in melds, none of them included. **/
+	static function eachGrouping(hand:Array<Card>, visit:Array<Meld>->Void):Void {
 		var candidates = setCandidates(hand).concat(runCandidates(hand));
-		var best:Array<Meld> = [];
-		var bestValue = -1;
 		function overlaps(chosen:Array<Meld>, c:Meld):Bool {
 			for (m in chosen) for (card in m) if (c.indexOf(card) >= 0) return true;
 			return false;
 		}
-		function meldedValue(chosen:Array<Meld>):Int {
-			var total = 0;
-			for (m in chosen) for (c in m) total += pointValue(c.rank);
-			return total;
-		}
 		function search(i:Int, chosen:Array<Meld>):Void {
 			if (i == candidates.length) {
-				var v = meldedValue(chosen);
-				if (v > bestValue) {
-					bestValue = v;
-					best = chosen.copy();
-				}
+				visit(chosen);
 				return;
 			}
 			search(i + 1, chosen);
@@ -170,18 +160,69 @@ class GinRummy {
 			}
 		}
 		search(0, []);
-		var melded = [for (m in best) for (c in m) c];
-		var deadwood = [for (c in hand) if (melded.indexOf(c) < 0) c];
+	}
+
+	static function unmelded(hand:Array<Card>, melds:Array<Meld>):Array<Card> {
+		var melded = [for (m in melds) for (c in m) c];
+		return [for (c in hand) if (melded.indexOf(c) < 0) c];
+	}
+
+	static function pointsOf(cards:Array<Card>):Int {
 		var points = 0;
-		for (c in deadwood) points += pointValue(c.rank);
-		return {melds: best, deadwood: deadwood, deadwoodPoints: points};
+		for (c in cards) points += pointValue(c.rank);
+		return points;
+	}
+
+	/** The lowest-deadwood grouping of a hand. **/
+	public static function evaluate(hand:Array<Card>):HandValue {
+		var best:HandValue = null;
+		eachGrouping(hand, melds -> {
+			var deadwood = unmelded(hand, melds), points = pointsOf(deadwood);
+			if (best == null || points < best.deadwoodPoints) best = {melds: melds.copy(), deadwood: deadwood, deadwoodPoints: points};
+		});
+		return best;
+	}
+
+	/**
+		The grouping that leaves the least once what's over is laid off on the
+		knocker's melds. It isn't always the best one without them: three
+		fours are worth breaking up when two of them go on the knocker's.
+	**/
+	static function evaluateAgainst(hand:Array<Card>, knockerMelds:Array<Meld>):{value:HandValue, knockerMelds:Array<Meld>} {
+		var best:{value:HandValue, knockerMelds:Array<Meld>} = null;
+		eachGrouping(hand, melds -> {
+			var laid = [for (m in knockerMelds) m.copy()], deadwood = layOff(unmelded(hand, melds), laid), points = pointsOf(deadwood);
+			if (best == null || points < best.value.deadwoodPoints)
+				best = {value: {melds: melds.copy(), deadwood: deadwood, deadwoodPoints: points}, knockerMelds: laid};
+		});
+		return best;
+	}
+
+	/**
+		Puts what fits of `deadwood` on `melds`, and returns the rest. Runs first: a set lacks a single card, so nothing
+		else ever wants that place, while the same card on a run can make room for the next one.
+	**/
+	static function layOff(deadwood:Array<Card>, melds:Array<Meld>):Array<Card> {
+		var left = deadwood.copy();
+		for (sets in [false, true]) for (m in melds) if (isSet(m) == sets) {
+			var i = 0;
+			while (i < left.length) if (canLayOff(m, left[i])) {
+				m.push(left[i]);
+				left.splice(i, 1);
+				i = 0; // the run is longer now: look at the others again
+			} else i++;
+		}
+		return left;
+	}
+
+	static function isSet(meld:Meld):Bool {
+		for (c in meld) if (c.rank != meld[0].rank) return false;
+		return true;
 	}
 
 	static function canLayOff(meld:Meld, card:Card):Bool {
 		if (meld.length == 0) return false;
-		var sameRank = true;
-		for (c in meld) if (c.rank != meld[0].rank) sameRank = false;
-		if (sameRank) return meld.length < 4 && card.rank == meld[0].rank;
+		if (isSet(meld)) return meld.length < 4 && card.rank == meld[0].rank;
 		for (c in meld) if (c.suit != meld[0].suit) return false;
 		if (card.suit != meld[0].suit) return false;
 		var ranks = [for (c in meld) seqRank(c.rank)];
@@ -196,6 +237,7 @@ class GinRummy {
 		if (phase != Draw || seat != turn) throw 'Seat $seat cannot draw now';
 		if (stock.length == 0) throw 'The stock is empty';
 		hands[seat].push(stock.shift());
+		taken = null;
 		PlayLog.play(seat, "draws from the stock");
 		phase = Discard;
 	}
@@ -203,7 +245,8 @@ class GinRummy {
 	public function drawFromDiscard(seat:Int):Void {
 		if (phase != Draw || seat != turn) throw 'Seat $seat cannot draw now';
 		if (discardPile.length == 0) throw 'The discard pile is empty';
-		hands[seat].push(discardPile.pop());
+		taken = discardPile.pop();
+		hands[seat].push(taken);
 		PlayLog.play(seat, "takes " + hands[seat][hands[seat].length - 1].toString() + " from the discard pile");
 		phase = Discard;
 	}
@@ -215,12 +258,16 @@ class GinRummy {
 		return evaluate(rest).deadwoodPoints;
 	}
 
-	public function canKnock(seat:Int, card:Card):Bool return deadwoodIfDiscarding(seat, card) <= MAX_DEADWOOD_TO_KNOCK;
+	/** Whether the seat may end its turn with this card: any but the one just taken from the discard pile. **/
+	public function canDiscard(seat:Int, card:Card):Bool return phase == Discard && seat == turn && card != taken && hands[seat].indexOf(card) >= 0;
+
+	public function canKnock(seat:Int, card:Card):Bool return canDiscard(seat, card) && deadwoodIfDiscarding(seat, card) <= MAX_DEADWOOD_TO_KNOCK;
 
 	/** Discards one card, ending the turn; `knock` also ends the round if the resulting deadwood allows it. **/
 	public function discard(seat:Int, card:Card, knock:Bool = false):Void {
 		if (phase != Discard || seat != turn) throw 'Seat $seat cannot discard now';
 		if (hands[seat].indexOf(card) < 0) throw 'Seat $seat does not hold ${card.code}';
+		if (!canDiscard(seat, card)) throw '${card.code} was only just taken from the discard pile';
 		if (knock && !canKnock(seat, card)) throw 'Deadwood is too high to knock';
 		hands[seat].remove(card);
 		discardPile.push(card);
@@ -246,29 +293,17 @@ class GinRummy {
 		var knockerMelds = [for (m in knockerEval.melds) m.copy()];
 		var gin = knockerEval.deadwoodPoints == 0;
 		var oppEval = evaluate(hands[opp]);
-		var oppDeadwood = oppEval.deadwood.copy();
-		var oppPoints = oppEval.deadwoodPoints;
 		if (!gin) {
-			var changed = true;
-			while (changed) {
-				changed = false;
-				for (c in oppDeadwood.copy()) {
-					for (m in knockerMelds) {
-						if (canLayOff(m, c)) {
-							m.push(c);
-							oppDeadwood.remove(c);
-							oppPoints -= pointValue(c.rank);
-							changed = true;
-							break;
-						}
-					}
-				}
-			}
+			var against = evaluateAgainst(hands[opp], knockerMelds);
+			oppEval = against.value;
+			knockerMelds = against.knockerMelds;
 		}
-		lastMelds = [knockerMelds, oppEval.melds];
-		lastDeadwood = [knockerEval.deadwood, oppDeadwood];
+		lastMelds[seat] = knockerMelds;
+		lastMelds[opp] = oppEval.melds;
+		lastDeadwood[seat] = knockerEval.deadwood;
+		lastDeadwood[opp] = oppEval.deadwood;
 		lastGin = gin;
-		var diff = oppPoints - knockerEval.deadwoodPoints;
+		var diff = oppEval.deadwoodPoints - knockerEval.deadwoodPoints;
 		if (gin) {
 			lastScorer = seat;
 			lastPoints = diff + GIN_BONUS;

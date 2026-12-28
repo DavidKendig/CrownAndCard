@@ -141,6 +141,7 @@ class Klondike {
 
 	/** The foundation a single card could go to, or -1. **/
 	public function foundationFor(from:Pile):Int {
+		if (from.match(Foundation(_))) return -1; // it's there already: an ace would only hop to the next empty space
 		for (i in 0...4) if (canMove(from, 1, Foundation(i))) return i;
 		return -1;
 	}

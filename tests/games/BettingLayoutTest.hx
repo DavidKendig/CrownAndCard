@@ -51,6 +51,6 @@ class BettingLayoutTest extends utest.Test {
 		Assert.isFalse(t.add(0,100));Assert.isFalse(t.add(-1,100));Assert.isFalse(t.add(250,100));
 		t.add(50,100);t.place(1,l);t.add(50,100);t.place(1,l);
 		Assert.equals(0,t.available(100));Assert.isFalse(t.add(1,100));
-		var bets=t.start(l);Assert.equals(2,bets.length);Assert.equals(100,bets[0].amount+bets[1].amount);
+		var bets=t.start(l);Assert.equals(1,bets.length);Assert.equals(100,bets[0].amount);
 	}
 }

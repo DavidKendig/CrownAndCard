@@ -4,7 +4,8 @@ package world;
 /**
 	A caged lift between two storeys (§4.2). The platform is a walkable prop
 	whose height follows the ride, so the usual collision keeps riders on it.
-	It opens north and east at the bottom, and east at the top.
+	It opens east at the top. At the bottom it opens east, and north too when
+	there's a room on that side.
 	Anchor: the middle of its 2.6 m square platform.
 **/
 class Lift {
@@ -42,9 +43,11 @@ class Lift {
 		platform = {x0: x - HALF, y0: y - HALF, x1: x + HALF, y1: y + HALF, baseZ: bottom, height: bottom + THICKNESS, topTex: "brass", sideTex: "brass",
 			walkable: true, hidden: true, kind: "lift"};
 		map.props.push(platform);
+		// Behind a wall it needs no way out.
+		var north = opensNorth = Lambda.exists(map.stackAt(Math.floor(x), Math.floor(y + HALF + .5)), s -> Math.abs(s.floorZ - bottom) < GridMap.STEP);
 		for (floor in [bottom, top]) {
 			gates.push(lattice(map, x + HALF, y - HALF, x + HALF + .1, y + HALF, floor));
-			(floor == bottom ? gates : screens).push(lattice(map, x - HALF, y + HALF, x + HALF, y + HALF + .1, floor));
+			(floor == bottom && north ? gates : screens).push(lattice(map, x - HALF, y + HALF, x + HALF, y + HALF + .1, floor));
 		}
 		// The upper landing starts at the next cell, so a sill reaches out to it from the platform's edge.
 		var edge = x + HALF, landing = Math.ceil(edge - .001);
@@ -65,11 +68,14 @@ class Lift {
 	public function carries(px:Float, py:Float, pz:Float):Bool
 		return Math.abs(px - x) < HALF && Math.abs(py - y) < HALF && Math.abs(pz - z) < .5;
 
+	/** Whether it opens to the north at the bottom. **/
+	public final opensNorth:Bool;
+
 	/** The landing someone is waiting at, close enough to press the call button (or at the bottom of the empty shaft). **/
 	public function callableFrom(px:Float, py:Float, pz:Float):Null<Float> {
 		if (carries(px, py, pz)) return null;
 		var east = px > x - HALF && px < x + HALF + 1.3 && Math.abs(py - y) < HALF + .4;
-		var north = py > y - HALF && py < y + HALF + 1.3 && Math.abs(px - x) < HALF + .4;
+		var north = opensNorth && py > y - HALF && py < y + HALF + 1.3 && Math.abs(px - x) < HALF + .4;
 		if (Math.abs(pz - bottom) < .5 && (east || north)) return bottom;
 		if (Math.abs(pz - top) < .5 && east) return top;
 		return null;

@@ -19,6 +19,9 @@ class PokerGuest {
 	public var audit(default, null) = "";
 	public var auditHand(default, null) = 0;
 
+	/** Whether this player was given cards in `hand`. If not, there's nothing of theirs to check. **/
+	public function wasDealt(hand:Int):Bool return dealt.exists(hand);
+
 	/** Set when the session ends. **/
 	public var closed(default, null):Null<String> = null;
 

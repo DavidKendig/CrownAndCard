@@ -102,14 +102,18 @@ class CrapsTest extends utest.Test {
 	}
 
 	function testPlaceBetPays() {
-		var g = table([1, 3, 2, 4]); // point 4, then 6 (2+4)
+		var g = table([1, 3, 2, 4, 2, 4]); // point 4, then 6 (2+4) twice
 		g.roll();
 		g.betPlace(6, 30);
 		g.roll();
 		Assert.equals(4, g.point); // unaffected: 6 isn't the point or a seven
 		Assert.equals(30, g.place.get(6)); // stays working
-		// 1000 - 30 + (30 + 35 profit) = 1035.
-		Assert.equals(1035, g.purse);
+		// The stake is still on the table, so only the 35 is paid: 1000 - 30 + 35.
+		Assert.equals(1005, g.purse);
+		g.roll();
+		Assert.equals(1040, g.purse);
+		g.clearPlace(6);
+		Assert.equals(1070, g.purse);
 	}
 
 	function testHardwayWinsOnThePair() {
@@ -142,6 +146,137 @@ class CrapsTest extends utest.Test {
 		g.roll(); // 2+3 = 5 again, the come point hits
 		Assert.equals(0, g.come.length);
 		Assert.equals(1010, g.purse); // 1000 - 10 + 20
+	}
+
+	/** Point 6, a Come bet of 10 on 5 with 40 odds, the point made: the next roll is a come-out with that bet still up. **/
+	function comeOnTheComeOut(d1:Int, d2:Int):Craps {
+		var g = table([2, 4, 2, 3, 3, 3, d1, d2]);
+		g.roll();
+		g.betCome(10);
+		g.roll();
+		g.betComeOdds(5, 40);
+		g.roll();
+		Assert.isNull(g.point);
+		Assert.equals(1, g.come.length);
+		g.roll();
+		Assert.equals(0, g.come.length);
+		return g;
+	}
+
+	function testComeBetsAreSettledOnTheComeOutWithTheirOddsOff() {
+		// A seven takes the 10 and hands the odds back; the number pays 10 and hands them back.
+		Assert.equals(990, comeOnTheComeOut(3, 4).purse);
+		Assert.equals(1010, comeOnTheComeOut(1, 4).purse);
+	}
+
+	function testDontComeBetsAreSettledOnTheComeOut() {
+		for (last in [{d2: 4, purse: 1020}, {d2: 2, purse: 975}]) {
+			var g = table([2, 4, 2, 3, 3, 3, 3, last.d2]); // point 6, don't-come 5, point made, then 7 or 5
+			g.roll();
+			g.betDontCome(10);
+			g.roll();
+			g.betDontComeOdds(5, 15);
+			g.roll();
+			g.roll();
+			Assert.equals(0, g.dontCome.length);
+			// 1000 - 25, and the seven pays (20 flat) + (15 + 10 odds).
+			Assert.equals(last.purse, g.purse);
+		}
+	}
+
+	function testHardwaysAreOffOnTheComeOut() {
+		var g = table([3, 4, 2, 4, 3, 3]); // 7, then an easy 6, then the hard one
+		g.betHardway(6, 10);
+		g.roll();
+		Assert.equals(10, g.hardway.get(6));
+		g.roll();
+		Assert.equals(10, g.hardway.get(6));
+		g.roll();
+		Assert.equals(1090, g.purse);
+	}
+
+	function testLeavingGivesUpOnlyTheContracts() {
+		var g = table([2, 4, 2, 3]); // point 6, come point 5
+		g.betPassLine(10);
+		Assert.equals(0, g.contracts);
+		g.roll();
+		Assert.equals(10, g.contracts);
+		g.betPassOdds(20);
+		g.betCome(10);
+		g.roll();
+		g.betComeOdds(5, 10);
+		g.betCome(5);
+		g.betPlace(8, 12);
+		g.betHardway(4, 5);
+		g.betField(5);
+		Assert.equals(20, g.contracts);
+		g.leaveTable();
+		Assert.equals(980, g.purse);
+		Assert.equals(0, g.contracts);
+		Assert.isNull(g.point);
+		// Before the come-out roll the line can still be picked up.
+		g.betPassLine(10);
+		g.leaveTable();
+		Assert.equals(980, g.purse);
+	}
+
+	function testLayOddsThatCouldNotWinAreRefused() {
+		var g = table([2, 4]); // point 6
+		g.betDontPass(10);
+		g.roll();
+		Assert.raises(() -> g.betDontPassOdds(1));
+		Assert.equals(990, g.purse);
+		g.betDontPassOdds(2);
+		Assert.equals(988, g.purse);
+	}
+
+	/** At a 3-4-5x table the Don't side lays up to six times its bet on any point, which wins 3, 4 or 5 times it. **/
+	function testTheDontSideLaysUpToSixTimesItsBet() {
+		for (dice in [{d2: 3, win: 3}, {d2: 4, win: 4}, {d2: 5, win: 5}]) { // point 4, 5 or 6, then a seven
+			var g = table([1, dice.d2, 3, 4]);
+			g.betDontPass(1);
+			g.roll();
+			g.betDontPassOdds(5);
+			g.betDontPassOdds(1);
+			Assert.raises(() -> g.betDontPassOdds(1));
+			Assert.equals(993, g.purse);
+			g.roll();
+			Assert.equals(1001 + dice.win, g.purse);
+		}
+		var g = table([2, 4, 1, 3]); // point 6, don't-come 4
+		g.roll();
+		g.betDontCome(5);
+		g.roll();
+		g.betDontComeOdds(4, 30);
+		Assert.raises(() -> g.betDontComeOdds(4, 1));
+		Assert.equals(965, g.purse);
+	}
+
+	/** A Place 5 that isn't paid when a 5 comes up looks like a mistake unless the table says why. **/
+	function testTheTableSaysWhatIsOffOnTheComeOut() {
+		var g = table([2, 3]);
+		g.betPlace(5, 5);
+		Assert.contains("Place 5 is off on the come-out.", g.roll().events);
+		var hard = table([4, 4]);
+		hard.betHardway(8, 1);
+		Assert.contains("Hard 8 is off on the come-out.", hard.roll().events);
+		Assert.equals(1, hard.hardway.get(8));
+		var other = table([4, 5]);
+		other.betPlace(5, 5);
+		other.betHardway(8, 1);
+		Assert.same(["Point is 9."], other.roll().events);
+	}
+
+	function testTheEndOfAPointIsToldWithoutALineBet() {
+		var made = table([2, 3, 1, 4]);
+		made.betHardway(8, 1);
+		made.roll();
+		Assert.same(["Point made!"], made.roll().events);
+		var out = table([2, 3, 3, 4]);
+		out.betField(5);
+		out.roll();
+		out.betField(5);
+		Assert.same(["Field loses.", "Seven out."], out.roll().events);
 	}
 
 	function testDontComeLosesWhenItsPointRepeats() {

@@ -52,6 +52,23 @@ class TabletopTest extends utest.Test {
 			Assert.isTrue(owner.exists(file.substr(0, file.length - 4)), 'no game uses $file');
 	}
 
+	/** Every table and machine in the manor opens a game that's been written, and every game has a table. **/
+	function testEveryStationCanBePlayed() {
+		var source = sys.io.File.getContent(UI + "CardTableUI.hx"), games = [], seats = [];
+		function quoted(what:EReg, into:Array<String>) what.map(source, r -> {
+			into.push(r.matched(1));
+			r.matched(0);
+		});
+		quoted(~/{name: "([^"]+)"/g, games);
+		quoted(~/case "([^"]+)":\s+(?:screen\(|var )/g, seats);
+		games.remove("Stand up");
+		for (s in world.GameTables.ALL) Assert.isTrue(games.indexOf(s.play) >= 0, '${s.label} opens ${s.play}, which is not in the menu');
+		for (g in games) {
+			Assert.isTrue(seats.indexOf(g) >= 0, '$g has no screen');
+			Assert.isTrue(Lambda.exists(world.GameTables.ALL, s -> s.play == g), '$g has no table');
+		}
+	}
+
 	/** Pictures are drawn a grid unit to a pixel (ui.TableSurface), so any other size would blur or drop rows. **/
 	function testTabletopsFillTheScreen() {
 		for (screen in seated().concat(["NetPokerUI"])) for (name in tabletops(screen)) {

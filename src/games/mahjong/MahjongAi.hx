@@ -17,42 +17,41 @@ enum TurnChoice {
 	in riichi, it throws safe tiles (that player's own discards). It always
 	takes a win, declares riichi when ready, and calls only to get closer to
 	ready (in Riichi, only when the call keeps a yaku in reach).
+	It decides from a SeatView, so from nothing its seat can't see.
 	Deterministic: no random stream needed.
 **/
 class MahjongAi {
-	public static function turn(game:MahjongGame, seat:Int):TurnChoice {
-		var p = game.players[seat];
-		if (game.canTsumo(seat)) return Win;
-		if (p.riichi) return Discard(p.drawn, false);
-		var melds = p.melds.length;
-		var before = Analysis.shanten(Tiles.counts(p.hand), melds);
-		for (k in game.kongOptions(seat)) {
+	public static function turn(v:SeatView):TurnChoice {
+		if (v.canWin) return Win;
+		var melds = v.melds.length, counts = Tiles.counts(v.hand);
+		for (k in v.kongs) {
 			// Kong only when it doesn't set the hand back.
-			var c = Tiles.counts(p.hand);
-			c[k] -= c[k] == 4 ? 4 : 1;
-			if (Analysis.shanten(c, melds + (p.count(k) == 4 ? 1 : 0)) <= before) return DeclareKong(k);
+			var c = counts.copy(), closed = c[k] == 4;
+			c[k] -= closed ? 4 : 1;
+			if (Analysis.shanten(c, melds + (closed ? 1 : 0)) <= Analysis.shanten(counts, melds)) return DeclareKong(k);
 		}
-		var tile = bestDiscard(game, seat);
-		var riichi = game.canRiichi(seat) && game.riichiDiscards(seat).indexOf(tile) >= 0;
-		return Discard(tile, riichi);
+		if (v.seats[v.seat].riichi) return Discard(v.drawn, false);
+		var tile = bestDiscard(v);
+		if (v.riichi.indexOf(tile) < 0) return Discard(tile, false);
+		// Riichi only while a winning tile may still turn up.
+		counts[tile]--;
+		return Discard(tile, ukeire(counts, melds, 0, visibleCounts(v)) > 0);
 	}
 
-	public static function bestDiscard(game:MahjongGame, seat:Int):Int {
-		var p = game.players[seat];
-		var legal = game.legalDiscards(seat);
-		var melds = p.melds.length;
-		var counts = Tiles.counts(p.hand);
-		var visible = visibleCounts(game, seat);
+	public static function bestDiscard(v:SeatView):Int {
+		var melds = v.melds.length;
+		var counts = Tiles.counts(v.hand);
+		var visible = visibleCounts(v);
 		var threat = false;
-		for (s in 0...4) if (s != seat && game.players[s].riichi) threat = true;
-		var farFromReady = threat && before(game, seat) >= 2;
-		var best = legal[0], bestShanten = 99, bestUkeire = -1, bestSafe = false, bestIsolation = -1;
-		for (t in legal) {
+		for (s in 0...4) if (s != v.seat && v.seats[s].riichi) threat = true;
+		var farFromReady = threat && afterBestDiscard(counts, melds, []) >= 2;
+		var best = v.legal[0], bestShanten = 99, bestUkeire = -1, bestSafe = false, bestIsolation = -1;
+		for (t in v.legal) {
 			counts[t]--;
 			var sh = Analysis.shanten(counts, melds);
 			var uk = sh <= 2 ? ukeire(counts, melds, sh, visible) : 0;
 			counts[t]++;
-			var safe = threat && isSafe(game, seat, t);
+			var safe = threat && isSafe(v, t);
 			var iso = isolation(counts, t);
 			// Far from ready against a riichi: safety first.
 			var better = if (farFromReady && safe != bestSafe) safe
@@ -70,15 +69,13 @@ class MahjongAi {
 		return best;
 	}
 
-	static function before(game:MahjongGame, seat:Int):Int {
-		var p = game.players[seat];
-		var c = Tiles.counts(p.hand);
-		// Shanten of the 13 best tiles: a 14-tile hand is one discard from what it can be.
+	/** The lowest shanten one discard can leave, `barred` tiles aside. **/
+	static function afterBestDiscard(counts:Array<Int>, melds:Int, barred:Array<Int>):Int {
 		var best = 99;
-		for (k in 0...Tiles.KINDS) if (c[k] > 0) {
-			c[k]--;
-			best = Std.int(Math.min(best, Analysis.shanten(c, p.melds.length)));
-			c[k]++;
+		for (k in 0...Tiles.KINDS) if (counts[k] > 0 && barred.indexOf(k) < 0) {
+			counts[k]--;
+			best = Std.int(Math.min(best, Analysis.shanten(counts, melds)));
+			counts[k]++;
 		}
 		return best;
 	}
@@ -112,16 +109,17 @@ class MahjongAi {
 		return score;
 	}
 
-	static function isSafe(game:MahjongGame, seat:Int, t:Int):Bool {
-		for (s in 0...4) if (s != seat && game.players[s].riichi && game.players[s].discards.indexOf(t) < 0) return false;
+	/** Whether everyone in riichi has discarded the tile themselves, so they can't win on it. **/
+	static function isSafe(v:SeatView, t:Int):Bool {
+		for (s in 0...4) if (s != v.seat && v.seats[s].riichi && v.seats[s].discards.indexOf(t) < 0) return false;
 		return true;
 	}
 
-	/** Tiles this seat can see: every discard, every meld and its own hand. **/
-	static function visibleCounts(game:MahjongGame, seat:Int):Array<Int> {
+	/** Tiles lying face up: the ponds, the melds (a claimed discard is counted there) and the dora indicators. **/
+	static function visibleCounts(v:SeatView):Array<Int> {
 		var c = [for (_ in 0...Tiles.KINDS) 0];
-		for (q in game.players) {
-			for (t in q.discards) c[t]++;
+		for (q in v.seats) {
+			for (i in 0...q.discards.length) if (!q.claimed[i]) c[q.discards[i]]++;
 			for (m in q.melds) switch m.type {
 				case Chow:
 					c[m.kind]++;
@@ -133,41 +131,30 @@ class MahjongAi {
 					c[m.kind] += 4;
 			}
 		}
-		if (game.variant == Riichi) for (i in 0...game.doraShown) c[game.indicators[i]]++;
+		for (t in v.indicators) c[t]++;
 		return c;
 	}
 
-	/** Which claim (if any) to make on the current discard. **/
-	public static function claim(game:MahjongGame, seat:Int):Null<Claim> {
-		var options = game.pending[seat];
-		if (options == null) return null;
-		for (o in options) if (o == Ron) return Ron;
-		var p = game.players[seat];
-		var t = game.lastDiscard.tile;
-		var counts = Tiles.counts(p.hand);
-		var now = Analysis.shanten(counts, p.melds.length);
-		var best:Null<Claim> = null, bestShanten = now;
-		for (o in options) {
+	/** Which claim (if any) to make on the tile on offer. **/
+	public static function claim(v:SeatView):Null<Claim> {
+		if (v.claims.indexOf(Ron) >= 0) return Ron;
+		var t = v.offered, melds = v.melds.length;
+		var counts = Tiles.counts(v.hand);
+		var best:Null<Claim> = null, bestShanten = Analysis.shanten(counts, melds);
+		for (o in v.claims) {
 			var c = counts.copy();
-			var kind = -1;
 			switch o {
 				case Pon:
 					c[t] -= 2;
-					kind = t;
 				case Chi(low):
 					for (k in [low, low + 1, low + 2]) if (k != t) c[k]--;
 				default:
 					continue; // exposed kongs aren't worth it for this AI
 			}
-			// After calling, one tile goes: the best discard's shanten.
-			var after = 99;
-			for (k in 0...Tiles.KINDS) if (c[k] > 0) {
-				c[k]--;
-				after = Std.int(Math.min(after, Analysis.shanten(c, p.melds.length + 1)));
-				c[k]++;
-			}
+			// After calling, one tile goes (not one the call bars).
+			var after = afterBestDiscard(c, melds + 1, MahjongGame.barredBy(v.variant, o, t));
 			if (after >= bestShanten) continue;
-			if (game.variant == Riichi && !keepsYaku(game, seat, o, t)) continue;
+			if (v.variant == Riichi && !keepsYaku(v, o, t)) continue;
 			best = o;
 			bestShanten = after;
 		}
@@ -175,15 +162,14 @@ class MahjongAi {
 	}
 
 	/** Riichi: an open hand needs a yaku. This AI goes for a value pung, or all simples. **/
-	static function keepsYaku(game:MahjongGame, seat:Int, o:Claim, t:Int):Bool {
-		var seatW = Tiles.EAST + game.seatWind(seat), roundW = Tiles.EAST + game.roundWind;
-		if (o == Pon && (Tiles.isDragon(t) || t == seatW || t == roundW)) return true;
-		var p = game.players[seat];
-		for (m in p.melds) if (m.type != Chow && (Tiles.isDragon(m.kind) || m.kind == seatW || m.kind == roundW)) return true;
+	static function keepsYaku(v:SeatView, o:Claim, t:Int):Bool {
+		function valued(k:Int) return Tiles.isDragon(k) || k == v.seatWind || k == v.roundWind;
+		if (o == Pon && valued(t)) return true;
+		for (m in v.melds) if (m.type != Chow && valued(m.kind)) return true;
 		// All simples: every tile in hand and melds simple (allowing one stray to discard).
 		var strays = 0;
-		for (k in p.hand) if (!Tiles.isSimple(k)) strays++;
-		for (m in p.melds) if (m.type == Chow ? (Tiles.rank(m.kind) == 1 || Tiles.rank(m.kind) == 7) : !Tiles.isSimple(m.kind)) return false;
+		for (k in v.hand) if (!Tiles.isSimple(k)) strays++;
+		for (m in v.melds) if (m.type == Chow ? (Tiles.rank(m.kind) == 1 || Tiles.rank(m.kind) == 7) : !Tiles.isSimple(m.kind)) return false;
 		var callOk = switch o {
 			case Chi(low): Tiles.rank(low) >= 2 && Tiles.rank(low) <= 6;
 			default: Tiles.isSimple(t);

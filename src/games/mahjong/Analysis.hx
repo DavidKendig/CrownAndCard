@@ -91,11 +91,15 @@ class Analysis {
 		return decompositions(counts, melds).length > 0 || isSevenPairs(counts, melds) || isThirteenOrphans(counts, melds);
 	}
 
-	/** Kinds that would complete a 13-tile (or 13 - 3n) hand. A kind already held four times can't be waited on. **/
-	public static function waits(counts:Array<Int>, melds:Int):Array<Int> {
+	/**
+		Kinds that would complete a 13-tile (or 13 - 3n) hand. A kind the player already
+		holds four of, the tiles in their melds (`melded`) included, can't be waited on:
+		there is no fifth, so a hand with no other wait isn't ready.
+	**/
+	public static function waits(counts:Array<Int>, melds:Int, ?melded:Array<Int>):Array<Int> {
 		var out = [];
 		for (k in 0...Tiles.KINDS) {
-			if (counts[k] >= 4) continue;
+			if (counts[k] + (melded == null ? 0 : melded[k]) >= 4) continue;
 			counts[k]++;
 			if (isComplete(counts, melds)) out.push(k);
 			counts[k]--;
@@ -131,66 +135,86 @@ class Analysis {
 		return 13 - kinds - (pair ? 1 : 0);
 	}
 
-	/** Four sets and a pair: 2 × (sets needed - sets) - partial sets - pair (-1 complete, 0 ready), with partials capped by the sets still needed. **/
+	/**
+		Four sets and a pair: 2 × (sets needed - sets) - partial sets - pair (-1
+		complete, 0 ready), with partials capped by the sets still needed. Sets never
+		cross suits, so each suit is split by itself and the best mix of the four wins.
+	**/
 	public static function standardShanten(counts:Array<Int>, melds:Int):Int {
-		var c = counts.copy();
-		var best = 8;
 		var need = 4 - melds;
-		function score(m:Int, t:Int, p:Int):Void {
-			var partial = Std.int(Math.min(t, need - m));
-			var s = 2 * (need - m) - partial - p;
+		var mix = splits(counts, 0, 9);
+		for (suit in 1...4) {
+			var more = splits(counts, suit * 9, suit < 3 ? 9 : 7);
+			var next = [for (_ in 0...10) -1];
+			for (a in 0...10) if (mix[a] >= 0) for (b in 0...10) if (more[b] >= 0) {
+				var pair = Std.int(a / 5) + Std.int(b / 5), sets = a % 5 + b % 5;
+				if (pair > 1 || sets > need) continue;
+				var at = pair * 5 + sets;
+				if (mix[a] + more[b] > next[at]) next[at] = mix[a] + more[b];
+			}
+			mix = next;
+		}
+		var best = 8;
+		for (i in 0...10) if (mix[i] >= 0) {
+			var left = need - i % 5;
+			var s = 2 * left - Std.int(Math.min(mix[i], left)) - Std.int(i / 5);
 			if (s < best) best = s;
 		}
-		function search(i:Int, m:Int, t:Int, p:Int):Void {
-			while (i < Tiles.KINDS && c[i] == 0) i++;
-			if (i >= Tiles.KINDS) {
-				score(m, t, p);
+		return best;
+	}
+
+	static final known = new Map<Int, Array<Int>>();
+
+	/**
+		The most partial sets (pairs and two tiles of a run) the `n` kinds from `first`
+		make beside each number of whole sets, without a pair for the hand (entries
+		0-4) and with one (5-9); -1 where there's no such split. Remembered: the same
+		few suits come up over and over.
+	**/
+	static function splits(counts:Array<Int>, first:Int, n:Int):Array<Int> {
+		var key = n;
+		for (i in first...first + n) key = key * 5 + counts[i];
+		var out = known.get(key);
+		if (out != null) return out;
+		out = [for (_ in 0...10) -1];
+		var c = counts.slice(first, first + n).concat([0, 0]), run = n == 9;
+		function search(i:Int, sets:Int, partials:Int, pair:Int):Void {
+			while (i < n && c[i] == 0) i++;
+			if (i >= n) {
+				var at = pair * 5 + sets;
+				if (partials > out[at]) out[at] = partials;
 				return;
 			}
-			if (m < need) {
-				if (c[i] >= 3) {
-					c[i] -= 3;
-					search(i, m + 1, t, p);
-					c[i] += 3;
-				}
-				if (Tiles.isSuited(i) && Tiles.rank(i) <= 7 && c[i + 1] > 0 && c[i + 2] > 0) {
-					c[i]--;
-					c[i + 1]--;
-					c[i + 2]--;
-					search(i, m + 1, t, p);
-					c[i]++;
-					c[i + 1]++;
-					c[i + 2]++;
-				}
+			if (c[i] >= 3 && sets < 4) {
+				c[i] -= 3;
+				search(i, sets + 1, partials, pair);
+				c[i] += 3;
 			}
 			if (c[i] >= 2) {
 				c[i] -= 2;
-				if (p == 0) search(i, m, t, 1);
-				if (m + t < need) search(i, m, t + 1, p);
+				if (pair == 0) search(i, sets, partials, 1);
+				search(i, sets, partials + 1, pair);
 				c[i] += 2;
 			}
-			if (Tiles.isSuited(i) && m + t < need) {
-				if (Tiles.rank(i) <= 8 && c[i + 1] > 0) {
-					c[i]--;
-					c[i + 1]--;
-					search(i, m, t + 1, p);
-					c[i]++;
-					c[i + 1]++;
-				}
-				if (Tiles.rank(i) <= 7 && c[i + 2] > 0) {
-					c[i]--;
+			if (run) for (gap in 1...3) if (c[i + gap] > 0) {
+				c[i]--;
+				c[i + gap]--;
+				search(i, sets, partials + 1, pair);
+				if (gap == 1 && c[i + 2] > 0 && sets < 4) {
 					c[i + 2]--;
-					search(i, m, t + 1, p);
-					c[i]++;
+					search(i, sets + 1, partials, pair);
 					c[i + 2]++;
 				}
+				c[i]++;
+				c[i + gap]++;
 			}
 			// Leave this tile as a loose single.
 			c[i]--;
-			search(i, m, t, p);
+			search(i, sets, partials, pair);
 			c[i]++;
 		}
 		search(0, 0, 0, 0);
-		return best;
+		known.set(key, out);
+		return out;
 	}
 }

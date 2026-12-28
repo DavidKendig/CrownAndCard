@@ -3,6 +3,7 @@ package games;
 
 import cards.Card;
 import games.hearts.Hearts;
+import games.hearts.HeartsAi;
 import utest.Assert;
 
 class HeartsTest extends utest.Test {
@@ -110,5 +111,30 @@ class HeartsTest extends utest.Test {
 		Assert.equals(1, g.handNumber);
 		Assert.equals(Passing, g.phase);
 		Assert.equals(Left, g.passDirection);
+	}
+
+	/** A second trick led with `lead`, down to the last player, who holds these cards. **/
+	static function lastToASpade(lead:String, holds:String):String {
+		var g = new Hearts();
+		g.dealFrom(rng.ChaChaRng.fromSeed(TestUtil.countingSeed()).fork("test-hearts/queen"));
+		for (s in 0...4) g.setPass(s, g.hands[s].slice(0, 3));
+		var first = g.turn, hands = ["2c " + lead, "3d 3s", "4d 4s", "5d " + holds];
+		for (i in 0...4) {
+			var hand = g.hands[(first + i) % 4];
+			hand.resize(0);
+			for (c in h(hands[i])) hand.push(c);
+		}
+		for (_ in 0...4) g.play(g.turn, g.hands[g.turn][0]); // nobody else has a club, so the leader keeps the lead
+		for (_ in 0...3) g.play(g.turn, g.hands[g.turn][0]);
+		return HeartsAi.play(g, g.turn).code;
+	}
+
+	/** The house players used to put the queen on a lower spade, playing last, and take her 13 points themselves. **/
+	function testHousePlayersLoseTheQueenToSomeoneElse() {
+		Assert.equals("Ks", lastToASpade("Ts", "Qs Ks")); // the king takes the trick without her
+		Assert.equals("Js", lastToASpade("Ts", "Js Qs"));
+		Assert.equals("Qs", lastToASpade("As", "Ks Qs")); // under the ace she goes
+		Assert.equals("9s", lastToASpade("Ts", "9s Qs"));
+		Assert.equals("Qs", lastToASpade("Ts", "Qs")); // no choice
 	}
 }

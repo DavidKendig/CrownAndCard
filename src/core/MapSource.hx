@@ -32,7 +32,8 @@ class MapSource {
 				fallback(Std.string(e) + ".");
 				return;
 			}
-			for (p in MapData.check(map)) if (p.error) {
+			var problems = try MapData.check(map) catch (e:Dynamic) [{error: true, message: "it can't be built (" + Std.string(e) + ")."}];
+			for (p in problems) if (p.error) {
 				fallback(p.message);
 				return;
 			}
@@ -44,7 +45,7 @@ class MapSource {
 			js.Browser.window.fetch(api + "/maps/" + StringTools.urlEncode(name)).then(r -> {
 				if (!r.ok) throw "it isn't in your maps folder.";
 				return r.text();
-			}).then(text -> accept(text)).catchError(e -> fallback(Std.isOfType(e, String) ? e : "the launcher didn't answer."));
+			}).then(text -> accept(text), e -> fallback(Std.isOfType(e, String) ? e : "the launcher didn't answer.")); // an error in the game itself isn't the launcher's
 		} else {
 			var text = try js.Browser.getLocalStorage().getItem(STORAGE_PREFIX + name) catch (_:Dynamic) null;
 			if (text == null) fallback("it isn't saved in this browser.") else accept(text);

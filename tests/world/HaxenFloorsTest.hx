@@ -31,11 +31,11 @@ class HaxenFloorsTest extends utest.Test {
 	function testManor() {
 		var m = manor();
 		Floors.edit(m);
-		Assert.same([0., 4.5, -4.], Floors.heights(m));
-		Assert.same([1, 0, 2], Floors.order(m));
-		Assert.same(["G", "1", "B1"], [for (i in 0...3) Floors.number(m, i)]);
-		var each = [for (i in 0...3) Floors.count(Floors.things(m, i))];
-		Assert.equals(m.props.length + m.decals.length + m.fixtures.length + m.guests.length + m.lights.length + m.chandeliers.length, each[0] + each[1] + each[2]);
+		Assert.same([0., 4.5, 9., -4.], Floors.heights(m));
+		Assert.same([2, 1, 0, 3], Floors.order(m));
+		Assert.same(["G", "1", "2", "B1"], [for (i in 0...4) Floors.number(m, i)]);
+		var each = [for (i in 0...4) Floors.count(Floors.things(m, i))];
+		Assert.equals(m.props.length + m.decals.length + m.fixtures.length + m.guests.length + m.lights.length + m.chandeliers.length, each[0] + each[1] + each[2] + each[3]);
 		// Up and back is where it was.
 		Floors.move(m, 1, 4.5 + 1);
 		Floors.move(m, 1, 4.5);
@@ -43,8 +43,8 @@ class HaxenFloorsTest extends utest.Test {
 		for (i in 0...m.props.length) Assert.floatEquals(was.props[i].height, m.props[i].height, 1e-6);
 		for (i in 0...m.decals.length) Assert.floatEquals(was.decals[i].z, m.decals[i].z, 1e-6);
 		Floors.remove(m, 1);
-		Assert.same([0., -4.], Floors.heights(m));
-		Assert.equals(each[0] + each[2], Floors.count(Floors.things(m, 0)) + Floors.count(Floors.things(m, 1)));
+		Assert.same([0., 9., -4.], Floors.heights(m));
+		Assert.equals(each[0] + each[2] + each[3], Floors.count(Floors.things(m, 0)) + Floors.count(Floors.things(m, 1)) + Floors.count(Floors.things(m, 2)));
 	}
 
 	function testNewFloors() {

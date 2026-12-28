@@ -74,4 +74,31 @@ class GridMapTest extends utest.Test {
 			Assert.isFalse(map.blocked(4.5 + x * 1.3, 4.5 + y * 1.3, R), 'kept out at $x, $y');
 		}
 	}
+
+	/** A prop that's moved is in the way where it stands now, and nowhere else. **/
+	function testMovedPropsBlockWhereTheyStand() {
+		var sector = {name: "Test", floorZ: 0.0, ceilZ: 3.0, floorTex: "", ceilTex: "", wallTex: "", upperTex: "", shade: 0.0};
+		var map = new GridMap([for (_ in 0...9) "aaaaaaaaa"], ["a" => sector]);
+		function post(x:Float, y:Float):GridMap.Prop {
+			var p:GridMap.Prop = {x0: x - .2, y0: y - .2, x1: x + .2, y1: y + .2, height: 1, topTex: "", sideTex: "", collisionRadius: .19};
+			map.props.push(p);
+			return p;
+		}
+		var one = post(2, 2), other = post(2.5, 2.5);
+		// Before the map has looked at its props at all, then after, across cells, within one, and out and back.
+		map.moveProp(one, 3, 3);
+		for (to in [{x: 4.5, y: 4.5}, {x: 4.6, y: 4.4}, {x: 7.02, y: 1.98}, {x: 2.3, y: 2.7}, {x: 6., y: 6.}]) {
+			map.moveProp(one, to.x, to.y);
+			Assert.floatEquals(to.x + .2, one.x1);
+			for (gy in 0...18) for (gx in 0...18) {
+				var x = gx * .5, y = gy * .5;
+				function by(px:Float, py:Float) return (px - x) * (px - x) + (py - y) * (py - y) < (R + .19) * (R + .19);
+				if (x > R && y > R) Assert.equals(by(to.x, to.y) || by(2.5, 2.5), map.blocked(x, y, R), 'at $x, $y');
+			}
+		}
+		// One added since doesn't lose its place.
+		post(5, 2);
+		map.moveProp(other, 7, 7);
+		Assert.isTrue(map.blocked(5, 2, R) && map.blocked(7, 7, R) && !map.blocked(2.5, 2.5, R));
+	}
 }

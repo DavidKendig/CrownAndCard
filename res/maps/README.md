@@ -21,6 +21,7 @@ A field that's missing takes the default given here. Fields that aren't in this 
 | `start` | The player start: `x` (1.5), `y` (1.5), `facing` (90), and optional `z` (0), the height of the floor there |
 | `guests` | Characters. See [Guests](#guests) |
 | `lights` | Point lights: `x` (0), `y` (0), `z` (3), `radius` (6), `power` (8). See [Light](#light) |
+| `secretRooms`, `secretWalls` | Optional. See [Secret rooms](#secret-rooms) |
 | `chandeliers` | Candle chandelier sprites, which give no light of their own: `x` (0), `y` (0), `z` (3), `width` (1.5; the height is three quarters of it) |
 
 ## Floors
@@ -122,7 +123,7 @@ The kinds (`MapData.KINDS`):
 
 Keep a picture about 0.01 m off what it's on, and flat ones that overlap a few millimeters apart.
 
-The picture `window` counts as a window when it hangs on an outside wall of the ground floor, facing straight into the room: lightning shines in through it, and the rain is louder beside it.
+The picture `window` counts as a window when it hangs on an outside wall of the ground floor, facing straight into the room: lightning shines in through it, and the rain is louder beside it. Hung within 0.07 m of a wall 1 m thick, with open ground or an open-sided room behind that, it's see-through: the wall is open behind its glass. Its glass is only painted elsewhere, and where another floor lies over or under that part of the room, where the glass would reach above the ceiling, on a panel, by the front doors, where a glass or open-sided room meets the end of the wall, or where it would share a meter of wall with another window.
 
 ## Fixtures
 
@@ -140,19 +141,39 @@ Each has a `type` and its anchor `x`, `y`, and:
 | `grandStairs` | Twenty steps up to a 3.6 m landing, roped off. Anchor: the middle of the bottom step; they climb north |
 | `curvedStairs` | Two flights round a 26 m circle to a 4.5 m landing in the north. Anchor: the circle's center, 13 m south of the hall's north wall |
 | `basementStairs` | Nineteen steps, 3 m wide, down 3.6 m to the north. Anchor: the middle of the top edge. The cells they cover need a room with its floor 3.6 m lower |
-| `lift` | Runs from its own floor to the highest room beside its east side. Anchor: the middle of its 2.6 m platform |
+| `lift` | Runs from its own floor to the highest room beside its east side. It opens east, and at the bottom also north if there's a room on that side. Anchor: the middle of its 2.6 m platform |
+| `dumbwaiter` | A car people ride in, in a shaft 2 × 2 m: a room of its own as tall as the ride, painted on the lowest floor. It stops at every room right against the shaft's south or east side, with a hatch 2.1 m high, also at the back of a doorway 1 m deep. The opening has to be 2 m wide, with 1 m clear of furniture in front of it. It starts at its own floor. Hatches into secret rooms aren't in its list of floors: riders open one by stepping up to the paneling that hides it. The shaft needs wall on its west and north sides. Anchor: the middle of the shaft, on whole meters |
 | `gameTable` | One game at its real size. Anchor: its center |
 | `cardTable`, `rouletteTable` | Tables that open a menu of every game. Anchor: the center |
-| `privateTable` | The multiplayer table; the player's seat is 1.7 m south of the center, where an empty chair belongs. Anchor: its center |
+| `privateTable` | The multiplayer table (closed until multiplayer is finished); the player's seat is 1.7 m south of the center, where an empty chair belongs. Anchor: its center |
 | `fourPosterBed` | A king-size bed, 2.44 × 2.56 m, with its headboard to the north. Anchor: its center |
-| `gardenChess` | Knee-high pieces for a board of 0.75 m squares (draw the board as a flat picture). Anchor: the board's center |
+| `gardenChess` | Knee-high pieces for a board of 0.75 m squares (draw the board as a flat picture), with an unfinished game to play on. White stands in the south. The pieces taken walk to rows up to 4.1 m east and west of the center, where the floor is level and free. The nearest guest within 5.2 m plays the other side. Anchor: the board's center |
 | `target` | An archery target facing west. Anchor: the middle of its stand |
 | `palm`, `fern` | Potted plants. Anchor: the center |
+| `velvetRope` | A velvet rope on brass posts, 2.4 m wide from west to east, that closes a doorway; walking up to it says so. Anchor: its middle |
 | `window` | A tall window, 2 m wide, onto the grounds and the storm. Anchor: the middle of an outside wall's inner face, on a whole meter |
 
-- **Games** (`src/world/GameTables.hx`): `blackjack`, `baccarat`, `three-card-poker`, `roulette`, `craps`, `holdem`, `stud`, `draw`, `chemin-de-fer`, `liars-dice`, `chuck-a-luck`, `big-six`, `slots`, `video-poker`, `mahjong`, `riichi`, `euchre`, `hearts`, `spades`, `bridge`, `canasta`, `gin-rummy`, `go-fish`, `slapjack`, `war`, `rat-screw`, `durak` and `solitaire`. Any other is an error. A few can't be played yet (`play: null` there); their tables say so.
+- **Games** (`src/world/GameTables.hx`): `blackjack`, `baccarat`, `three-card-poker`, `roulette`, `craps`, `holdem`, `stud`, `draw`, `chemin-de-fer`, `liars-dice`, `chuck-a-luck`, `big-six`, `slots`, `video-poker`, `mahjong`, `riichi`, `euchre`, `hearts`, `spades`, `bridge`, `canasta`, `gin-rummy`, `go-fish`, `slapjack`, `war`, `rat-screw`, `durak` and `solitaire`. Any other is an error. One with `play: null` there would only say that it isn't ready; there are none now.
 - **Windows** need a room at least 6 m high with solid walls, a floor no more than 1 m below the ground, and open ground behind the wall. They go in the ground floor's walls only, and can't overlap each other or the front doors. One that doesn't fit isn't shown, and the check says why.
 - Front doors in the map's southernmost wall (`y` 1, `x` on a whole meter) bring four windows of their own, 4 and 7 m to either side, where the room is high enough for them.
+
+## Secret rooms
+
+A room nobody is meant to find, whose contents can be swapped. Paint it like any other room, with wall all round, and put a `dumbwaiter` beside it as the way in. The dumbwaiter also has to stop at an ordinary room on the same floor: riders get off there, or find the secret hatch while the car stands there. Then list it in `secretRooms`:
+
+| Field | What it holds |
+|---|---|
+| `name` | What the room is called, in place of its own name ("Secret Room") |
+| `key` | The room's key in `sectors`. Its size and heights come from there |
+| `type` | What's in it (`blank`): `blank`, `study`, or another of `SecretRooms.TYPES` in `src/world/SecretRooms.hx`. The type brings the room's surfaces, furniture, lights and pictures |
+| `wall` | `{x0, y0, x1, y1}`: the cells of wall between it and a hall beside it, which can become glass. They have to be `#` on its floor, with no room from another floor rising through them |
+
+`secretWalls` is for all of them:
+
+- **`"clear"`** puts glass in those walls that people see through and walk through, to try the rooms out. In the walkthrough (F4), N next to one swaps its type.
+- **`"solid"`** (also when it's missing) leaves them as ordinary walls. **Set this for a map players get.**
+
+To add a type, add an entry to `SecretRooms.TYPES`. It has to keep the glass wall and the hatches clear (`SecretSpace` says where they are); the tests try every type in both of the manor's secret rooms. Haxen and the game list it from there.
 
 ## Guests
 
@@ -198,4 +219,4 @@ In 0.26.005's `floors`, each floor had a `level`, a `name`, an `elevation` and `
 
 ## Checking a map
 
-Haxen's Problems panel and the game run the same check. A map with errors can be saved, but the game won't play it: it opens Dodriec Manor instead and says why. Warnings (no front desk, no lights, a guest in a wall, a window that won't show) don't stop it. The launcher keeps maps up to 512 KB.
+Haxen's Problems panel and the game run the same check. A map with errors can be saved, but the game won't play it: it opens Dodriec Manor instead and says why. Warnings (no front desk, no lights, a guest in a wall, a window that won't show) don't stop it. The launcher keeps maps up to 2 MB.

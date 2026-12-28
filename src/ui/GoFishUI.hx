@@ -44,7 +44,7 @@ class GoFishUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.over) newGame();
+		newGame(); // the last one was abandoned, or over
 	}
 
 	override public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -97,11 +97,12 @@ class GoFishUI extends CardGameScreen {
 	function ask(asker:Int, who:Int, rank:Int):Void {
 		var r = game.ask(asker, who, rank);
 		ai.observe(r);
-		var a = NAMES[asker], t = asker == 0 ? short(who) : who == 0 ? "you" : short(who);
+		// Short names: the longest of these lines has to fit a 4:3 screen, 480 wide.
+		var a = short(asker), t = asker == 0 ? short(who) : who == 0 ? "you" : short(who);
 		var you = asker == 0;
 		var line = '$a ${you ? "ask" : "asks"} $t for ${CardGameScreen.rankPlural(rank)}: ';
 		if (r.got > 0) line += '${who == 0 ? "you hand" : short(who) + " hands"} over ${r.got}.';
-		else if (r.fished != null) line += "Go fish! " + (you ? 'You draw ${CardGameScreen.cardName(r.fished)}.' : '${short(asker)} draws.')
+		else if (r.fished != null) line += "Go fish! " + (!you ? '${short(asker)} draws.' : r.again ? 'It\'s ${CardGameScreen.cardName(r.fished)}.' : 'You draw ${CardGameScreen.cardName(r.fished)}.')
 			+ (r.again ? " That's the one!" : "");
 		else line += "Go fish! The stock is empty.";
 		push(line);

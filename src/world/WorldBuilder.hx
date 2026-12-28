@@ -31,11 +31,29 @@ class WorldBuilder {
 		"coffer" => 2, "creamCoffer" => 2, "tinCeiling" => 1, "plaster" => 1, "plankCeiling" => 2, "partyCeiling" => 2
 	];
 
-	public static function build(map:GridMap, mesh:WorldMesh):Void {
+	/** The whole house, except for the secret rooms in `apart`: they have meshes of their own (`buildRoom`), so that they can change. **/
+	public static function build(map:GridMap, mesh:WorldMesh, ?apart:Array<world.SecretRooms.SecretRoom>):Void {
+		var rooms:Array<Sector> = [], things:Array<Prop> = [];
+		if (apart != null) for (r in apart) {
+			rooms = rooms.concat(r.sectors);
+			things = things.concat(r.props);
+		}
+		addRooms(map, mesh, s -> rooms.indexOf(s) < 0);
+		for (p in map.props) if (things.indexOf(p) < 0) addProp(map, mesh, p);
+		addFacade(map, mesh);
+	}
+
+	/** One secret room: its surfaces and what stands in it. **/
+	public static function buildRoom(map:GridMap, mesh:WorldMesh, room:world.SecretRooms.SecretRoom):Void {
+		addRooms(map, mesh, s -> room.sectors.indexOf(s) >= 0);
+		for (p in room.props) addProp(map, mesh, p);
+	}
+
+	static function addRooms(map:GridMap, mesh:WorldMesh, wanted:Sector->Bool):Void {
 		var ceilings = mesh.baked ? ceilingLayouts(map) : new Map<Int, CeilingLayout>();
 		for (cy in 0...map.height)
 			for (cx in 0...map.width)
-				for (i => s in map.stackAt(cx, cy)) {
+				for (i => s in map.stackAt(cx, cy)) if (wanted(s)) {
 					mesh.enter(map, s);
 					addFloorAndCeiling(mesh, s, cx, cy, ceilings.get(cell(map, cx, cy, i)));
 					addEdge(map, mesh, s, cx, cy, 1, 0, new Point(cx + 1, cy, 0), new Point(cx + 1, cy + 1, 0), cy, 1);
@@ -43,8 +61,6 @@ class WorldBuilder {
 					addEdge(map, mesh, s, cx, cy, 0, 1, new Point(cx + 1, cy + 1, 0), new Point(cx, cy + 1, 0), cx, 0);
 					addEdge(map, mesh, s, cx, cy, 0, -1, new Point(cx, cy, 0), new Point(cx + 1, cy, 0), cx, 0);
 				}
-		for (p in map.props) addProp(map, mesh, p);
-		addFacade(map, mesh);
 	}
 
 	/** A number for room `i` of the stack in a cell. **/
@@ -112,7 +128,7 @@ class WorldBuilder {
 	**/
 	static function addEdge(map:GridMap, mesh:WorldMesh, s:Sector, cx:Int, cy:Int, dx:Int, dy:Int, a:Point, b:Point, along:Int, shadeBias:Float):Void {
 		var shade = s.shade + shadeBias, beside = map.stackAt(cx + dx, cy + dy);
-		var opening = beside.length == 0 && s == map.sectorAt(cx, cy) ? HouseWindows.on(map, cx, cy, dx, dy) : null;
+		var opening = beside.length > 0 || s != map.sectorAt(cx, cy) ? null : s.wallTex == "open" ? HouseWindows.into(map, cx, cy, dx, dy) : HouseWindows.on(map, cx, cy, dx, dy);
 		var from = s.floorZ, below = false;
 		var ua:Float = along, ub:Float = along + 1;
 		if (mesh.baked) {
@@ -144,17 +160,41 @@ class WorldBuilder {
 		return {from: from, to: to};
 	}
 
+	/**
+		Cuts one cell of wall, from `a` to `b`, where a window begins or ends partway along it. `part` gets each piece as fractions
+		of the cell, and whether it's the window's.
+	**/
+	static function cut(a:Point, b:Point, w:HouseWindows.HouseWindow, part:(from:Float, to:Float, open:Bool) -> Void):Void {
+		var start = w.axis == 0 ? a.y : a.x, way = (w.axis == 0 ? b.y : b.x) - start;
+		var p = (w.a0 - start) / way, q = (w.a1 - start) / way;
+		var from = Math.max(0, Math.min(p, q)), to = Math.min(1, Math.max(p, q));
+		if (from > EPS) part(0, from, false);
+		if (to > from) part(from, to, true);
+		if (to < 1 - EPS) part(to, 1, false);
+	}
+
+	static inline function between(a:Point, b:Point, t:Float):Point return new Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z);
+
 	/** One solid stretch of wall from z0 to z1, with an opening under it and/or over it, its texture running from `ua` to `ub` meters. **/
 	static function solid(map:GridMap, mesh:WorldMesh, s:Sector, cx:Int, cy:Int, dx:Int, dy:Int, a:Point, b:Point, along:Int, ua:Float, ub:Float, shade:Float,
 			z0:Float, z1:Float, openBelow:Bool, openAbove:Bool, ?opening:HouseWindows.HouseWindow):Void {
+		if (opening != null) {
+			// The wall beside a window, under it and over it.
+			cut(a, b, opening, (from, to, open) -> {
+				inline function piece(low:Float, high:Float) if (high > low + EPS)
+					solid(map, mesh, s, cx, cy, dx, dy, between(a, b, from), between(a, b, to), along, ua + (ub - ua) * from, ua + (ub - ua) * to, shade, low, high,
+						openBelow, openAbove);
+				if (!open) piece(z0, z1) else {
+					piece(z0, Math.min(z1, opening.bottom));
+					piece(Math.max(z0, opening.top), z1);
+				}
+			});
+			return;
+		}
 		// The party wall master contains six panels and one continuous wainscot.
 		if (s.wallTex == "partyWall") {
 			var tall = s.ceilZ - s.floorZ;
-			inline function panelled(low:Float, high:Float) wall(mesh, "partyWall", a, b, low, high, ua / 6, ub / 6, (s.ceilZ - high) / tall, (s.ceilZ - low) / tall, shade);
-			if (opening == null) panelled(z0, z1) else {
-				panelled(s.floorZ, opening.bottom);
-				panelled(opening.top, s.ceilZ);
-			}
+			wall(mesh, "partyWall", a, b, z0, z1, ua / 6, ub / 6, (s.ceilZ - z1) / tall, (s.ceilZ - z0) / tall, shade);
 			return;
 		}
 		// The front edge of a floor.
@@ -177,13 +217,8 @@ class WorldBuilder {
 		// On maps without baked light, everything over damask is as wide as the damask.
 		var wide = !mesh.baked && s.wallTex == "damask" ? low[0] : high[0];
 		var u0 = ua / low[0], u1 = ub / low[0], v0 = ua / wide, v1 = ub / wide;
-		if (opening != null) {
-			wall(mesh, s.wallTex, a, b, s.floorZ, opening.bottom, u0, u1, (s.floorZ + WALL_TEX_HEIGHT - opening.bottom) / WALL_TEX_HEIGHT, 1, shade);
-			wall(mesh, s.upperTex, a, b, opening.top, s.ceilZ, v0, v1, 0, (s.ceilZ - opening.top) / high[1], shade);
-			return;
-		}
 		// Over a door or a lower ceiling, the upper wall comes all the way down.
-		var lowerTop = openBelow ? z0 : Math.min(z1, s.floorZ + WALL_TEX_HEIGHT);
+		var lowerTop = openBelow ? z0 : Math.max(z0, Math.min(z1, s.floorZ + WALL_TEX_HEIGHT));
 		if (lowerTop > z0) wall(mesh, s.wallTex, a, b, z0, lowerTop, u0, u1, (s.floorZ + WALL_TEX_HEIGHT - lowerTop) / WALL_TEX_HEIGHT,
 			(s.floorZ + WALL_TEX_HEIGHT - z0) / WALL_TEX_HEIGHT, shade);
 		if (z1 > lowerTop + EPS) wall(mesh, s.upperTex, a, b, lowerTop, z1, v0, v1, (s.ceilZ - z1) / high[1], (s.ceilZ - lowerTop) / high[1], shade);
@@ -269,7 +304,7 @@ class WorldBuilder {
 		var views = HouseWindows.outlooks(map);
 		var open:Null<Sector> = null;
 		for (cy in 0...map.height) for (cx in 0...map.width) for (s in map.stackAt(cx, cy)) if (s.wallTex == "open") open = s;
-		if (open == null && map.windows.length == 0) return;
+		if (open == null && HouseWindows.glazed(map).length == 0) return;
 		mesh.enterOutdoors(open);
 		for (cy in 0...map.height) for (cx in 0...map.width) {
 			var z = masonry(map, cx, cy);
@@ -282,13 +317,14 @@ class WorldBuilder {
 				if (n == 0 && map.stackAt(cx + dx, cy + dy).length > 0) return;
 				var low = n == 0 ? -.1 : n;
 				var flip = mesh.baked && (dy > 0 || dx < 0) ? -1 : 1;
-				inline function front(z0:Float, z1:Float) plain(mesh, "facade", a, b, z0, z1, along * flip, (along + 1) * flip, 3, 13 + Math.abs(dx));
+				function front(z0:Float, z1:Float, from = 0., to = 1.)
+					plain(mesh, "facade", between(a, b, from), between(a, b, to), z0, z1, (along + from) * flip, (along + to) * flip, 3, 13 + Math.abs(dx));
 				// Windows go right through.
-				var w = HouseWindows.on(map, cx - dx, cy - dy, dx, dy);
-				if (w == null) front(low, z) else {
-					front(low, w.bottom);
-					front(w.top, z);
-				}
+				var w = HouseWindows.on(map, cx - dx, cy - dy, dx, dy, true);
+				if (w == null) front(low, z) else cut(a, b, w, (from, to, open) -> if (!open) front(low, z, from, to) else {
+					front(low, w.bottom, from, to);
+					front(w.top, z, from, to);
+				});
 				var out = .12;
 				mesh.box("ivory", "ivory", Math.min(a.x, b.x) - (dx < 0 ? out : 0), Math.min(a.y, b.y) - (dy < 0 ? out : 0), z - .16,
 					Math.max(a.x, b.x) + (dx > 0 ? out : 0), Math.max(a.y, b.y) + (dy > 0 ? out : 0), z + .04, 12);
@@ -297,6 +333,38 @@ class WorldBuilder {
 			face(0, -1, new Point(cx, cy, 0), new Point(cx + 1, cy, 0), cx);
 			face(1, 0, new Point(cx + 1, cy, 0), new Point(cx + 1, cy + 1, 0), cy);
 			face(-1, 0, new Point(cx, cy, 0), new Point(cx, cy + 1, 0), cy);
+		}
+		for (w in map.curtained) reveal(map, mesh, w);
+	}
+
+	/** The stone inside the wall round a window that's a picture, out from the room, and a sill and a lintel where its outside is drawn. **/
+	static function reveal(map:GridMap, mesh:WorldMesh, w:HouseWindows.HouseWindow):Void {
+		// Where no one sees the outside of the wall, the hole is a shallow one. It lies in shadow, so that from inside the glass stays as dark as the night.
+		var o = w.depth == 0 ? w : HouseWindows.outside(w), deep = Math.max(.2, w.depth), span = mesh.span("facade"), to = mesh.get("facade");
+		inline function place(a:Float, out:Float, z:Float) return w.axis == 1 ? new Point(a, w.at - out * w.inward, z) : new Point(w.at - out * w.inward, a, z);
+		inline function way(a:Float, z:Float) return w.axis == 1 ? new Point(a, 0, z) : new Point(0, a, z);
+		inline function uv(u:Float, v:Float) return new h3d.prim.UV(u / span[0], v / span[1]);
+		for (side in [1, -1]) {
+			var a = side > 0 ? w.a0 : w.a1, b = side > 0 ? o.a0 : o.a1;
+			WorldMesh.face(to, place(a, 0, w.top), place(b, deep, o.top), place(b, deep, o.bottom), place(a, 0, w.bottom),
+				uv(0, 3 - w.top), uv(deep, 3 - o.top), uv(deep, 3 - o.bottom), uv(0, 3 - w.bottom), way(side, 0), 19);
+		}
+		for (up in [1, -1]) {
+			var z = up > 0 ? w.bottom : w.top, far = up > 0 ? o.bottom : o.top;
+			WorldMesh.face(to, place(w.a0, 0, z), place(w.a1, 0, z), place(o.a1, deep, far), place(o.a0, deep, far),
+				uv(w.a0, 0), uv(w.a1, 0), uv(o.a1, deep), uv(o.a0, deep), new Point(0, 0, up), up > 0 ? 17 : 21);
+		}
+		if (w.depth == 0) return;
+		// A terrace's roof can meet the wall below the window's top.
+		var roof = HouseWindows.beyond(map, w), top = o.top;
+		if (roof != null && roof.ceilZ < top) {
+			top = roof.ceilZ;
+			var a = place(o.a0, deep, 0), b = place(o.a1, deep, 0);
+			plain(mesh, "facade", a, b, top, o.top, o.a0, o.a1, 3, 14);
+		}
+		for (z in (top == o.top ? [o.bottom, top] : [o.bottom])) {
+			var p = place(o.a0 - .14, deep - .06, z), q = place(o.a1 + .14, deep + .1, z);
+			mesh.box("ivory", "ivory", Math.min(p.x, q.x), Math.min(p.y, q.y), z - .1, Math.max(p.x, q.x), Math.max(p.y, q.y), z + .02, 12);
 		}
 	}
 }

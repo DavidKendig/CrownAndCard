@@ -111,7 +111,7 @@ class NetPokerUI extends CardGameScreen {
 			return;
 		}
 		if (v == null) {
-			label("Joining the table…", cx, 150, TableKit.GOLD, 1);
+			label("Joining the table...", cx, 150, TableKit.GOLD, 1);
 			if (input.back) leave();
 			end(cx);
 			return;
@@ -120,6 +120,7 @@ class NetPokerUI extends CardGameScreen {
 		var stage:String = v.stage;
 		var me:Dynamic = v.seats[v.you];
 		if (leaveCheck(input, stage == "playing" && !me.folded && !me.out, "You'll fold this hand and leave the table.")) {
+			decisionKey = ""; // the panel had the row: start again on Check or Call, not on Fold
 			end(cx);
 			return;
 		}
@@ -158,10 +159,10 @@ class NetPokerUI extends CardGameScreen {
 
 	function handOver(cx:Float, v:Dynamic, input:MenuInput):Void {
 		var results:Array<Dynamic> = v.results;
-		title = results.length > 0 && results[0].seat == v.you ? "YOU WIN THE POT" : 'HAND ${v.hand}';
+		title = PokerTableUI.resultTitle(cast results, v.you, v.hand);
 		var lines = [];
 		for (r in results) {
-			var who = r.seat == v.you ? "You" : (v.seats[r.seat] : Dynamic).name;
+			var who = r.seat == v.you ? "You" : r.name;
 			var hand:String = r.hand;
 			lines.push('$who ${r.seat == v.you ? "win" : "wins"} ${r.amount}' + (hand == "" ? "." : ' with ${hand.charAt(0).toLowerCase() + hand.substr(1)}.'));
 		}
@@ -198,14 +199,13 @@ class NetPokerUI extends CardGameScreen {
 	/** What the shared-seed check says about the last hand. **/
 	function fairness(v:Dynamic):String {
 		if (guest != null) {
-			if (guest.auditHand != v.hand || guest.audit == "") return "Checking the deal…";
+			if (guest.auditHand != v.hand || guest.audit == "") return guest.wasDealt(v.hand) ? "Checking the deal..." : "";
 			return guest.audit == "ok" ? "Deal checked: shuffled from everyone's seeds, and it replays exactly." : 'DEAL CHECK FAILED: ${guest.audit}';
 		}
 		var checks:Array<Dynamic> = v.checks;
 		var failed = [for (c in checks) if (c.result != "ok") c];
 		if (failed.length > 0) return 'A GUEST\'S CHECK FAILED: ${failed[0].result}';
-		var guests = [for (s in (v.seats : Array<Dynamic>)) if (s.kind == "human") s].length - 1;
-		return guests <= 0 ? "" : '${checks.length} of $guests guests checked the deal.';
+		return v.asked == 0 ? "" : '${checks.length} of ${v.asked} ${v.asked == 1 ? "guest" : "guests"} checked the deal.';
 	}
 
 	function raiseSizes(v:Dynamic):Array<Int> {

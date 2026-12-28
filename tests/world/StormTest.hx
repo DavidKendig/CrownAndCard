@@ -221,6 +221,104 @@ class StormTest extends utest.Test {
 		Assert.equals(0, StormLight.openings(many).filter(o -> o.at > 10).length);
 	}
 
+	/** A window picture gets a hole in the wall behind its glass wherever there's something to see. Its painted glass stays where there isn't. **/
+	function testPicturesWithClearGlass() {
+		var map = hung("window").map, w = map.curtained[0];
+		Assert.equals(1, map.curtained.length);
+		Assert.isTrue(w.axis == 1 && w.at == 11 && w.inward == -1);
+		// The frame hides the hole's edges: it's wider than the glass and narrower than the picture.
+		var glass = map.paintedWindows[0];
+		Assert.isTrue(w.a0 < glass.a0 && w.a1 > glass.a1 && w.a0 > 7.1 && w.a1 < 8.9 && w.bottom > 1.2 && w.top < 4.8);
+		// It widens on its way out, unless a corner is in the way.
+		Assert.isTrue(HouseWindows.outside(w).a0 < w.a0 && HouseWindows.outside(w).a1 > w.a1);
+		var corner = hung("window", 2.2).map.curtained[0];
+		Assert.equals(corner.a0, HouseWindows.outside(corner).a0);
+		// People still can't walk through, and it isn't one of the tall windows with marble round them.
+		Assert.isTrue(map.blocked(8, 11.3, .2));
+		Assert.equals(0, map.windows.length);
+		// The wall has a hole from the first cell the glass touches to the last, and nowhere else.
+		Assert.notNull(HouseWindows.on(map, 7, 10, 0, 1));
+		Assert.notNull(HouseWindows.on(map, 8, 10, 0, 1));
+		Assert.isNull(HouseWindows.on(map, 6, 10, 0, 1));
+		Assert.isNull(HouseWindows.on(map, 9, 10, 0, 1));
+		// Onto an open-sided room, which sees in by it too, but not into a room of the house.
+		var thick = hung("window", 8, 10.95, 270, false, "open");
+		Assert.equals(1, thick.map.paintedWindows.length);
+		Assert.equals(0, thick.map.curtained.length); // through 2 m of wall there'd be little to see
+		var data = thick.data;
+		data.rows[7] = data.rows[6];
+		var terrace = new Level(data).map;
+		Assert.equals("Garden", HouseWindows.beyond(terrace, terrace.curtained[0]).name);
+		Assert.notNull(HouseWindows.into(terrace, 8, 12, 0, -1));
+		Assert.isNull(HouseWindows.into(terrace, 4, 12, 0, -1));
+		data.sectors[1].wallTex = data.sectors[0].wallTex;
+		Assert.equals(0, new Level(data).map.curtained.length);
+		// One that hangs too far off the wall lets the storm in, but its glass is only painted.
+		var off = hung("window", 8, 10.8).map;
+		Assert.equals(1, off.paintedWindows.length);
+		Assert.equals(0, off.curtained.length);
+		// On a panel, even a thin one, it stays in front of the panel.
+		for (thick in [.05, .1]) {
+			var panel = hung("window", 8, 11 - thick - .012).data;
+			panel.props = [{x0: 6.5, y0: 11 - thick, x1: 9.5, y1: 11., height: 5., topTex: "planks", sideTex: "planks"}];
+			Assert.equals(0, new Level(panel).map.curtained.length);
+			panel.props[0].x1 = 7.;
+			panel.props[0].x0 = 5.;
+			Assert.equals(thick < .06 ? 1 : 0, new Level(panel).map.curtained.length); // beside it, only the distance counts
+		}
+		// On the other walls.
+		for (m in [hung("window", 1.05, 5, 0), hung("window", 14.95, 5, 180), hung("window", 8, 1.05, 90)]) Assert.equals(1, m.map.curtained.length);
+	}
+
+	/** Where an open-sided room meets the end of a window's wall, the hole keeps away from the corner. **/
+	function testPicturesBesideATerrace() {
+		function at(x:Float):GridMap {
+			var m = MapData.blank("Hall", 22, 20), terrace = Reflect.copy(m.sectors[0]), hall = m.sectors[0].key;
+			m.sectors[0].ceilZ = 8;
+			terrace.key = "t";
+			terrace.name = "Terrace";
+			terrace.wallTex = "open";
+			terrace.ceilZ = 4;
+			m.sectors.push(terrace);
+			m.rows = [for (row in 0...20) [for (x in 0...22) {
+				var y = 19 - row;
+				x >= 2 && x < 12 && y >= 2 && y < 12 ? hall : x >= 12 && x < 20 && y >= 6 && y < 18 ? "t" : "#";
+			}].join("")];
+			m.decals = [{art: "window", x: x, y: 11.94, z: 1.2, w: 1.8, h: 3.6, facing: 270}];
+			return new Level(m).map;
+		}
+		// In the last meter the glass is only painted. A little farther off the hole goes straight through, and beyond that it widens.
+		var last = at(10.5), near = at(10), far = at(7);
+		Assert.equals(1, last.paintedWindows.length);
+		Assert.equals(0, last.curtained.length);
+		Assert.equals(1, near.curtained.length);
+		Assert.equals(near.curtained[0].a1, HouseWindows.outside(near.curtained[0]).a1);
+		Assert.isTrue(HouseWindows.outside(far.curtained[0]).a1 > far.curtained[0].a1);
+	}
+
+	/** Holes that would run into each other or into a real window. **/
+	function testCrowdedPicturesOfWindows() {
+		function row(xs:Array<Float>, ?fixture:Float):GridMap {
+			var data = hung("window", xs[0]).data;
+			for (x in xs.slice(1)) data.decals.push({art: "window", x: x, y: 10.95, z: 1.2, w: 1.8, h: 3.6, facing: 270});
+			if (fixture != null) data.fixtures.push({type: "window", x: fixture, y: 11, facing: 270});
+			return new Level(data).map;
+		}
+		function straight(w:HouseWindows.HouseWindow) return HouseWindows.outside(w).a0 == w.a0;
+		// Far apart, both widen. Closer, they go straight through.
+		Assert.equals(2, Lambda.count(row([4, 10]).curtained, w -> !straight(w)));
+		Assert.equals(2, Lambda.count(row([4, 6.2]).curtained, straight));
+		// Sharing a meter of wall, only the first is a hole.
+		var pair = row([4, 5]);
+		Assert.equals(1, pair.curtained.length);
+		Assert.equals(2, pair.paintedWindows.length);
+		// A real window comes first.
+		var beside = row([9.5], 8);
+		Assert.equals(1, beside.windows.length);
+		Assert.equals(0, beside.curtained.length);
+		Assert.equals(1, row([12], 8).curtained.length);
+	}
+
 	function testRainStopsAtEveryRoof() {
 		var map = manor();
 		for (y in 0...map.height) for (x in 0...map.width) {
@@ -287,6 +385,9 @@ class StormTest extends utest.Test {
 		Assert.equals(9., at(53, 10));
 		Assert.equals(4.2, at(53, 68));
 		Assert.equals(9., at(53, 0));
+		// Behind the Dining Hall's windows, down to their sills. The one behind the pavilion is under a roof.
+		for (x in 15...19) Assert.isTrue(at(x, 62) > .5 && at(x, 62) < 1);
+		Assert.equals(6., at(47, 62));
 		// Open ground: the garden, and right outside the glass and the pavilion.
 		Assert.isTrue(at(20, 72) < 0 && at(97, 12) < 0 && at(53, 74) < 0);
 		// Between two rooms of the house there's only wall.

@@ -62,7 +62,7 @@ class FoyerStorm {
 		hxd.Window.getInstance().addEventTarget(onWindowEvent);
 		// The grounds reach farther where windows look out past the courtyard.
 		var west=center-75, courtWest=center-42, courtEast=center+42, westward=false;
-		for(w in map.windows) {
+		for(w in HouseWindows.glazed(map)) {
 			if(w.axis==1) {
 				courtWest=Math.min(courtWest,w.a0-14);
 				courtEast=Math.max(courtEast,w.a1+14);
@@ -134,6 +134,13 @@ class FoyerStorm {
 			glass.quad(place(w.a0,.08,w.top),place(w.a1,.08,w.top),place(w.a1,.08,w.bottom),place(w.a0,.08,w.bottom),
 				new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),facing,0);
 		}
+		// A picture brings its own frame and leads, and stands in front of its pane.
+		for(w in map.curtained) {
+			var at=w.at-.03*w.inward;
+			function corner(a:Float,z:Float):Point return w.axis==1 ? new Point(a,at,z) : new Point(at,a,z);
+			glass.quad(corner(w.a0,w.top),corner(w.a1,w.top),corner(w.a1,w.bottom),corner(w.a0,w.bottom),
+				new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),w.axis==1 ? new Point(0,1,0) : new Point(1,0,0),0);
+		}
 		finish(stone,textures.get("ivory"),false);
 		finish(brass,textures.get(painted?"brassBar":"brass"),false);
 		finish(wood,textures.get("tableWood"),false);
@@ -170,7 +177,7 @@ class FoyerStorm {
 			else for(i in 0...8) box(puddles,x-2+i*.6,-7.9,-.04,x-1.7+i*.6,-6.4,-.025,4);
 		}
 		// The same hedges run on along the front, wherever windows look past the courtyard.
-		for(w in map.windows) if(w.axis==1 && w.inward>0) {
+		for(w in HouseWindows.glazed(map)) if(w.axis==1 && w.inward>0) {
 			var side=w.a0<center ? -1 : 1;
 			for(i in 1...20) {
 				var x=center+side*(8+i*9);
@@ -191,21 +198,26 @@ class FoyerStorm {
 		}
 		// Windows anywhere but along the south and west edges get a walk and hedges of their own, where there's open ground.
 		var others=new Map<String,{axis:Int,at:Int,inward:Int,a0:Int,a1:Int}>();
-		for(w in map.windows) if(w.inward<0 || w.at!=1) {
-			var key=w.axis+":"+w.at+":"+w.inward, r=others.get(key);
-			if(r==null) others.set(key,{axis:w.axis,at:w.at,inward:w.inward,a0:w.a0,a1:w.a1});
-			else { r.a0=w.a0<r.a0 ? w.a0 : r.a0; r.a1=w.a1>r.a1 ? w.a1 : r.a1; }
+		for(w in HouseWindows.glazed(map)) if(w.inward<0 || w.at!=1) {
+			var key=w.axis+":"+w.at+":"+w.inward, r=others.get(key), a0=Math.floor(w.a0), a1=Math.ceil(w.a1);
+			if(r==null) others.set(key,{axis:w.axis,at:w.at,inward:w.inward,a0:a0,a1:a1});
+			else { r.a0=a0<r.a0 ? a0 : r.a0; r.a1=a1>r.a1 ? a1 : r.a1; }
 		}
+		// Rooms open to the grounds look out over a garden of their own.
+		var gardens=[for(room in StormLight.openRooms(map)) if(onFirstStorey(room)) room];
 		var walls=[for(r in others) r];
 		walls.sort((a,b)->a.axis!=b.axis ? a.axis-b.axis : a.at!=b.at ? a.at-b.at : a.inward-b.inward);
 		for(r in walls) {
 			function strip(b:MeshBuilder,from:Int,to:Int,z0:Float,z1:Float,shade:Float,run:Int,gap:Int):Void {
-				// Out from the wall's outer face, a meter at a time, so it stops short of other wings.
+				// Out from the wall's outer face, a meter at a time, so it stops short of other wings and of the gardens.
 				for(a in r.a0-10...r.a1+10) {
 					if((a-r.a0+10)%(run+gap)>=run) continue;
 					var p=r.at-r.inward*(1+from), q=r.at-r.inward*(1+to), lo=p<q ? p : q;
 					var clear=true;
-					for(c in lo...lo+to-from) if(r.axis==0 ? !openGround(c,a) : !openGround(a,c)) clear=false;
+					for(c in lo...lo+to-from) {
+						var x=r.axis==0 ? c : a, y=r.axis==0 ? a : c;
+						if(!openGround(x,y) || Lambda.exists(gardens,g->x>g.x0-8 && x<g.x1+7 && y>=g.y0 && y<g.y1+24)) clear=false;
+					}
 					if(!clear) continue;
 					if(r.axis==0) box(b,lo,a,z0,lo+to-from,a+1,z1,shade) else box(b,a,lo,z0,a+1,lo+to-from,z1,shade);
 				}
@@ -213,8 +225,6 @@ class FoyerStorm {
 			strip(hedge,3,5,0,.85,8,6,3);
 			strip(path,6,8,-.075,-.045,5,1,0);
 		}
-		// Rooms open to the grounds look out over a garden of their own.
-		var gardens=[for(room in StormLight.openRooms(map)) if(onFirstStorey(room)) room];
 		for(g in gardens) {
 			var mid=(g.x0+g.x1)/2;
 			box(path,mid-2,g.y1,-.075,mid+2,g.y1+22,-.045,5);
@@ -262,7 +272,7 @@ class FoyerStorm {
 		}
 		finish(fence,texture("iron"),true);
 		// Transparent trees share the game's palette and upright face-sprite rendering.
-		var treeTextures=[for(name in ["tall-cedar","tall-cypress"].concat(CourtyardTrees.SPECIALS))
+		var treeTextures=[for(name in CourtyardTrees.SPECIES.concat(CourtyardTrees.SPECIALS))
 			name => FoyerArt.texture(true,false,"sprites/"+name+".png",palette,256,512,0,1,true)];
 		function plant(name:String,flipped:Bool,x:Float,y:Float,height:Float,visibility:Float):Void {
 			var tree=new render.BuildSprite(treeTextures.get(name),lut,1,height*.5,height,parent);
@@ -270,11 +280,13 @@ class FoyerStorm {
 			tree.setPosition(x,y,-.25); tree.shader.visibility=visibility; tree.shader.shareStorm(light,1);
 			exterior.push(tree.shader); trees.push(tree);
 		}
-		// The first ones are this visit's own mix; any more take turns.
+		// Only the original rows can contain the hidden character.
 		function own(i:Int,x:Float,y:Float,height:Float,visibility:Float):Void
 			plant(CourtyardTrees.textureName(i),CourtyardTrees.flipped(i),x,y,height,visibility);
-		function more(i:Int,x:Float,y:Float,height:Float,visibility:Float):Void
-			plant(i%2==0 ? "tall-cedar" : "tall-cypress",CourtyardTrees.flipped(i%CourtyardTrees.TOTAL),x,y,height,visibility);
+		function more(i:Int,x:Float,y:Float,height:Float,visibility:Float):Void {
+			var slot=i%CourtyardTrees.TOTAL;
+			plant(CourtyardTrees.ordinaryName(slot),CourtyardTrees.flipped(slot),x,y,height,visibility);
+		}
 		for(i in 0...CourtyardTrees.ROW_COUNT) {
 			// Staggered rows give the silhouettes real depth beyond each window.
 			var x=center-48+(i%12)*8+fx.nextFloat()*3, y=-18-Std.int(i/12)*12-fx.nextFloat()*5;

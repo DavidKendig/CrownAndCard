@@ -20,6 +20,9 @@
   It stops right away in a copy of the project without the manor's pictures,
   such as a clone from GitHub (tools\check_pictures.ps1).
 
+  It also stops while the manor's secret rooms have glass walls
+  (tools\check_secret_walls.ps1). -GlassWalls releases it anyway, for testing.
+
   -NotesFile takes the notes from a file instead (Markdown, any length). Use
   it for anything with quotes or line breaks: Windows PowerShell mangles
   those on a native command line.
@@ -35,13 +38,15 @@ param(
     [string]$Notes = "",
     [string]$NotesFile = "",
     [string]$Target = "",
-    [switch]$Draft
+    [switch]$Draft,
+    [switch]$GlassWalls
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 Push-Location $repo
 try {
     & "$PSScriptRoot\check_pictures.ps1"
+    if (-not $GlassWalls) { & "$PSScriptRoot\check_secret_walls.ps1" }
     if ($Bump) { python tools\version.py bump | Out-Host }
     $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
 
@@ -55,7 +60,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Game build failed." }
     haxe haxen.hxml
     if ($LASTEXITCODE -ne 0) { throw "Haxen build failed." }
-    & powershell -NoProfile -ExecutionPolicy Bypass -File launcher\build.ps1 -Package
+    $package = @("-Package") + $(if ($GlassWalls) { "-GlassWalls" })
+    & powershell -NoProfile -ExecutionPolicy Bypass -File launcher\build.ps1 @package
     if ($LASTEXITCODE -ne 0) { throw "Launcher build failed." }
 
     $zip = "dist\CrownAndCard-$version-win64.zip"

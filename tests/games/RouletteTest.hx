@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package games;
 
+import games.roulette.BettingLayout;
+import games.roulette.BettingTray;
 import games.roulette.Roulette;
 import utest.Assert;
 
@@ -46,6 +48,19 @@ class RouletteTest extends utest.Test {
 		Assert.isTrue(r.results[0].partaged);
 		Assert.equals(5, r.results[0].payout);
 		Assert.equals(995, g.purse);
+	}
+
+	/** Two fives put on Red are a ten: halved one at a time, each would round down and lose half a Sovereign. **/
+	function testLaPartageHalvesTheWholeBetOnASpace() {
+		var layout = new BettingLayout(), tray = new BettingTray();
+		var red = [for (i in 0...layout.spots.length) if (layout.spots[i].bet.kind == Red) i][0];
+		for (_ in 0...2) {
+			tray.add(5, 100);
+			tray.place(red, layout);
+		}
+		var g = wheel(0, 100);
+		g.spin(tray.start(layout));
+		Assert.equals(95, g.purse);
 	}
 
 	function testRedBlackOddEvenLowHigh() {

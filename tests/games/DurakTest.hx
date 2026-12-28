@@ -4,6 +4,8 @@ package games;
 import cards.Card;
 import cards.Suit;
 import games.durak.Durak;
+import games.durak.DurakAi;
+import rng.ChaChaRng;
 import utest.Assert;
 
 class DurakTest extends utest.Test {
@@ -127,5 +129,31 @@ class DurakTest extends utest.Test {
 
 		Assert.equals(GameOver, g.phase);
 		Assert.equals(-1, g.durak);
+	}
+
+	/** Whole games between house players: every one ends, and no card is ever lost or doubled on the way. **/
+	function testHouseGamesRunToCompletion() {
+		var master = ChaChaRng.fromSeed(TestUtil.countingSeed());
+		for (n in 0...20) {
+			var g = new Durak();
+			g.dealFrom(master.fork('test-durak/$n'));
+			var moves = 0;
+			var lost = 0;
+			while (g.phase != GameOver && moves < 2000) {
+				moves++;
+				var cards = g.hands[0].length + g.hands[1].length + g.stock.length + g.discarded;
+				for (pair in g.table) cards += pair.defend == null ? 1 : 2;
+				if (cards != 36) lost++;
+				if (g.phase == Attacking) {
+					var c = g.table.length > 0 && !DurakAi.shouldKeepAttacking(g) ? null : DurakAi.chooseAttack(g);
+					if (c != null) g.attack(c) else g.finish();
+				} else {
+					var c = DurakAi.chooseDefend(g);
+					if (c != null) g.defend(g.table.length - 1, c) else g.take();
+				}
+			}
+			Assert.equals(GameOver, g.phase);
+			Assert.equals(0, lost);
+		}
 	}
 }

@@ -103,6 +103,7 @@ class PokerTableUI extends CardGameScreen {
 
 		var inHand = table.phase == Betting || table.phase == Drawing;
 		if (leaveCheck(input, inHand && table.seats[0].live, "You'll fold this hand and cash out your stack.")) {
+			decisionKey = ""; // the panel had the row: start again on Check or Call, not on Fold
 			end(cx);
 			return;
 		}
@@ -236,6 +237,12 @@ class PokerTableUI extends CardGameScreen {
 		}
 	}
 
+	/** What a finished hand is headed with for one seat. With several winners the pot was shared only if hands were equal; otherwise there was a side pot. **/
+	public static function resultTitle(results:Array<Payout>, seat:Int, hand:Int):String {
+		for (r in results) if (r.seat == seat) return results.length == 1 ? "YOU WIN THE POT" : r.split ? "YOU SHARE THE POT" : "YOU WIN PART OF THE POT";
+		return 'HAND $hand';
+	}
+
 	function handOver(cx:Float, input:MenuInput):Void {
 		if (table.phase == Waiting) {
 			deal();
@@ -247,7 +254,7 @@ class PokerTableUI extends CardGameScreen {
 			var who = table.seats[r.seat].name;
 			lines.push(r.hand == "" ? '$who ${r.seat == 0 ? "win" : "wins"} ${r.amount}.' : '$who ${r.seat == 0 ? "win" : "wins"} ${r.amount} with ${r.hand.charAt(0).toLowerCase() + r.hand.substr(1)}.');
 		}
-		title = table.results.length > 0 && table.results[0].seat == 0 ? "YOU WIN THE POT" : 'HAND ${table.handNumber}';
+		title = resultTitle(table.results, 0, table.handNumber);
 		body = lines.join("\n");
 		var broke = table.seats[0].stack <= 0;
 		var opts = broke ? (wallet.sovereigns >= table.bigBlind * 5 ? ["Buy in again", "Leave table"] : ["Leave table"]) : ["Next hand", "Leave table"];
@@ -258,7 +265,7 @@ class PokerTableUI extends CardGameScreen {
 		else if (p == "Leave table") leave();
 	}
 
-	/** Seat positions: 0 bottom, 1 left, 2 top, 3 right. **/
+	/** Seat positions: 0 bottom, 1 left, 2 top, 3 right. Until the player has bought in there are only names and chips: the last hand they played here is over. **/
 	function drawSeats(w:Int, cx:Float):Void {
 		var over = table.phase == HandOver;
 		var reveal = over && table.showdown;
@@ -267,10 +274,10 @@ class PokerTableUI extends CardGameScreen {
 		for (i in 0...4) {
 			var s = table.seats[i];
 			var active = !over && ((table.phase == Betting && table.toAct == i) || (table.phase == Drawing && table.drawer == i));
-			var color = s.sittingOut || s.folded ? TableKit.DIM : active ? TableKit.GOLD : TableKit.CREAM;
-			var name = (i == table.button ? "(D) " : "") + s.name;
-			var line2 = s.sittingOut ? "sitting out" : s.folded ? 'folded  ·  ${s.stack}' : s.allIn ? 'ALL IN  ·  bet ${s.total}' : '${s.stack}' + (s.bet > 0 ? '  ·  bet ${s.bet}' : "") + (s.drew >= 0 && variant == Draw ? '  ·  drew ${s.drew}' : "");
-			var show = s.cards.length > 0 && !s.folded && !s.sittingOut;
+			var color = seated && (s.sittingOut || s.folded) ? TableKit.DIM : active ? TableKit.GOLD : TableKit.CREAM;
+			var name = (seated && i == table.button ? "(D) " : "") + s.name;
+			var line2 = !seated ? '${s.stack}' : s.sittingOut ? "sitting out" : s.folded ? 'folded  ·  ${s.stack}' : s.allIn ? 'ALL IN  ·  bet ${s.total}' : '${s.stack}' + (s.bet > 0 ? '  ·  bet ${s.bet}' : "") + (s.drew >= 0 && variant == Draw ? '  ·  drew ${s.drew}' : "");
+			var show = seated && s.cards.length > 0 && !s.folded && !s.sittingOut;
 			switch i {
 				case 0:
 					label('$name   $line2', cx, 212, color, 1);
@@ -288,6 +295,7 @@ class PokerTableUI extends CardGameScreen {
 					if (show) for (k in 0...s.cards.length) card(reveal ? faces.face(s.cards[k]) : faces.back(), w - 20 - hw + k * step, 120);
 			}
 		}
+		if (!seated) return;
 		// The middle: pot and board.
 		var pot = table.pot;
 		if (table.phase == Betting || table.phase == Drawing) label('Pot $pot', cx, 98, TableKit.GOLD, 1);

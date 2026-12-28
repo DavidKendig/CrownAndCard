@@ -29,7 +29,7 @@ namespace CrownAndCard.Launcher;
 sealed class LocalServer : IDisposable
 {
 	const int MaxHeaderBytes = 16 * 1024;
-	const int MaxBodyBytes = 512 * 1024;
+	const int MaxBodyBytes = MapStore.MaxBytes;
 
 	readonly TcpListener listener = new(IPAddress.Loopback, 0);
 	readonly string token = NewToken();

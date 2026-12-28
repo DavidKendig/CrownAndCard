@@ -37,7 +37,7 @@
 <script>
 // Until the game runs, this page says what is happening: a black window tells the player nothing.
 (function () {
-	var box = document.getElementById("loading"), done = false, began = Date.now();
+	var box = document.getElementById("loading"), done = false, lost = false, began = Date.now();
 	var api = new URLSearchParams(location.search).get("telemetry");
 	if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(api || "")) api = null;
 
@@ -74,13 +74,26 @@
 
 	window.addEventListener("error", function (e) { broken(e.error, e.message); });
 	window.addEventListener("unhandledrejection", function (e) { broken(e.reason); });
-	window.addEventListener("pagehide", function () { if (box.isConnected) report("quit", "Closed before the game had started"); });
+	window.addEventListener("pagehide", function () { if (box.isConnected && !lost) report("quit", "Closed before the game had started"); });
 
 	/** The game calls this once its first picture is drawn. */
 	window.crownReady = function () {
+		if (lost) return;
 		done = true;
 		box.remove();
 	};
+
+	// The graphics driver can take the picture away at any time: it was updated or crashed, or ran out of memory. The game can't
+	// build it again, and without a word the window would stay black for good.
+	document.getElementById("webgl").addEventListener("webglcontextlost", function () {
+		if (box.className === "failed") return;
+		lost = true;
+		done = false;
+		document.body.appendChild(box);
+		if (document.exitPointerLock) document.exitPointerLock();
+		fail("The graphics driver stopped the game's picture.",
+			"Close this window and start the game again. If it keeps happening, update the graphics driver, or choose the other way to run the game in the launcher's Settings.", "The WebGL context was lost.");
+	});
 
 	report("loading", "The game's page is open and loading");
 	var gl = document.createElement("canvas").getContext("webgl2");

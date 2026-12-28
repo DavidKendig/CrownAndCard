@@ -21,6 +21,7 @@ private enum Mode {
 **/
 class CrapsTableUI extends h2d.Object {
 	static final BETS = [1, 5, 10, 25, 50, 100, 250];
+	static inline var WELCOME = "Place your bets, then roll the dice.";
 
 	public var onLeave:Void->Void = () -> {};
 
@@ -41,6 +42,10 @@ class CrapsTableUI extends h2d.Object {
 	final hints:HintBar;
 
 	var mode:Mode = Menu;
+
+	/** What the row on the screen was drawn for. A click comes between frames, when `mode` may already have moved on. **/
+	var shownMode:Mode = Menu;
+
 	var category = "";
 	var pendingSide = "";
 	var pendingNumber = 0;
@@ -49,7 +54,7 @@ class CrapsTableUI extends h2d.Object {
 	var sideOptions:Array<String> = [];
 	var numberOptions:Array<String> = [];
 	var lastRoll:Null<RollResult> = null;
-	var message = "Place your bets, then roll the dice.";
+	var message = WELCOME;
 	var rollsPlayed = 0;
 
 	public function new(parent:h2d.Object, wallet:core.Wallet, rng:rng.IRng) {
@@ -66,7 +71,9 @@ class CrapsTableUI extends h2d.Object {
 		choices = new ChoiceRow(this, true);
 		choices.onChoose = choose;
 		amountChoices = new ChoiceRow(this);
-		amountChoices.onChoose = i -> if (i == 0) placePendingBet(BETS[betIndex]) else mode = Menu;
+		amountChoices.onChoose = i -> if (mode == PickAmount) {
+			if (i == 0) placePendingBet(BETS[betIndex]) else mode = Menu;
+		};
 		hints = new HintBar(this);
 	}
 
@@ -78,6 +85,8 @@ class CrapsTableUI extends h2d.Object {
 	public function sit():Void {
 		game.seatPurse(wallet.sovereigns);
 		mode = Menu;
+		message = WELCOME;
+		lastRoll = null;
 	}
 
 	public function update(w:Int, dt:Float, input:MenuInput):Void {
@@ -92,18 +101,25 @@ class CrapsTableUI extends h2d.Object {
 		pointText.x = Math.round(cx - pointText.textWidth / 2);
 		pointText.y = 3;
 
-		messageText.text = mode == PickAmount ? amountLine() : message;
-		messageText.maxWidth = Math.min(w - 24, 460);
+		messageText.text = broke() ? 'Your purse is empty. Pemberton can advance a marker of ${core.Wallet.MARKER_ADVANCE} Sovereigns.'
+			: mode == PickAmount ? amountLine() : mode == PickSide && category == "Leave" ? contractLine() : message;
+		messageText.maxWidth = Math.min(w - 40, 580);
 		messageText.textAlign = Center;
+		// A seven with every bet up takes four lines on a 4:3 screen, which only fit over the menu closed up.
+		messageText.lineSpacing = 0;
+		if (messageText.textHeight > 54) messageText.lineSpacing = -4;
 		messageText.x = Math.round(cx - messageText.maxWidth / 2);
 		messageText.y = 60;
 
 		betsText.text = betsSummary();
-		betsText.maxWidth = Math.min(w - 24, 460);
+		betsText.maxWidth = Math.min(w - 40, 580);
 		betsText.textAlign = Center;
 		betsText.x = Math.round(cx - betsText.maxWidth / 2);
-		betsText.y = 88;
+		// Below the menu's longest list: above it, a long roll and a full table of bets ran into each other and the menu.
+		betsText.lineSpacing = -4;
+		betsText.y = Math.min(304, 338 - Math.ceil(betsText.textHeight));
 
+		shownMode = mode;
 		switch mode {
 			case Menu: updateMenu(cx, input);
 			case PickSide: updatePickSide(cx, input);
@@ -123,7 +139,7 @@ class CrapsTableUI extends h2d.Object {
 		choices.layout(cx, 116, 170);
 		choices.handle(input);
 		hints.show([{glyph: Confirm, label: "Choose"}, {glyph: Back, label: "Leave table"}], cx, 340);
-		if (input.back) leaveWithRefund();
+		if (input.back && mode == Menu) askToLeave();
 	}
 
 	function updatePickSide(cx:Float, input:MenuInput):Void {
@@ -160,14 +176,15 @@ class CrapsTableUI extends h2d.Object {
 		if (input.back) mode = Menu;
 	}
 
+	/** Nothing left to bet and nothing on the table that could still win: Pemberton's marker keeps the player in (§10.3). **/
+	function broke():Bool return game.purse < Craps.MIN_BET && !anyWagerOnTable();
+
 	function menuItems():Array<String> {
+		if (broke()) return ["Accept Pemberton's marker", "Leave table"];
 		var items = [];
 		if (game.point == null) items.push("Line bet");
-		else {
-			if (game.passLine > 0 && game.passOdds < game.passLine * Craps.maxOddsMultiple(game.point)) items.push("Odds (Pass)");
-			if (game.dontPass > 0 && game.dontPassOdds < game.dontPass * Craps.maxOddsMultiple(game.point)) items.push("Odds (Don't Pass)");
-			items.push("Come / Don't Come");
-		}
+		if (oddsSides().length > 0) items.push("Odds");
+		if (game.point != null) items.push("Come / Don't Come");
 		items.push("Field");
 		items.push("Place a number");
 		items.push("Hardway");
@@ -177,7 +194,27 @@ class CrapsTableUI extends h2d.Object {
 		return items;
 	}
 
+	/** The bets that still have room for odds behind them. **/
+	function oddsSides():Array<String> {
+		var out = [];
+		if (game.point != null) {
+			if (game.passLine > 0 && game.passOdds < game.passLine * Craps.maxOddsMultiple(game.point)) out.push("Pass Line");
+			if (game.dontPass > 0 && game.dontPassOdds < game.dontPass * Craps.MAX_LAY_MULTIPLE) out.push("Don't Pass");
+		}
+		for (side in ["Come", "Don't Come"]) if (oddsNumbers(side).length > 0) out.push(side);
+		return out;
+	}
+
+	/** The numbers of the Come or Don't Come bets that still have room for odds. **/
+	function oddsNumbers(side:String):Array<Int> {
+		var numbers = side == "Come" ? [for (b in game.come) if (b.odds < b.amount * Craps.maxOddsMultiple(b.point)) b.point]
+			: [for (b in game.dontCome) if (b.odds < b.amount * Craps.MAX_LAY_MULTIPLE) b.point];
+		numbers.sort((a, b) -> a - b);
+		return numbers;
+	}
+
 	function choose(i:Int):Void {
+		if (mode != shownMode) return;
 		switch mode {
 			case Menu: chooseMenu(menuOptions[i]);
 			case PickSide: chooseSide(sideOptions[i]);
@@ -187,17 +224,21 @@ class CrapsTableUI extends h2d.Object {
 	}
 
 	function chooseMenu(label:String):Void {
+		// A second click in one frame can land on a line that's already gone.
+		if (menuItems().indexOf(label) < 0) return;
 		switch label {
+			case "Accept Pemberton's marker":
+				wallet.takeMarker();
+				game.credit(core.Wallet.MARKER_ADVANCE);
+				message = WELCOME;
 			case "Line bet":
 				category = "Line";
 				sideOptions = ["Pass Line", "Don't Pass", "Cancel"];
 				mode = PickSide;
-			case "Odds (Pass)":
-				category = "OddsPass";
-				mode = PickAmount;
-			case "Odds (Don't Pass)":
-				category = "OddsDontPass";
-				mode = PickAmount;
+			case "Odds":
+				category = "Odds";
+				sideOptions = oddsSides().concat(["Cancel"]);
+				mode = PickSide;
 			case "Come / Don't Come":
 				category = "ComeType";
 				sideOptions = ["Come", "Don't Come", "Cancel"];
@@ -220,17 +261,27 @@ class CrapsTableUI extends h2d.Object {
 			case "Roll the dice":
 				doRoll();
 			case "Leave table":
-				leaveWithRefund();
+				askToLeave();
 			default:
 		}
 	}
 
 	function chooseSide(label:String):Void {
-		if (label == "Cancel") {
+		if (label == "Cancel" || label == "Stay") {
 			mode = Menu;
 			return;
 		}
+		if (category == "Leave") {
+			mode = Menu;
+			leaveWithRefund();
+			return;
+		}
 		pendingSide = label;
+		if (category == "Odds" && (label == "Come" || label == "Don't Come")) {
+			numberOptions = [for (n in oddsNumbers(label)) Std.string(n)].concat(["Cancel"]);
+			mode = PickNumber;
+			return;
+		}
 		mode = PickAmount;
 	}
 
@@ -248,10 +299,14 @@ class CrapsTableUI extends h2d.Object {
 			switch category {
 				case "Line":
 					if (pendingSide == "Pass Line") game.betPassLine(amount) else game.betDontPass(amount);
-				case "OddsPass":
-					game.betPassOdds(amount);
-				case "OddsDontPass":
-					game.betDontPassOdds(amount);
+				case "Odds":
+					switch pendingSide {
+						case "Pass Line": game.betPassOdds(amount);
+						case "Don't Pass": game.betDontPassOdds(amount);
+						case "Come": game.betComeOdds(pendingNumber, amount);
+						case "Don't Come": game.betDontComeOdds(pendingNumber, amount);
+						default:
+					}
 				case "ComeType":
 					if (pendingSide == "Come") game.betCome(amount) else game.betDontCome(amount);
 				case "Field":
@@ -280,8 +335,7 @@ class CrapsTableUI extends h2d.Object {
 	function amountLine():String {
 		var context = switch category {
 			case "Line": ' on $pendingSide';
-			case "OddsPass": " odds on the Pass line";
-			case "OddsDontPass": " odds on Don't Pass";
+			case "Odds": pendingSide == "Pass Line" ? " odds on the Pass line" : pendingSide == "Don't Pass" ? " odds on Don't Pass" : ' odds on $pendingSide $pendingNumber';
 			case "ComeType": ' on $pendingSide';
 			case "Field": " on the Field";
 			case "Place": ' on Place $pendingNumber';
@@ -311,6 +365,23 @@ class CrapsTableUI extends h2d.Object {
 		return false;
 	}
 
+	/** Bets that can't be taken back are lost by walking away, so that takes a second yes. **/
+	function askToLeave():Void {
+		if (game.contracts == 0) {
+			leaveWithRefund();
+			return;
+		}
+		category = "Leave";
+		sideOptions = ["Stay", "Leave"];
+		mode = PickSide;
+	}
+
+	function contractLine():String {
+		var what = game.point == null || game.passLine == 0 ? "Come bets stay until they're settled." : game.come.length == 0
+			? "the Pass line stays until it's settled." : "the Pass line and Come bets stay until they're settled.";
+		return 'Leave and you give up ${game.contracts}: $what';
+	}
+
 	function leaveWithRefund():Void {
 		game.leaveTable();
 		wallet.sovereigns = game.purse;
@@ -321,11 +392,17 @@ class CrapsTableUI extends h2d.Object {
 		var parts = [];
 		if (game.passLine > 0) parts.push('Pass ${game.passLine}' + (game.passOdds > 0 ? '+${game.passOdds} odds' : ""));
 		if (game.dontPass > 0) parts.push('Don\'t Pass ${game.dontPass}' + (game.dontPassOdds > 0 ? '+${game.dontPassOdds} odds' : ""));
-		for (b in game.come) parts.push('Come ${b.point}:${b.amount}' + (b.odds > 0 ? '+${b.odds}' : ""));
-		for (b in game.dontCome) parts.push('Don\'t Come ${b.point}:${b.amount}' + (b.odds > 0 ? '+${b.odds}' : ""));
+		// Each family once with its numbers after it, or a full table of bets runs down over the menu.
+		function family(name:String, bets:Array<String>) if (bets.length > 0) parts.push('$name ${bets.join(" ")}');
+		// Before there's a point these sleep: neither won nor lost, so the list says it.
+		var off = game.point == null ? " (off)" : "";
+		if (game.comePending > 0) parts.push('Come ${game.comePending}');
+		if (game.dontComePending > 0) parts.push('Don\'t Come ${game.dontComePending}');
+		family("Come on", [for (b in game.come) '${b.point}:${b.amount}' + (b.odds > 0 ? '+${b.odds}$off' : "")]);
+		family("Don't Come on", [for (b in game.dontCome) '${b.point}:${b.amount}' + (b.odds > 0 ? '+${b.odds}' : "")]);
 		if (game.field > 0) parts.push('Field ${game.field}');
-		for (n in [4, 5, 6, 8, 9, 10]) if (game.place.get(n) > 0) parts.push('Place $n:${game.place.get(n)}');
-		for (n in [4, 6, 8, 10]) if (game.hardway.get(n) > 0) parts.push('Hard $n:${game.hardway.get(n)}');
+		family('Place$off', [for (n in [4, 5, 6, 8, 9, 10]) if (game.place.get(n) > 0) '$n:${game.place.get(n)}']);
+		family('Hard$off', [for (n in [4, 6, 8, 10]) if (game.hardway.get(n) > 0) '$n:${game.hardway.get(n)}']);
 		if (game.anySeven > 0) parts.push('Any 7:${game.anySeven}');
 		if (game.anyCraps > 0) parts.push('Any Craps:${game.anyCraps}');
 		if (game.yo > 0) parts.push('Yo:${game.yo}');
@@ -348,31 +425,10 @@ class CrapsTableUI extends h2d.Object {
 	function drawDice(cx:Float):Void {
 		dice.clear();
 		if (lastRoll == null) return;
-		var size = 28.0, gap = 10.0;
-		drawDie(cx - size - gap / 2, 132, size, lastRoll.die1);
-		drawDie(cx + gap / 2, 132, size, lastRoll.die2);
+		// Beside the menu (170 wide), which would cover them in the middle.
+		var size = 28.0, gap = 10.0, right = cx - 85 - 28;
+		Dice.draw(dice, right - 2 * size - gap, 148, size, lastRoll.die1);
+		Dice.draw(dice, right - size, 148, size, lastRoll.die2);
 	}
 
-	function drawDie(x:Float, y:Float, size:Float, value:Int):Void {
-		dice.beginFill(0xF4EFE0, 1);
-		dice.lineStyle(1, 0x1A1622, 1);
-		dice.drawRect(Math.round(x), Math.round(y), size, size);
-		dice.endFill();
-		dice.lineStyle();
-		dice.beginFill(0x1A1622, 1);
-		for (p in pips(value)) dice.drawCircle(x + size * p.fx, y + size * p.fy, size * .08);
-		dice.endFill();
-	}
-
-	static function pips(value:Int):Array<{fx:Float, fy:Float}> {
-		return switch value {
-			case 1: [{fx: .5, fy: .5}];
-			case 2: [{fx: .25, fy: .25}, {fx: .75, fy: .75}];
-			case 3: [{fx: .25, fy: .25}, {fx: .5, fy: .5}, {fx: .75, fy: .75}];
-			case 4: [{fx: .25, fy: .25}, {fx: .75, fy: .25}, {fx: .25, fy: .75}, {fx: .75, fy: .75}];
-			case 5: [{fx: .25, fy: .25}, {fx: .75, fy: .25}, {fx: .5, fy: .5}, {fx: .25, fy: .75}, {fx: .75, fy: .75}];
-			case 6: [{fx: .25, fy: .2}, {fx: .75, fy: .2}, {fx: .25, fy: .5}, {fx: .75, fy: .5}, {fx: .25, fy: .8}, {fx: .75, fy: .8}];
-			default: [];
-		}
-	}
 }

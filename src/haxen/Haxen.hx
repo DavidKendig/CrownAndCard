@@ -17,6 +17,7 @@ import world.GuestRounds;
 import world.HouseWindows;
 import world.Level;
 import world.MapData;
+import world.SecretRooms;
 
 private enum Tool {
 	Select;
@@ -122,6 +123,9 @@ class Haxen {
 	var snap = 0.1;
 	var problems:Array<Problem> = [];
 	var drag:Null<Drag> = null;
+
+	/** The mouse button that began it, and that ends it. **/
+	var dragButton = 0;
 	var dragStart:Null<Moment> = null;
 
 	/** The pictures on the prop being dragged: they go where it goes. **/
@@ -299,9 +303,10 @@ class Haxen {
 					refreshDoc();
 					message('Imported "${m.name}". Save it to keep it.');
 				} catch (e:Dynamic) message('That file isn\'t a map: $e', true);
-				file.value = "";
 			};
 			reader.readAsText(file.files[0]);
+			// Emptied right away: the same file picked again is only news to an empty one.
+			file.value = "";
 		};
 		click("undo", undo);
 		click("redo", redo);
@@ -325,13 +330,15 @@ class Haxen {
 		store.list((names, _) -> {
 			if (name != savedAs && names.indexOf(name) >= 0 && !Browser.window.confirm('A map called "$name" already exists. Replace it?')) return;
 			if (map.name != name) change(() -> map.name = name);
-			store.save(name, fileText(), error -> {
+			var text = fileText();
+			store.save(name, text, error -> {
 				if (error != null) {
 					message('Couldn\'t save: $error.', true);
 					return;
 				}
+				// The launcher takes a moment, and the map may have changed since.
 				savedAs = name;
-				dirty = false;
+				dirty = fileText() != text;
 				refreshDoc();
 				refreshMapPanel();
 				var errors = [for (p in problems) if (p.error) p].length;
@@ -357,7 +364,7 @@ class Haxen {
 	}
 
 	function playtest():Void {
-		problems = MapData.check(map, Pictures.FILES);
+		problems = checked();
 		refreshProblems();
 		if (MapData.hasErrors(problems)) {
 			message("Fix the problems listed on the right before play testing.", true);
@@ -496,6 +503,12 @@ class Haxen {
 	}
 
 	function onDown(e:MouseEvent):Void {
+		if (drag != null) {
+			// Another button can't take over: the stroke so far would stay without an undo step.
+			if (e.button != dragButton) return;
+			onUp(e); // it was let go where the page couldn't see it
+		}
+		dragButton = e.button;
 		var x = worldX(e.offsetX), y = worldY(e.offsetY);
 		if (e.button == 1 || e.button == 2 || spaceDown) {
 			drag = Pan(e.clientX, e.clientY, viewX, viewY);
@@ -575,6 +588,10 @@ class Haxen {
 			case FixtureTool:
 				place(() -> {
 					var f:FixtureDef = {type: fixtureType, x: snapped(x), y: snapped(y)};
+					if (onMeters(fixtureType)) {
+						f.x = Math.round(x);
+						f.y = Math.round(y);
+					}
 					if (fixtureType == "gameTable") f.game = fixtureGame;
 					Floors.stand(f, Plan.footing(map, storey, fixtureType, x, y));
 					map.fixtures.push(f);
@@ -636,6 +653,7 @@ class Haxen {
 	}
 
 	function onUp(e:MouseEvent):Void {
+		if (e.button != dragButton) return;
 		switch drag {
 			case null:
 				return;
@@ -690,6 +708,11 @@ class Haxen {
 				e.preventDefault();
 				return;
 			}
+			// The map is out of reach behind the list of maps.
+			if (e.key != "Escape" && doc.getElementById("modal").className == "open") {
+				if (ctrl && ["z", "y", "o", "d"].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+				return;
+			}
 			if (ctrl) {
 				switch e.key.toLowerCase() {
 					case "z": e.shiftKey ? redo() : undo();
@@ -731,7 +754,7 @@ class Haxen {
 			if (e.key == "-") zoomBy(1 / 1.25);
 			if (StringTools.startsWith(e.key, "Arrow") && sel != null) {
 				var step = (snap > 0 ? snap : .05) * (e.shiftKey ? 10 : 1);
-				if (windowPicked(sel)) step = Math.max(1, Math.round(step)); // Windows go on whole meters.
+				if (metersPicked(sel)) step = Math.max(1, Math.round(step));
 				var p = position(sel);
 				var dx = e.key == "ArrowLeft" ? -step : e.key == "ArrowRight" ? step : 0;
 				var dy = e.key == "ArrowDown" ? -step : e.key == "ArrowUp" ? step : 0;
@@ -747,6 +770,8 @@ class Haxen {
 			for (t in TOOLS) if (e.key.toUpperCase() == t.key) setTool(t.tool);
 		});
 		Browser.window.addEventListener("keyup", (e:KeyboardEvent) -> if (e.key == " ") spaceDown = false);
+		// The page isn't told when it's let go in another window.
+		Browser.window.addEventListener("blur", () -> spaceDown = false);
 	}
 
 	function zoomBy(f:Float):Void {
@@ -924,17 +949,23 @@ class Haxen {
 	**/
 	function settle(s:Sel, x:Float, y:Float):Void switch s {
 		case SPicture(i): Pictures.settle(map, map.decals[i]);
-		case SFixture(i) if (windowPicked(s)):
-			map.fixtures[i].x = Math.round(map.fixtures[i].x);
-			map.fixtures[i].y = Math.round(map.fixtures[i].y);
-		case SFixture(i): Plan.restand(map, storey, map.fixtures[i], x, y, map.fixtures[i].type);
+		case SFixture(i):
+			var f = map.fixtures[i];
+			if (onMeters(f.type)) {
+				f.x = Math.round(f.x);
+				f.y = Math.round(f.y);
+			}
+			if (f.type != "window") Plan.restand(map, storey, f, x, y, f.type);
 		case SGuest(i): Plan.restand(map, storey, map.guests[i], x, y);
 		case SStart: Plan.restand(map, storey, map.start, x, y);
 		default:
 	}
 
-	function windowPicked(s:Sel):Bool return switch s {
-		case SFixture(i): map.fixtures[i].type == "window";
+	/** Windows and dumbwaiters fit the walls round them, so they go on whole meters. **/
+	static inline function onMeters(type:String):Bool return type == "window" || type == "dumbwaiter";
+
+	function metersPicked(s:Sel):Bool return switch s {
+		case SFixture(i): onMeters(map.fixtures[i].type);
 		default: false;
 	}
 
@@ -1578,7 +1609,19 @@ class Haxen {
 			Browser.window.setTimeout(refreshRooms, 0);
 		}
 		text(box, "Key", room.key, v -> renameKey(room, v));
-		text(box, "Name", room.name, v -> set(s -> s.name = v));
+		var secret = secretOf(room.key);
+		text(box, "Name", room.name, v -> {
+			set(s -> s.name = v);
+			if (secret != null) secret.name = v;
+		});
+		if (secret != null) {
+			pick(box, "What's in it", [for (t in SecretRooms.TYPES) t.id], secret.type, v -> secret.type = v, [for (t in SecretRooms.TYPES) t.label]);
+			num(box, "Its wall, x from", secret.wall.x0, v -> secret.wall.x0 = Math.round(v), 1);
+			num(box, "x to", secret.wall.x1, v -> secret.wall.x1 = Math.round(v), 1);
+			num(box, "y from", secret.wall.y0, v -> secret.wall.y0 = Math.round(v), 1);
+			num(box, "y to", secret.wall.y1, v -> secret.wall.y1 = Math.round(v), 1);
+			hint(box, "A secret room. What's in it brings its own surfaces, lights and furniture, so the surfaces and the shade below don't show in the game. Its wall is glass or solid: see the map panel.");
+		}
 		num(box, "Floor (m)", room.floorZ, v -> set(s -> {
 			s.floorZ = v;
 			if (!here && others.length == 0) madeOn.set(s.key, storey);
@@ -1594,6 +1637,10 @@ class Haxen {
 			: 'On ${floorNames(others)}. Painting with it here makes a copy at this floor\'s height.');
 	}
 
+	/** What makes a room a secret one, or null for the others. **/
+	function secretOf(key:String):Null<SecretRoomDef>
+		return map.secretRooms == null ? null : Lambda.find(map.secretRooms, s -> s.key == key);
+
 	function renameKey(room:SectorDef, v:String):Void {
 		if (v.length != 1 || v == WALL) {
 			message("A room's key is a single character other than #.", true);
@@ -1607,6 +1654,8 @@ class Haxen {
 		eachPlan(rows -> [for (r in rows) r.split(old).join(v)]);
 		if (madeOn.exists(old)) madeOn.set(v, madeOn.get(old));
 		madeOn.remove(old);
+		var secret = secretOf(old);
+		if (secret != null) secret.key = v;
 		room.key = v;
 		paintKey = v;
 		refreshRooms();
@@ -1632,6 +1681,7 @@ class Haxen {
 		change(() -> {
 			eachPlan(rows -> [for (r in rows) r.split(s.key).join(WALL)]);
 			map.sectors.splice(idx, 1);
+			if (map.secretRooms != null) map.secretRooms = map.secretRooms.filter(r -> r.key != s.key);
 		});
 		paintKey = WALL;
 		refreshRooms();
@@ -1643,6 +1693,11 @@ class Haxen {
 		var box = doc.getElementById("mapedit");
 		box.innerHTML = "";
 		text(box, "Name", map.name, v -> map.name = StringTools.trim(v));
+		if (map.secretRooms != null && map.secretRooms.length > 0) {
+			pick(box, "Secret walls", [SecretRooms.CLEAR, SecretRooms.SOLID], map.secretWalls == null ? SecretRooms.SOLID : map.secretWalls, v -> map.secretWalls = v,
+				["Glass, for testing", "Solid, for players"]);
+			hint(box, "Glass shows the secret rooms and lets anyone walk in through it. Solid hides them.");
+		}
 		var w = doc.createInputElement(), h = doc.createInputElement();
 		for (i in [w, h]) {
 			i.type = "number";
@@ -1688,11 +1743,14 @@ class Haxen {
 
 	// --- Problems ---
 
+	function checked():Array<Problem>
+		return try MapData.check(map, Pictures.FILES) catch (e:Dynamic) [{error: true, message: 'The map can\'t be built: $e'}];
+
 	function scheduleCheck():Void {
 		if (checkTimer >= 0) Browser.window.clearTimeout(checkTimer);
 		checkTimer = Browser.window.setTimeout(() -> {
 			checkTimer = -1;
-			problems = try MapData.check(map, Pictures.FILES) catch (e:Dynamic) [{error: true, message: 'The map can\'t be built: $e'}];
+			problems = checked();
 			refreshProblems();
 			invalidate();
 		}, 250);
@@ -1856,6 +1914,12 @@ class Haxen {
 			var k = cellKey(cx, cy);
 			if (k != cellKey(cx + 1, cy)) line(screenX(cx + 1), screenY(cy), screenX(cx + 1), screenY(cy + 1));
 			if (k != cellKey(cx, cy + 1)) line(screenX(cx), screenY(cy + 1), screenX(cx + 1), screenY(cy + 1));
+		}
+		// The secret rooms' walls.
+		if (map.secretRooms != null) for (s in map.secretRooms) if (MapData.secretStorey(map, s) == storey) {
+			ctx.strokeStyle = "rgba(120,200,255,.9)";
+			ctx.lineWidth = 3;
+			ctx.strokeRect(screenX(s.wall.x0), screenY(s.wall.y1), (s.wall.x1 - s.wall.x0) * zoom, (s.wall.y1 - s.wall.y0) * zoom);
 		}
 		// Room names at each room's middle.
 		if (zoom >= 8) {

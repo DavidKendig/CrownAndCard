@@ -6,6 +6,19 @@ import cards.Suit;
 
 /** Simple heuristic Euchre: count bower and trump strength to bid, follow suit to win cheaply or duck. **/
 class EuchreAi {
+	/**
+		How strong a hand has to be, by who picks up the turned card: the
+		dealer, the dealer's partner, or somebody handing it to the other side.
+		From 60,000 hands of these players against one another: at these
+		strengths the makers score about as much as they lose by being euchred,
+		and from `ALONE` a partner takes away more points than he brings.
+	**/
+	static inline var ORDER_UP_DEALER = 7.0;
+	static inline var ORDER_UP_PARTNER = 5.0;
+	static inline var ORDER_UP_AGAINST = 8.5;
+	static inline var NAME_TRUMP = 7.5;
+	static inline var ALONE = 12.0;
+
 	static function strength(hand:Array<Card>, suit:Suit):Float {
 		var score = 0.0;
 		for (c in hand) {
@@ -23,7 +36,7 @@ class EuchreAi {
 		var hand = game.hands[seat].copy();
 		if (seat == game.dealer) hand.push(game.turnUp);
 		var s = strength(hand, game.turnUp.suit);
-		return s >= (seat == game.dealer ? 2.5 : 3);
+		return s >= (seat == game.dealer ? ORDER_UP_DEALER : seat == Euchre.partnerOf(game.dealer) ? ORDER_UP_PARTNER : ORDER_UP_AGAINST);
 	}
 
 	/** The best suit to name (never the turned-down one), or null to pass. **/
@@ -38,10 +51,10 @@ class EuchreAi {
 			}
 		}
 		if (game.mustCallTrump) return best;
-		return bestScore >= 3 ? best : null;
+		return bestScore >= NAME_TRUMP ? best : null;
 	}
 
-	public static function shouldGoAlone(hand:Array<Card>, suit:Suit):Bool return strength(hand, suit) >= 6;
+	public static function shouldGoAlone(hand:Array<Card>, suit:Suit):Bool return strength(hand, suit) >= ALONE;
 
 	/** The dealer's weakest card, to discard after picking up the turned-up card. **/
 	public static function discard(game:Euchre):Card {

@@ -52,6 +52,26 @@ class ParlourTest extends utest.Test {
 		Assert.isTrue(g.out[0]);
 	}
 
+	function testSlappingYourOwnCardWithYourLastOneIsNotTheEnd() {
+		var g = Slapjack.fromPiles([h("5s 9c 3d"), h("4h")], rng("sj-own"));
+		g.flip(); // 5s
+		g.flip(); // 4h, seat 1's last
+		g.flip(); // 9c
+		Assert.same(Penalty(0), g.slap(0)); // the 3d goes under the pile, and now no one has a card to turn
+		Assert.equals(0, g.center.length);
+		Assert.equals(4, g.count(0) + g.count(1));
+		g.flip();
+		Assert.equals(1, g.center.length);
+	}
+
+	function testSlappingYourOwnCardWithYourLastOneLeavesALastChance() {
+		var g = Slapjack.fromPiles([h("9c 3d"), h("4h 5h"), h("6h 7h")], rng("sj-own-3"));
+		g.flip();
+		g.slap(0);
+		Assert.equals(0, g.count(0));
+		Assert.isTrue(g.lastChance[0]);
+	}
+
 	function testSlapjackGameEnds() {
 		var r = rng("sj-sim");
 		var g = new Slapjack(3, r);
@@ -133,6 +153,21 @@ class ParlourTest extends utest.Test {
 		Assert.equals("Kc", g.stacks[0][1].code);
 	}
 
+	function testTheWinnersOwnCardsGoUnderFirst() {
+		var g = War.fromStacks(h("3c 2d"), h("Kh 3s"), rng("war-order"));
+		g.battle();
+		Assert.equals("3s Kh 3c", [for (c in g.stacks[1]) c.code].join(" "));
+	}
+
+	function testEveryWarEnds() {
+		for (n in 0...100) {
+			var g = new War(rng('war-sim/$n'));
+			while (g.winner < 0 && g.battles < 10000) g.battle();
+			Assert.isTrue(g.winner >= 0);
+			Assert.equals(52, g.stacks[g.winner].length);
+		}
+	}
+
 	function testWarPutsOneDownOneUp() {
 		var g = War.fromStacks(h("9c 2d Ac 5s"), h("9h 3s Kd 6h"), rng("war-2"));
 		var b = g.battle();
@@ -212,5 +247,7 @@ class ParlourTest extends utest.Test {
 		g.tableau[1].push({card: Card.parse("2s"), up: true});
 		Assert.equals(0, g.foundationFor(Tableau(0)));
 		Assert.equals(-1, g.foundationFor(Tableau(1)));
+		// An ace that's up already has nowhere better to go.
+		Assert.equals(-1, g.foundationFor(Foundation(0)));
 	}
 }

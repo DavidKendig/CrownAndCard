@@ -26,7 +26,7 @@ See [CAST.md](CAST.md) for the new player, female guest, male/female staff, firs
 
 `art.SpriteArt` trims each equal-width source cell, uses a common scale, centers and grounds each silhouette, samples with nearest-neighbor to 48x112 per guest / 96x72 per prop, and maps RGB to the master palette while reserving zero for transparency. Alpha below 128 is discarded. The original PNG alpha is preserved on disk. Textures use the existing eight-angle billboard, shade LUT and nearest filtering. PNGs are embedded by the web build; no separate resource server is required.
 
-At a render resolution of 720 lines every sheet is imported twice as fine (`render.Resolution`). The walks and the legionnaire are made in the game's pixels already (`tools/build_walk.py`, `tools/build_legionnaire.py`), so each has a second sheet for that, named `_2x`. The player's hand comes in the frame's own pixels: `player_hands_480.png` and `player_hands_720.png`, both from `tools/build_hand.py`.
+At a render resolution of 720 lines every sheet is imported twice as fine (`render.Resolution`). The walks and [Claude](claude/) are made in the game's pixels already (`tools/build_walk.py`, `tools/build_claude.py`), so each has a second sheet for that, named `_2x`. The player's hand comes in the frame's own pixels: `player_hands_480.png` and `player_hands_720.png`, both from `tools/build_hand.py`.
 
 Run `haxe tests-sprites.hxml` to validate the assets and importer.
 

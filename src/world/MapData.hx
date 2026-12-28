@@ -41,6 +41,21 @@ typedef StoreyDef = {
 	@:optional var z:Float;
 }
 
+/** A room that hides behind a wall, and what's in it (world.SecretRooms). **/
+typedef SecretRoomDef = {
+	/** What it's called, in place of its room's own name. **/
+	var name:String;
+
+	/** The key of the room. Its size and heights come from there; the type brings its surfaces. **/
+	var key:String;
+
+	/** What's in it: one of `SecretRooms.TYPES`. **/
+	var type:String;
+
+	/** The stretch of wall between it and the rest of the house, in whole cells, solid in the plan. While `secretWalls` is "clear" there's an opening here with glass in it. **/
+	var wall:{x0:Int, y0:Int, x1:Int, y1:Int};
+}
+
 /** A flat picture on a wall or the floor (art.DecalArt lists the art). **/
 typedef DecalDef = {
 	var art:String;
@@ -155,6 +170,10 @@ typedef MapFile = {
 	var chandeliers:Array<ChandelierDef>;
 	@:optional var storeys:Array<StoreyDef>;
 	@:optional var decals:Array<DecalDef>;
+	@:optional var secretRooms:Array<SecretRoomDef>;
+
+	/** "clear": the secret rooms' walls are glass that people walk through, for trying them out. "solid" (also when unset): nobody can tell they're there. **/
+	@:optional var secretWalls:String;
 }
 
 /** A prop's shape, as Haxen offers it. **/
@@ -268,12 +287,12 @@ class MapData {
 	public static final ARTS = [
 		"security_black", "security_white", "party_chair", "chef", "bartender", "salon-singer",
 		"masked_guest", "female_guest", "male_staff", "female_staff", "male_guest_seated", "female_guest_seated", "male_guest_walk",
-		"female_guest_walk", "hooded_keeper", "player", "legionnaire", "legionnaire_seated", "legionnaire_walk", "statue_lady",
+		"female_guest_walk", "hooded_keeper", "player", "legionnaire", "legionnaire_seated", "legionnaire_walk", "legionnaire_talk", "statue_lady",
 		"statue_gentleman", "statue_keeper"
-	].concat(Masquerade.SHEETS);
+	].concat(Masquerade.SHEETS).concat(Staff.SHEETS);
 
 	/** Art with standing, walking and seated sheets (art.SpriteArt.sheetFor). **/
-	public static final ROUNDS = ["legionnaire"].concat(Masquerade.GUESTS);
+	public static final ROUNDS = ["legionnaire"].concat(Masquerade.GUESTS).concat(Staff.ALL);
 
 	/** The file under res/manor, without ".png", for a picture's name. **/
 	public static function pictureFile(art:String):String {
@@ -336,6 +355,8 @@ class MapData {
 			storey;
 		}];
 		if (Reflect.hasField(raw, "decals")) map.decals = [for (d in list(raw, "decals")) decal(d)];
+		if (Reflect.hasField(raw, "secretRooms")) map.secretRooms = [for (s in list(raw, "secretRooms")) secretRoom(s)];
+		if (Reflect.hasField(raw, "secretWalls")) map.secretWalls = str(raw, "secretWalls", SecretRooms.SOLID);
 		var floors = list(raw, "floors");
 		if (floors.length > 0) fromFloors(raw, floors, map);
 		// Its one-floor maps can have cells open to a floor below that isn't there, which are walls. In other maps "." can be a room.
@@ -538,7 +559,8 @@ class MapData {
 				}
 			}
 		}
-		if (out.length > 0) return out;
+		checkSecretRooms(map, error, warn);
+		if (out.length > 0 && hasErrors(out)) return out;
 		// Build the level to check positions against the real collision.
 		var level = new Level(map);
 		function on(x:Float, y:Float, z:Null<Float>) return storeyOf(map, x, y, z == null ? 0 : z);
@@ -547,7 +569,9 @@ class MapData {
 		// the height of the feet makes those solid, and the player can walk away from them.
 		function crowded() return level.map.blocked(s.x, s.y, 0.25, level.startFeetZ());
 		if (level.startRoom() == null) error("The player starts inside a wall or outside the map.", s.x, s.y, on(s.x, s.y, s.z));
-		else if (s.z != null && s.z != 0 ? crowded() : level.map.blocked(s.x, s.y, 0.25) && (map.storeys == null || crowded()))
+		// Someone who's all the way inside something, such as stairs under a low ceiling, could walk on through every wall.
+		else if (s.z != null && s.z != 0 ? crowded() : level.map.blocked(s.x, s.y, 0.25) && (map.storeys == null || crowded())
+			|| level.map.penetration(s.x, s.y, 0.25, level.startFeetZ()) >= 0.25)
 			error("The player starts inside a prop or fixture.", s.x, s.y, on(s.x, s.y, s.z));
 		for (f in map.fixtures) {
 			var kind = Fixtures.get(f.type), storey = on(f.x, f.y, f.z);
@@ -559,6 +583,7 @@ class MapData {
 					warn("A window won't show: it needs an outside wall with open ground behind it, and a room at least 6 m high whose walls aren't glass or open and whose floor isn't more than 1 m below the ground.", f.x, f.y);
 			}
 			else if (level.roomOf(f) == null) warn('${kind.label} sits in a wall.', f.x, f.y, storey);
+			else if (f.type == "dumbwaiter") for (w in shaftProblems(level, f)) warn(w, f.x, f.y, storey);
 			if (f.type == "gameTable" && GameTables.get(f.game) == null) error('A game table has no known game ("${f.game}").', f.x, f.y, storey);
 		}
 		for (g in map.guests) {
@@ -566,7 +591,7 @@ class MapData {
 			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y, storey);
 			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y, storey);
 			else if (g.stops != null) {
-				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put. Choose legionnaire or a standing masquerade guest for rounds.', g.x, g.y, storey);
+				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put. Choose legionnaire, a standing masquerade guest or a staff variant for rounds.', g.x, g.y, storey);
 				else {
 					var p = GuestRounds.problem(level.map, g);
 					if (p != null) warn(p.text, p.x, p.y, storey);
@@ -603,6 +628,89 @@ class MapData {
 		var dark = StormLight.leftOut(level.map);
 		if (dark.length > 0) warn('Lightning shines in through ${StormLight.MAX_OPENINGS} glass walls, open sides and rows of windows at most. Left out: ${dark.join(", ")}.');
 		return out;
+	}
+
+	/** What's wrong with a dumbwaiter's shaft (world.Dumbwaiter). **/
+	static function shaftProblems(level:Level, f:FixtureDef):Array<String> {
+		var car = Lambda.find(level.dumbwaiters, d -> d.x == f.x && d.y == f.y), map = level.map, out = [];
+		if (car == null) return ["The dumbwaiter has nowhere to stop: it needs a shaft 2 x 2 m, with rooms right against its south or east side."];
+		if (f.x != Math.round(f.x) || f.y != Math.round(f.y)) out.push("The dumbwaiter stands crooked in its shaft: its anchor has to be on whole meters.");
+		var x = Math.round(f.x), y = Math.round(f.y), shaft = map.roomAt(f.x, f.y, car.landings[0].floor + .1);
+		function say(text:String) if (out.indexOf(text) < 0) out.push(text);
+		// The car moves in one room: riders would walk out of it anywhere else.
+		var whole = shaft.ceilZ >= car.landings[car.landings.length - 1].floor + Dumbwaiter.TALL - .001;
+		for (i in [-1, 0]) for (j in [-2, -1, 0, 1]) for (c in [{x: x + i, y: y + j}, {x: x + j, y: y + i}])
+			if ((map.stackAt(c.x, c.y).indexOf(shaft) >= 0) != (j == -1 || j == 0)) whole = false;
+		if (!whole) say("The dumbwaiter's shaft has to be one room, 2 x 2 m and as tall as the whole ride, painted on the lowest floor only.");
+		for (i in [-1, 0]) for (side in [{x: x + i, y: y - 2, name: "south"}, {x: x + 1, y: y + i, name: "east"}, {x: x + i, y: y + 1, name: "north"}, {x: x - 2, y: y + i, name: "west"}])
+			for (s in map.stackAt(side.x, side.y)) if (s != shaft && s.floorZ < shaft.ceilZ && s.ceilZ > shaft.floorZ) {
+				if (side.name == "north" || side.name == "west") say('The dumbwaiter\'s shaft is open to ${s.name}: it needs a wall on its ${side.name} side.');
+				else if (!Lambda.exists(car.landings, l -> (l.side == South) == (side.name == "south") && l.floor == s.floorZ)) {
+					var low = s.ceilZ - s.floorZ < Dumbwaiter.TALL - .001 || shaft.ceilZ - s.floorZ < Dumbwaiter.TALL - .001 || shaft.floorZ > s.floorZ;
+					say('The dumbwaiter doesn\'t stop at ${s.name}: ' + (low ? 'its shaft and that room both have to reach ${Dumbwaiter.TALL} m above the floor there.'
+						: "the opening has to be 2 m wide, like the shaft."));
+				}
+			}
+		for (l in car.landings) for (far in [.35, .7, 1.05]) for (along in [-.5, 0, .5]) {
+			var p = car.before(l, far, along);
+			if (map.blocked(p.x, p.y, GridMap.WALKER, l.floor)) say('Something is in the way at ${l.room}: keep 1 m clear in front of the dumbwaiter\'s hatch, as wide as the shaft.');
+		}
+		for (l in car.landings) if (l.secret && !Lambda.exists(car.landings, o -> !o.secret && Math.abs(o.floor - l.floor) < GridMap.STEP))
+			say('The dumbwaiter can\'t open ${l.room}: riders only find a secret hatch on a floor where it stops at an ordinary room too.');
+		return out;
+	}
+
+	/** Secret rooms need a room, a known type, and a wall that's solid on their storey. Without those the map still loads: the room is left out, blank or shut. **/
+	static function checkSecretRooms(map:MapFile, error:(String, ?Float, ?Float, ?Int) -> Void, warn:(String, ?Float, ?Float, ?Int) -> Void):Void {
+		if (map.secretWalls != null && map.secretWalls != SecretRooms.CLEAR && map.secretWalls != SecretRooms.SOLID)
+			error('The secret rooms\' walls are "${map.secretWalls}". They can be "${SecretRooms.CLEAR}" or "${SecretRooms.SOLID}".');
+		if (map.secretRooms == null) return;
+		var seen = [];
+		for (s in map.secretRooms) {
+			var storey = secretStorey(map, s), w = s.wall;
+			if (seen.indexOf(s.key) >= 0) error('${s.name}: another secret room already uses the room "${s.key}".');
+			seen.push(s.key);
+			if (storey < 0) {
+				warn('${s.name} is left out: nothing is painted with its room, "${s.key}".');
+				continue;
+			}
+			if (!SecretRooms.exists(s.type)) warn('${s.name} is of an unknown type ("${s.type}"), so it\'s left blank.', w.x0 + .5, w.y0 + .5, storey);
+			if (!secretWallStands(map, s)) warn('${s.name} has no glass wall: the cells for it have to be wall on its own floor.', w.x0 + .5, w.y0 + .5, storey);
+			else secretWallPlace(map, s, storey, text -> warn(text, w.x0 + .5, w.y0 + .5, storey));
+		}
+	}
+
+	/** A glass wall opens into its room, and nothing from another floor rises through it. **/
+	static function secretWallPlace(map:MapFile, s:SecretRoomDef, storey:Int, warn:String->Void):Void {
+		var plans = [map.rows].concat(map.storeys == null ? [] : [for (p in map.storeys) p.rows]), w = s.wall, beside = false;
+		var rooms = [for (r in map.sectors) r.key => r], own = rooms.get(s.key), through:Null<SectorDef> = null;
+		function keyAt(plan:Array<String>, cx:Int, cy:Int) return cy < 0 || cy >= plan.length ? WALL : plan[plan.length - 1 - cy].charAt(cx);
+		for (cy in w.y0...w.y1) for (cx in w.x0...w.x1) {
+			for (d in [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (keyAt(plans[storey], cx + d[0], cy + d[1]) == s.key) beside = true;
+			for (i => plan in plans) if (i != storey) {
+				var r = rooms.get(keyAt(plan, cx, cy));
+				if (r != null && own != null && r.floorZ < Math.min(own.ceilZ, own.floorZ + 3) && r.ceilZ > own.floorZ) through = r;
+			}
+		}
+		if (!beside) warn('The glass wall of ${s.name} isn\'t beside its room.');
+		if (through != null) warn('The glass wall of ${s.name} stands in ${through.name}, which rises through its floor there.');
+	}
+
+	/** Whether the cells of a secret room's wall are all wall on its storey, so that they can become glass. **/
+	public static function secretWallStands(map:MapFile, s:SecretRoomDef):Bool {
+		var storey = secretStorey(map, s), w = s.wall;
+		if (storey < 0) return false;
+		var rows = storey == 0 ? map.rows : map.storeys[storey - 1].rows;
+		if (w.x1 <= w.x0 || w.y1 <= w.y0 || w.x0 < 0 || w.y0 < 0 || w.x1 > rows[0].length || w.y1 > rows.length) return false;
+		for (cy in w.y0...w.y1) for (cx in w.x0...w.x1) if (rows[rows.length - 1 - cy].charAt(cx) != WALL) return false;
+		return true;
+	}
+
+	/** The storey a secret room is on: 0 for `rows`, then `storeys` counting from 1, or -1 when it isn't painted anywhere. **/
+	public static function secretStorey(map:MapFile, s:SecretRoomDef):Int {
+		var plans = [map.rows].concat(map.storeys == null ? [] : [for (p in map.storeys) p.rows]);
+		for (i => rows in plans) for (r in rows) if (r.indexOf(s.key) >= 0) return i;
+		return -1;
 	}
 
 	/** Where rooms on two storeys fill the same space. Each pair of rooms is named once. **/
@@ -698,6 +806,17 @@ class MapData {
 		var z = num(f, "z", 0);
 		if (z != 0) out.z = z;
 		return out;
+	}
+
+	static function secretRoom(s:Dynamic):SecretRoomDef {
+		var w = Reflect.field(s, "wall");
+		inline function cell(field:String) return Std.int(num(w, field, 0));
+		return {
+			name: str(s, "name", "Secret Room"),
+			key: str(s, "key", "?"),
+			type: str(s, "type", SecretRooms.BLANK),
+			wall: {x0: cell("x0"), y0: cell("y0"), x1: cell("x1"), y1: cell("y1")},
+		};
 	}
 
 	static function decal(d:Dynamic):DecalDef {

@@ -216,6 +216,166 @@ class NetPokerTest extends utest.Test {
 		Assert.equals("open", (host.seats[2].kind : String));
 	}
 
+	/** A host with a guest for each of `names`, all of them seated. **/
+	static function seated(names:Array<String>):{hub:LoopbackHub, host:PokerHost, links:Array<LoopbackLink>, guests:Array<PokerGuest>} {
+		var hub = new LoopbackHub(), host = new PokerHost(hub.join("Ada"), "Ada"), links = [for (n in names) hub.join(n)];
+		var guests = [for (l in links) new PokerGuest(l)];
+		hub.flush();
+		return {hub: hub, host: host, links: links, guests: guests};
+	}
+
+	/** Everyone checks or calls until `done`, or to the end of the hand. `folds` folds instead. **/
+	static function playOn(hub:LoopbackHub, host:PokerHost, guests:Array<PokerGuest>, ?done:Void->Bool, ?folds:PokerGuest):Void {
+		var guard = 0;
+		hub.flush();
+		while (host.stage != Stage.HandOver && !(done != null && done()) && guard++ < 2000) {
+			host.update(1.0);
+			if (host.stage == Stage.Playing && host.table.toAct == 0) host.act(host.table.legal(0).canCheck ? Check : Call);
+			for (g in guests) if (g.view != null && g.view.legal != null && g.view.stage == "playing")
+				g.act(g == folds ? Fold : g.view.legal.canCheck ? Check : Call);
+			hub.flush();
+		}
+	}
+
+	static function seatOf(host:PokerHost, link:LoopbackLink):Int return [for (s in host.seats) s.peer].indexOf(link.id);
+
+	function testGettingUpAfterFolding() {
+		var t = seated(["Bea", "Cy"]), host = t.host, cy = t.guests[1];
+		host.deal();
+		playOn(t.hub, host, t.guests, () -> host.table.seats[2].folded, cy);
+		Assert.equals(Stage.Playing, host.stage);
+		cy.leave();
+		t.hub.flush();
+		// Dot comes in. Cy's chair, chips and cards are part of the hand until it's over.
+		var dot = new PokerGuest(t.hub.join("Dot"));
+		t.hub.flush();
+		Assert.equals(3, dot.view.you);
+		Assert.equals("Cy", host.seats[2].name);
+		playOn(t.hub, host, [t.guests[0], dot]);
+		Assert.equals("ok", t.guests[0].audit);
+		Assert.equals("open", (host.seats[2].kind : String));
+		// She takes no part in a check of a hand she wasn't in, and keeps what she sat down with.
+		Assert.equals("", dot.audit);
+		Assert.isFalse(dot.wasDealt(host.hand));
+		Assert.isTrue(t.guests[0].wasDealt(host.hand));
+		Assert.same(["ok"], [for (c in host.checks) c]);
+		Assert.equals(1, host.viewFor(0).asked);
+		Assert.equals(NetPoker.STACK, host.seats[3].stack);
+	}
+
+	function testAGuestWithoutChipsSitsOut() {
+		var t = seated(["Bea", "Cy"]), host = t.host;
+		host.seats[2].stack = 0;
+		host.deal();
+		playOn(t.hub, host, t.guests);
+		Assert.equals("ok", t.guests[0].audit);
+		Assert.equals("", t.guests[1].audit);
+		Assert.isFalse(host.checks.exists(2));
+		t.guests[1].rebuy();
+		t.hub.flush();
+		Assert.equals(NetPoker.STACK, t.guests[1].view.seats[2].stack);
+	}
+
+	/** Out of chips, out of the door and back in during a hand: the new stack isn't part of it. **/
+	function testComingBackDuringAHandKeepsTheNewStack() {
+		var t = seated(["Bea", "Cy"]), host = t.host;
+		host.seats[2].stack = 0;
+		host.deal();
+		t.hub.flush();
+		t.guests[1].leave();
+		t.hub.flush();
+		t.links[1].send(Net.HOST, {t: "hello"});
+		playOn(t.hub, host, [t.guests[0]]);
+		Assert.equals(2, seatOf(host, t.links[1]));
+		Assert.equals(NetPoker.STACK, host.seats[2].stack);
+	}
+
+	function testBuyingBackInShowsAtOnce() {
+		var t = seated(["Bea"]), host = t.host;
+		host.seats[1].stack = NetPoker.BIG_BLIND;
+		var guard = 0;
+		// All in every hand, until she loses one.
+		while (host.seats[1].stack > 0 && guard++ < 200) {
+			host.seats[1].stack = NetPoker.BIG_BLIND;
+			host.deal();
+			playOn(t.hub, host, t.guests);
+			Assert.equals("ok", t.guests[0].audit);
+		}
+		Assert.equals(0, t.guests[0].view.seats[1].stack);
+		t.guests[0].rebuy();
+		t.hub.flush();
+		Assert.equals(NetPoker.STACK, t.guests[0].view.seats[1].stack);
+	}
+
+	function testSittingDownWhileTheSeedsComeIn() {
+		var t = seated(["Bea", "Cy"]), host = t.host;
+		host.deal();
+		Assert.equals(Stage.Seeding, host.stage);
+		// Dot is there before the others have sent theirs, so she's asked for one as well.
+		var link = t.hub.join("Dot"), dot = new PokerGuest(link);
+		@:privateAccess host.names.set(link.id, "Dot");
+		@:privateAccess host.seatPeer(link.id);
+		playOn(t.hub, host, t.guests.concat([dot]));
+		for (g in t.guests.concat([dot])) Assert.equals("ok", g.audit);
+		Assert.isFalse(host.table.seats[3].sittingOut);
+	}
+
+	function testEveryoneLeavesWhileTheSeedsComeIn() {
+		var t = seated(["Bea"]), host = t.host;
+		host.deal();
+		Assert.equals(Stage.Seeding, host.stage);
+		@:privateAccess host.syncPeers([{id: Net.HOST, name: "Ada"}]);
+		// Nobody is left to deal to: back to waiting for players.
+		Assert.equals(Stage.Lobby, host.stage);
+		Assert.isFalse(host.canDeal());
+		host.addHouse();
+		host.deal();
+		Assert.equals(Stage.Playing, host.stage);
+	}
+
+	/** Whoever sits down in a chair isn't shown the cards of the last one there, their chips, or their winnings as their own. **/
+	function testAChairIsNotThePlayerWhoSatInIt() {
+		var t = seated(["Bea", "Cy"]), host = t.host;
+		host.deal();
+		playOn(t.hub, host, t.guests, null, t.guests[0]); // so that Bea can't win
+		t.guests[1].leave();
+		t.guests[0].leave();
+		t.hub.flush();
+		var dot = new PokerGuest(t.hub.join("Dot"));
+		t.hub.flush();
+		var you:Int = dot.view.you, seat:Dynamic = dot.view.seats[you], results:Array<Dynamic> = dot.view.results;
+		Assert.equals(1, you);
+		Assert.equals(0, seat.cards.length);
+		Assert.equals(NetPoker.STACK, seat.stack);
+		for (r in results) {
+			Assert.isTrue(r.seat != you);
+			Assert.isTrue(r.name == "Ada" || r.name == "Cy");
+			Assert.equals(r.name == "Ada" ? 0 : -1, r.seat);
+		}
+	}
+
+	/** A table full of house players has room for a guest, but not in the middle of a hand. **/
+	function testWaitingForAHousePlayersChair() {
+		var t = seated(["Bea"]), host = t.host;
+		while (host.openCount() > 0) host.addHouse();
+		host.deal();
+		t.hub.flush();
+		Assert.equals(Stage.Playing, host.stage);
+		var links = [for (n in ["Dot", "Eve"]) t.hub.join(n)], guests = [for (l in links) new PokerGuest(l)];
+		t.hub.flush();
+		for (g in guests) {
+			Assert.isNull(g.view);
+			Assert.isNull(g.closed);
+		}
+		// Eve doesn't wait for it.
+		guests[1].leave();
+		playOn(t.hub, host, t.guests);
+		Assert.equals("ok", t.guests[0].audit);
+		Assert.notNull(guests[0].view);
+		Assert.equals(3, host.houseCount());
+		Assert.equals(-1, seatOf(host, links[1]));
+	}
+
 	function testSeatsAndLobby() {
 		var hub = new LoopbackHub();
 		var host = new PokerHost(hub.join("Ada"), "Ada");

@@ -23,7 +23,12 @@ class WalkthroughUI {
 	static final SPEEDS = [1.0, 2.0, 4.0];
 	static inline var WALK = 2.2;
 
-	final survey:Survey;
+	/** Where the floor plan's list of rooms starts, and how far apart its lines are. **/
+	static inline var LIST_Y = 24;
+
+	static inline var LIST_STEP = 15;
+
+	var survey:Survey;
 	final level:world.Level;
 	final player:PlayerController;
 	final root:h2d.Object;
@@ -47,6 +52,10 @@ class WalkthroughUI {
 	var speed = 0;
 	var storey = 0;
 	var selected = 0;
+
+	/** The first room of the list that shows. A longer list than fits scrolls, keeping the highlight in view. **/
+	var firstRow = 0;
+
 	var listed:Array<SurveyedRoom> = [];
 	var rows:Array<h2d.Text> = [];
 	var drawnStorey = -99;
@@ -58,6 +67,9 @@ class WalkthroughUI {
 	var seconds = 0.0;
 	var measured = false;
 	var measureCountdown = 0;
+
+	/** Puts another type in a secret room (world.SecretRooms) while its wall is glass. **/
+	public var onSwap:world.SecretRooms.SecretRoom->Void = _ -> {};
 
 	static final TINTS = [0x5E4A2C, 0x3F5A48, 0x4A4668, 0x6A3E3A, 0x3C5866, 0x5C5230, 0x553C5E, 0x3E5C36];
 
@@ -133,7 +145,7 @@ class WalkthroughUI {
 			return;
 		}
 		if (toggled) {
-			openPlan();
+			openPlan(pad);
 			updatePlan(w);
 			return;
 		}
@@ -141,11 +153,26 @@ class WalkthroughUI {
 		if (K.isPressed(K.G)) player.setGhost(!player.ghost);
 		if (K.isPressed(K.C)) crowd = !crowd;
 		if (K.isPressed(K.T)) reset();
+		var secret = secretHere();
+		if (secret != null && K.isPressed(K.N)) {
+			onSwap(secret);
+			// Other furniture, so other places to stand.
+			survey = new Survey(level);
+			measured = false;
+			drawnStorey = -99;
+		}
 		if (K.isPressed(K.V)) {
 			speed = (speed + 1) % SPEEDS.length;
 			apply();
 		}
 		drawHud(w);
+	}
+
+	/** The secret room the player is in or in front of, while secrets show. **/
+	function secretHere():Null<world.SecretRooms.SecretRoom> {
+		if (!level.secretsShow) return null;
+		var here = level.map.roomAt(player.x, player.y, player.feetZ), within = Lambda.find(level.secretRooms, r -> r.sectors.indexOf(here) >= 0);
+		return within != null ? within : Lambda.find(level.secretRooms, r -> r.near(player.x, player.y, player.feetZ, 3));
 	}
 
 	function drawHud(w:Int):Void {
@@ -158,7 +185,9 @@ class WalkthroughUI {
 			lines.push('${room.area} sq m of floor');
 			if (room.stations.length > 0)
 				lines.push('${room.stations.length} game table${room.stations.length == 1 ? "" : "s"}' + (room.gap == null ? "" : ', ${meters(room.gap)} apart or more'));
-		} else if (here != null) lines.push("a doorway");
+		} else if (here != null && !level.isShaft(here) && !level.hides(here)) lines.push("a doorway");
+		var secret = secretHere();
+		if (secret != null) lines.push('Secret room type: ${secret.type.label} (N: next)');
 		if (here != null) {
 			var side = survey.wallAhead(player.x, player.y, eye, player.yaw + Math.PI / 2) + survey.wallAhead(player.x, player.y, eye, player.yaw - Math.PI / 2);
 			lines.push('Wall ahead ${meters(survey.wallAhead(player.x, player.y, eye, player.yaw))}, side to side ${meters(side)}');
@@ -183,38 +212,43 @@ class WalkthroughUI {
 		TableKit.fitStrip(keysBack, keys, w / 2);
 	}
 
-	function openPlan():Void {
+	function openPlan(pad:hxd.Pad):Void {
 		planOpen = plan.visible = true;
 		// Drawn first, measured a frame later, so the plan doesn't wait for the walking distances.
 		measureCountdown = 2;
-		input.clear();
-		var here = map().roomAt(player.x, player.y, player.feetZ);
-		listStorey(here == null ? 0 : Survey.storeyOf(here.floorZ));
+		input.open(pad);
+		listStorey(storeyHere());
 		var room = survey.at(player.x, player.y, player.feetZ);
 		selected = Std.int(Math.max(0, listed.indexOf(room)));
 	}
 
 	inline function map():world.GridMap return level.map;
 
+	/** The floor the player is on. **/
+	function storeyHere():Int {
+		var here = map().roomAt(player.x, player.y, player.feetZ);
+		return here == null ? 0 : survey.storeyOf(level.isShaft(here) ? player.feetZ : here.floorZ);
+	}
+
 	function listStorey(s:Int):Void {
 		storey = s;
 		listed = survey.rooms.filter(r -> r.storey == s);
 		listed.sort((a, b) -> b.area - a.area);
-		selected = 0;
+		selected = firstRow = 0;
 		for (r in rows) r.remove();
 		rows = [for (_ in listed) TableKit.text(planList)];
 	}
 
 	function changeStorey(step:Int):Void {
 		var s = storey;
-		do s = s + step > 1 ? -1 : s + step < -1 ? 1 : s + step while (s != storey && !Lambda.exists(survey.rooms, r -> r.storey == s));
+		do s = s + step > survey.highest ? survey.lowest : s + step < survey.lowest ? survey.highest : s + step while (s != storey && !Lambda.exists(survey.rooms, r -> r.storey == s));
 		if (s != storey) listStorey(s);
 	}
 
 	/** Moves to a place on the plan's storey, if someone can stand there. **/
 	function jumpTo(x:Float, y:Float):Void {
 		var cx = Math.floor(x), cy = Math.floor(y), s = survey.sectorOn(cx, cy, storey);
-		if (s == null) return;
+		if (s == null || level.hides(s) || level.isShaft(s)) return;
 		var z = map().floorAt(x, y, s.floorZ);
 		if (map().blocked(x, y, PlayerController.RADIUS, z)) {
 			x = cx + .5;
@@ -260,14 +294,8 @@ class WalkthroughUI {
 			drawCells(w);
 		}
 		drawMarks();
-		planTitle.text = Survey.storeyName(storey).toUpperCase() + '   ${width} x ${height} m';
+		planTitle.text = survey.storeyName(storey).toUpperCase() + '   ${width} x ${height} m';
 		planTitle.setPosition(12, 7);
-		for (i in 0...listed.length) {
-			var t = rows[i], on = i == selected;
-			t.text = '${i + 1}  ${listed[i].name}';
-			t.textColor = on ? TableKit.GOLD : TableKit.CREAM;
-			t.setPosition(w - listW + (on ? 4 : 0), 24 + i * 15);
-		}
 		planDetail.text = listed.length == 0 ? "" : describe(listed[selected]);
 		planDetail.maxWidth = w - 24;
 		var go = "Up / Down room   Left / Right floor   Enter go there", rest = "click the plan to stand anywhere   Tab close";
@@ -277,6 +305,16 @@ class WalkthroughUI {
 		if (narrow) planKeys.text = go + "\n" + rest;
 		planKeys.setPosition(Math.round(w / 2), narrow ? 328 : 342);
 		planDetail.setPosition(12, narrow ? Math.min(296, 326 - planDetail.textHeight) : 300);
+		// The list ends where the description begins.
+		var fit = Std.int((planDetail.y + 2 - LIST_Y) / LIST_STEP);
+		firstRow = Std.int(Math.max(selected - fit + 1, Math.min(firstRow, selected)));
+		for (i in 0...listed.length) {
+			var t = rows[i], on = i == selected;
+			t.visible = i >= firstRow && i < firstRow + fit;
+			t.text = '${i + 1}  ${listed[i].name}';
+			t.textColor = on ? TableKit.GOLD : TableKit.CREAM;
+			t.setPosition(w - listW + (on ? 4 : 0), LIST_Y + (i - firstRow) * LIST_STEP);
+		}
 		planHit.setPosition(planX, planY);
 		planHit.width = width * scale;
 		planHit.height = height * scale;
@@ -308,7 +346,7 @@ class WalkthroughUI {
 				var next = -1;
 				if (cx < m.width) {
 					var s = survey.sectorOn(cx, cy, storey), r = survey.on(cx, cy, storey);
-					next = s == null ? -1 : r == null ? 0x8A7A58 : TINTS[listed.indexOf(r) % TINTS.length];
+					next = s == null || level.hides(s) ? -1 : r == null ? 0x8A7A58 : TINTS[listed.indexOf(r) % TINTS.length];
 				}
 				if (next == color) continue;
 				if (color >= 0) {
@@ -323,7 +361,7 @@ class WalkthroughUI {
 		// Furniture that's in the way, then game tables.
 		for (p in m.props) {
 			var base = p.baseZ == null ? 0. : p.baseZ, s = m.roomAt((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, base + .05);
-			if (p.solid == false || p.walkable == true || s == null || Survey.storeyOf(s.floorZ) != storey || base > s.floorZ + 1.5) continue;
+			if (p.solid == false || p.walkable == true || s == null || survey.storeyOf(s.floorZ) != storey || base > s.floorZ + 1.5 || level.hides(s)) continue;
 			g.beginFill(0x141826, .75);
 			rect(p.x0, p.y0, p.x1, p.y1);
 			g.endFill();
@@ -334,7 +372,7 @@ class WalkthroughUI {
 			g.endFill();
 		}
 		// Curved stairs, tread by tread.
-		if (storey >= 0) for (a in m.arcs) if (a.walkable == true) {
+		for (a in m.arcs) if (a.walkable == true && survey.touches(a, storey)) {
 			g.lineStyle(1, 0xD8C89A, .8);
 			var n = a.kind == "stair" ? 14 : 1;
 			for (i in 0...n + 1) {
@@ -361,6 +399,7 @@ class WalkthroughUI {
 			g.drawRect(planX + r.x0 * scale, planY + (m.height - r.y1) * scale, (r.x1 - r.x0) * scale, (r.y1 - r.y0) * scale);
 			g.lineStyle();
 		}
+		if (storey != storeyHere()) return;
 		var x = planX + player.x * scale, y = planY + (m.height - player.y) * scale, c = Math.cos(player.yaw), s = -Math.sin(player.yaw);
 		g.beginFill(0xFFFFFF, 1);
 		g.lineStyle(1, 0x000000, 1);

@@ -27,7 +27,10 @@ class BettingTray {
 	public function start(layout:BettingLayout):Array<Bet> {
 		if(locked || placed.length==0 || held.length>0)return [];
 		locked=true;
-		return [for(p in placed) {var b=layout.spots[p.spot].bet;{kind:b.kind,numbers:b.numbers.copy(),group:b.group,amount:p.amount};}];
+		// Chips put on one space in several goes are one bet: halved separately on a zero (La Partage), each odd one would lose its half Sovereign.
+		var spots:Array<Int>=[],amounts:Array<Int>=[];
+		for(p in placed) {var i=spots.indexOf(p.spot);if(i<0){spots.push(p.spot);amounts.push(p.amount);}else amounts[i]+=p.amount;}
+		return [for(i in 0...spots.length) {var b=layout.spots[spots[i]].bet;{kind:b.kind,numbers:b.numbers.copy(),group:b.group,amount:amounts[i]};}];
 	}
 	public function finish():Void {locked=false;clear();}
 }

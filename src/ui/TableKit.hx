@@ -74,7 +74,7 @@ class ChoiceRow extends h2d.Object {
 	public function set(options:Array<String>, ?usable:Array<Bool>):Void {
 		var on = usable == null ? [for (_ in options) true] : usable;
 		if (options.join("|") != labels.join("|") || on.join("|") != enabled.join("|")) {
-			var keep = selected < labels.length ? labels[selected] : null;
+			var keep = selected < labels.length ? labels[selected] : null, asMany = options.length == labels.length;
 			labels = options.copy();
 			enabled = on.copy();
 			for (t in texts) t.remove();
@@ -82,10 +82,13 @@ class ChoiceRow extends h2d.Object {
 			texts.resize(0);
 			hits.resize(0);
 			for (i in 0...labels.length) {
-				texts.push(TableKit.text(this));
+				var t = TableKit.text(this);
+				t.text = labels[i]; // layout() measures the words before anything draws them
+				texts.push(t);
 				var hit = new h2d.Interactive(10, 10, this);
 				hit.cursor = Button;
-				hit.onOver = hit.onMove = _ -> if (hover && enabled[i]) selected = i;
+				// Not onOver: a button that comes up under a resting mouse gets that too, and the next key would choose it.
+				hit.onMove = _ -> if (hover && enabled[i]) selected = i;
 				hit.onClick = _ -> if (enabled[i]) {
 					selected = i;
 					onChoose(i);
@@ -93,6 +96,8 @@ class ChoiceRow extends h2d.Object {
 				hits.push(hit);
 			}
 			var again = keep == null ? -1 : labels.indexOf(keep);
+			// "Raise to 4" that turned into "Raise to 6" is still the choice the player was on.
+			if (again < 0 && asMany && selected < labels.length && sameButForNumbers(keep, labels[selected])) again = selected;
 			selected = again >= 0 && enabled[again] ? again : first();
 		}
 	}
@@ -100,6 +105,13 @@ class ChoiceRow extends h2d.Object {
 	function first():Int {
 		for (i in 0...enabled.length) if (enabled[i]) return i;
 		return 0;
+	}
+
+	/** Two labels that say the same thing about different amounts. Labels that are only a number don't count. **/
+	public static function sameButForNumbers(a:Null<String>, b:Null<String>):Bool {
+		if (a == null || b == null) return false;
+		var words = ~/[0-9]+/g.replace(a, "#");
+		return words != "#" && words == ~/[0-9]+/g.replace(b, "#");
 	}
 
 	public function handle(input:MenuInput):Void {

@@ -30,11 +30,12 @@ class HeartsAi {
 		var last = game.trick.length == games.hearts.Hearts.SEATS - 1;
 		if (following.length > 0) {
 			var under = [for (c in following) if (c.rank < winning.card.rank) c];
+			if (led == Suit.Spades) for (c in under) if (c.rank == Card.QUEEN) return c; // safely dumped under the king or the ace
 			if (under.length > 0) return highest(under);
-			if (led == Suit.Spades && winning.card.rank < Card.QUEEN) {
-				for (c in following) if (c.rank == Card.QUEEN) return c; // safely dump the queen
-			}
-			return last ? highest(following) : lowest(following);
+			// Nothing ducks. The queen would most likely take the trick, and her own 13 points with it, so she stays home.
+			var others = [for (c in following) if (!(c.suit == Suit.Spades && c.rank == Card.QUEEN)) c];
+			if (others.length == 0) return following[0];
+			return last ? highest(others) : lowest(others);
 		}
 		var sorted = legal.copy();
 		sorted.sort((a, b) -> risk(b) - risk(a));

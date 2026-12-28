@@ -34,7 +34,13 @@ typedef Legal = {
 	var maxRaiseTo:Int;
 }
 
-typedef Payout = {seat:Int, amount:Int, hand:String};
+typedef Payout = {
+	seat:Int,
+	amount:Int,
+	hand:String,
+	/** Whether some of it comes from a pot divided with another player's equal hand. **/
+	?split:Bool,
+};
 
 class Seat {
 	public final name:String;
@@ -237,10 +243,16 @@ class PokerTable {
 		return {
 			canCheck: s.bet == currentBet,
 			toCall: Std.int(Math.min(currentBet - s.bet, s.stack)),
-			canRaise: s.canRaise && maxTo > currentBet,
+			canRaise: s.canRaise && maxTo > currentBet && answerable(seat),
 			minRaiseTo: Std.int(Math.min(minTo, maxTo)),
 			maxRaiseTo: maxTo,
 		};
+	}
+
+	/** Whether anyone else still has chips to answer a raise with. Against players who are all in there's nothing to raise for. **/
+	function answerable(seat:Int):Bool {
+		for (i in 0...seats.length) if (i != seat && seats[i].canAct) return true;
+		return false;
 	}
 
 	public function act(seat:Int, action:Action):Void {
@@ -289,7 +301,7 @@ class PokerTable {
 			awardUncontested();
 			return;
 		}
-		if (roundComplete()) endRound();
+		if (roundComplete() || !needsBetting()) endRound();
 		else toAct = next(from, o -> o.canAct && (!o.acted || o.bet < currentBet));
 	}
 
@@ -304,14 +316,10 @@ class PokerTable {
 		return true;
 	}
 
-	/** Betting only matters while two players can still act, or one faces a bet. **/
+	/** Betting only matters while two players can still act, or one faces a bet: chips somebody still in has put in, not the part of a blind they were short of. **/
 	function needsBetting():Bool {
-		var actors = 0, facing = false;
-		for (s in seats) if (s.canAct) {
-			actors++;
-			if (s.bet < currentBet) facing = true;
-		}
-		return actors >= 2 || facing;
+		var actors = [for (s in seats) if (s.canAct) s];
+		return actors.length >= 2 || (actors.length == 1 && Lambda.exists(seats, s -> s.live && s.bet > actors[0].bet));
 	}
 
 	function endRound():Void {
@@ -394,7 +402,7 @@ class PokerTable {
 			return;
 		}
 		if (phase == Drawing && drawer == seat) afterDraw(seat);
-		else if (phase == Betting && roundComplete()) endRound();
+		else if (phase == Betting && (roundComplete() || !needsBetting())) endRound();
 	}
 
 	function throwIn():Void {
@@ -414,8 +422,22 @@ class PokerTable {
 		closeHand();
 	}
 
+	/** Chips nobody matched were never at stake: they go back before the showdown, so they don't count as a pot won. **/
+	function returnUncalled():Void {
+		var top = 0, second = 0;
+		for (i in 1...seats.length) if (seats[i].total > seats[top].total) top = i;
+		for (i in 0...seats.length) if (i != top && seats[i].total > second) second = seats[i].total;
+		var s = seats[top], extra = s.total - second;
+		if (extra <= 0 || !s.live) return;
+		s.stack += extra;
+		s.total = second;
+		s.allIn = false;
+		PlayLog.by(s.name, 'takes back $extra that nobody called');
+	}
+
 	/** Splits the pot into main and side pots and pays the best hand in each. **/
 	function finish():Void {
+		returnUncalled();
 		// All-ins with betting done: deal out the rest of the board.
 		if (variant == Holdem) while (board.length < 5) {
 			draw();
@@ -423,33 +445,20 @@ class PokerTable {
 		}
 		showdown = true;
 		var scores = [for (s in seats) s.live ? HandEval.score(s.cards.concat(board)) : -1];
-		var won = [for (_ in seats) 0];
-		var levels = [];
-		for (s in seats) if (s.live && levels.indexOf(s.total) < 0) levels.push(s.total);
-		levels.sort((a, b) -> a - b);
-		var prev = 0;
-		for (li in 0...levels.length) {
-			var level = levels[li], amount = 0;
-			for (s in seats) amount += Std.int(Math.max(0, Math.min(s.total, level) - prev));
-			if (li == 0) amount += carried;
-			// Chips folded players put in above the top live level go to the last pot.
-			if (li == levels.length - 1) for (s in seats) if (s.total > level) amount += s.total - level;
-			var eligible = [for (i in 0...seats.length) if (seats[i].live && seats[i].total >= level) i];
-			var best = -1;
-			for (i in eligible) if (scores[i] > best) best = scores[i];
-			var winners = [for (i in eligible) if (scores[i] == best) i];
+		var won = [for (_ in seats) 0], split = [for (_ in seats) false];
+		for (pot in Pots.divide(seats, carried)) {
+			var winners = Pots.winners(pot, scores);
+			if (winners.length > 1) for (i in winners) split[i] = true;
 			// Odd chips go to the first winner clockwise from the button.
 			winners.sort((a, b) -> ((a - button - 1 + seats.length) % seats.length) - ((b - button - 1 + seats.length) % seats.length));
-			var share = Std.int(amount / winners.length), odd = amount - share * winners.length;
-			for (k in 0...winners.length) won[winners[k]] += share + (k < odd ? 1 : 0);
-			prev = level;
+			for (k => share in Pots.shares(pot.amount, winners)) won[winners[k]] += share;
 		}
 		if (variant == Holdem) PlayLog.note("Board: " + PlayLog.cards(board));
 		for (i in 0...seats.length) if (seats[i].live) PlayLog.by(seats[i].name, 'shows ${PlayLog.cards(seats[i].cards)}: ${HandEval.describe(scores[i])}');
 		results = [];
 		for (i in 0...seats.length) if (won[i] > 0) {
 			seats[i].stack += won[i];
-			results.push({seat: i, amount: won[i], hand: HandEval.describe(scores[i])});
+			results.push({seat: i, amount: won[i], hand: HandEval.describe(scores[i]), split: split[i]});
 			PlayLog.by(seats[i].name, 'wins ${won[i]}');
 		}
 		closeHand();

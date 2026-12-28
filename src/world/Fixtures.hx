@@ -94,8 +94,13 @@ class Fixtures {
 		},
 		{
 			type: "lift", label: "Lift", round: false,
-			description: "A caged lift to the floor above: doors on the north and east sides at the bottom and the east side at the top. Anchor: the middle of its 2.6 m platform.",
+			description: "A caged lift to the floor above: doors on the east side, and on the north side at the bottom if there's a room there. Anchor: the middle of its 2.6 m platform.",
 			x0: -1.3, y0: -1.3, x1: 1.3, y1: 1.3
+		},
+		{
+			type: "dumbwaiter", label: "Dumbwaiter", round: false,
+			description: "A wooden car big enough to ride in. It needs a shaft 2 x 2 m: one room that runs from the lowest floor it serves to above the highest. It stops at every room right against the south or east side of the shaft, on any floor, and waits at the one at its own height first. A hatch into a secret room looks like paneling. Anchor: the middle of its shaft.",
+			x0: -1, y0: -1, x1: 1, y1: 1
 		},
 		{
 			type: "palm", label: "Potted palm", round: false,
@@ -109,13 +114,18 @@ class Fixtures {
 		},
 		{
 			type: "gardenChess", label: "Garden chess", round: false,
-			description: "A game of chess with knee-high pieces, left in the middle game, for a board of 0.75 m squares (draw the board itself as a flat picture). White plays from the south. Anchor: the board's center.",
+			description: "A game of chess with knee-high pieces, left in the middle game, for a board of 0.75 m squares (draw the board itself as a flat picture). White plays from the south. Facing it from any side takes over the game or starts a new one. Captured pieces stand in rows up to 4.1 m east and west of the middle. Anchor: the board's center.",
 			x0: -3, y0: -3, x1: 3, y1: 3
 		},
 		{
 			type: "target", label: "Archery target", round: false,
 			description: "A round target on a wooden stand, facing west down the range. Anchor: the middle of its stand.",
 			x0: -.35, y0: -.6, x1: .35, y1: .6
+		},
+		{
+			type: "velvetRope", label: "Velvet rope", round: false,
+			description: "A velvet rope on two brass posts, 2.4 m wide, that closes off a doorway in a north or south wall. Walking up to it says that it's closed. Anchor: its middle.",
+			x0: -1.2, y0: -.09, x1: 1.2, y1: .09
 		},
 	];
 
@@ -212,6 +222,8 @@ class Fixtures {
 				rope(map, ax - 4.4, ay - .6, ax + 4.4, ay - .6);
 				rope(map, ax - 4.4, ay - .6, ax - 4.4, ay + 6.3);
 				rope(map, ax + 4.4, ay - .6, ax + 4.4, ay + 6.3);
+			case "velvetRope":
+				rope(map, ax - 1.09, ay, ax + 1.09, ay);
 			case "curvedStairs":
 				CurvedStairs.furnish(map, ax, ay);
 			case "palm", "fern":
@@ -219,12 +231,6 @@ class Fixtures {
 				var ground = map.floorAt(ax, ay, floor);
 				if (floor != 0 && Math.abs(ground - floor) >= Level.SAME_FLOOR) ground = floor;
 				Conservatory.planter(map, ax, ay, ground - floor, type == "palm");
-			case "gardenChess":
-				for (m in GardenChess.PIECES) {
-					var p = GardenChess.place(m, ax, ay);
-					map.props.push({x0: p.x - .2, y0: p.y - .2, x1: p.x + .2, y1: p.y + .2, height: GardenChess.height(m.piece), topTex: "ivory", sideTex: "ivory",
-						hidden: true, collisionRadius: .19, kind: "chessman"});
-				}
 			case "target":
 				map.props.push({x0: ax - .3, y0: ay - .6, x1: ax + .3, y1: ay + .6, height: 1.9, topTex: "banisterWood", sideTex: "banisterWood", hidden: true});
 				for (dy in [-.42, .42]) {
@@ -249,10 +255,11 @@ class Fixtures {
 			var x = x0 + (x1 - x0) * i / spans, y = y0 + (y1 - y0) * i / spans;
 			map.props.push({x0: x - .07, y0: y - .07, x1: x + .07, y1: y + .07, height: 1.05, topTex: "brass", sideTex: "brass", solid: false});
 		}
-		var pieces = spans * 12;
+		// Short enough that the sag looks like a curve from up close.
+		var each = 36, pieces = spans * each;
 		for (i in 0...pieces) {
 			var a = i / pieces, b = (i + 1) / pieces;
-			var z = .92 - .23 * Math.sin(Math.PI * ((i % 12) + .5) / 12);
+			var z = .92 - .23 * Math.sin(Math.PI * ((i % each) + .5) / each);
 			map.props.push({x0: x0 + (x1 - x0) * a - .025, y0: y0 + (y1 - y0) * a - .025, x1: x0 + (x1 - x0) * b + .025, y1: y0 + (y1 - y0) * b + .025,
 				height: z + .065, baseZ: z, topTex: "ropeBraid", sideTex: "ropeBraid", solid: false});
 		}
@@ -279,6 +286,10 @@ class Fixtures {
 	public static function belowStairs(ax:Float, ay:Float, x:Float, y:Float):Bool {
 		return y > ay - 1.9 && y < ay && x > ax - 5 && x < ax + 5;
 	}
+
+	/** Up against a velvet rope and facing it, from either side. **/
+	public static function atRope(ax:Float, ay:Float, x:Float, y:Float, yaw:Float):Bool
+		return Math.abs(x - ax) < 1.8 && Math.abs(y - ay) < 1.6 && Math.sin(yaw) * (ay - y) > .45 * Math.abs(ay - y);
 
 	/**
 		At the Private Party table's empty chair (1.7 m south of its center) and

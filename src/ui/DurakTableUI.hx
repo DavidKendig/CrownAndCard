@@ -8,7 +8,7 @@ import ui.ButtonGlyph;
 import ui.TableKit;
 
 /**
-	Seated Durak view (§5.7): you against the Colonel, one attack and one
+	Seated Durak view (§5.7): you against Sir Reggie, one attack and one
 	defense at a time (real Durak lets an attacker throw several cards at
 	once; this table resolves them one pair at a time, which keeps the same
 	rules and limits but never leaves more than one open card to answer).
@@ -63,7 +63,7 @@ class DurakTableUI extends h2d.Object {
 		game.dealFrom(rng);
 		cursor = 0;
 		timer = hold = 0;
-		note = "The Colonel cuts for trump.";
+		note = "Sir Reggie cuts for trump.";
 		started = true;
 	}
 
@@ -73,7 +73,7 @@ class DurakTableUI extends h2d.Object {
 
 	public function sit():Void {
 		confirmLeave = false;
-		if (game.phase == GameOver) newGame();
+		newGame(); // leaving gave up whatever was on the table
 	}
 
 	var actingSeat(get, never):Int;
@@ -86,8 +86,8 @@ class DurakTableUI extends h2d.Object {
 		var over = game.phase == GameOver;
 		if (confirmLeave) {
 			choiceContext = "leave";
+			choices.set(["Stay", "Leave"]); // first, so the panel lays out these choices and not the last ones
 			drawPanel(cx, "LEAVE THE TABLE?", "This game of Durak will be abandoned.", true);
-			choices.set(["Stay", "Leave"]);
 			choices.handle(input);
 			hints.show([{glyph: Confirm, label: "Choose"}, {glyph: Back, label: "Stay"}], cx, 340);
 			if (input.back) confirmLeave = false;
@@ -97,24 +97,26 @@ class DurakTableUI extends h2d.Object {
 			choiceContext = "over";
 			var you = game.durak == 0;
 			var draw = game.durak < 0;
-			drawPanel(cx, draw ? "NO DURAK THIS TIME" : you ? "YOU ARE THE DURAK" : "THE COLONEL IS THE DURAK",
+			choices.set(["Play again", "Leave table"]);
+			drawPanel(cx, draw ? "NO DURAK THIS TIME" : you ? "YOU ARE THE DURAK" : "SIR REGGIE IS THE DURAK",
 				draw ? "The stock ran out for both of you at once." : you ? "Out of cards last. Better luck next deal." : "Cleaned him out. Well played.",
 				true);
-			choices.set(["Play again", "Leave table"]);
 			choices.handle(input);
 			hints.show([{glyph: Confirm, label: "Choose"}, {glyph: Back, label: "Leave table"}], cx, 340);
 			if (input.back) leave();
 			return;
 		}
 
-		if (hold > 0) hold -= dt;
-		else if (actingSeat != 0) aiTurn(dt);
+		if (hold > 0) {
+			hold -= dt;
+			if (hold <= 0) note = ""; // it's been read by now
+		} else if (actingSeat != 0) aiTurn(dt);
 		else humanTurn(input);
 
 		drawPanel(cx, "", "", false);
-		message.text = hold > 0 ? note : humanPrompt();
+		message.text = hold > 0 || game.phase == GameOver ? note : humanPrompt();
 		message.x = Math.round(cx - message.textWidth / 2);
-		message.y = 44;
+		message.y = 79; // between Sir Reggie's cards and the painted name
 		var items:Array<{glyph:Null<GlyphAction>, label:String}> = [];
 		if (hold <= 0 && actingSeat == 0) {
 			if (game.phase == Attacking) {
@@ -135,15 +137,13 @@ class DurakTableUI extends h2d.Object {
 
 	function legalDefends():Array<Card> return game.phase == Defending && game.defender == 0 ? game.legalDefends(game.table.length - 1) : [];
 
+	/** What just happened, and what's to be done now. **/
 	function humanPrompt():String {
-		if (note != "" && hold <= 0) {
-			var n = note;
-			note = "";
-			return n;
-		}
-		if (actingSeat != 0) return "The Colonel is thinking...";
-		if (game.phase == Attacking) return legalAttacks().length > 0 ? "Choose a card to attack with, or finish the round." : "Nothing more to add: finish the round.";
-		return legalDefends().length > 0 ? "Beat the open card, or take the table." : "You can't beat it: take the table.";
+		if (actingSeat != 0) return note == "" ? "Sir Reggie is thinking..." : note;
+		var prompt = game.phase == Defending ? (legalDefends().length > 0 ? "Beat the open card, or take the table." : "You can't beat it: take the table.")
+			: legalAttacks().length == 0 ? "Nothing more to add: finish the round."
+			: game.canFinish ? "Attack again, or finish the round." : "Choose a card to attack with.";
+		return note == "" ? prompt : '$note $prompt';
 	}
 
 	function humanTurn(input:MenuInput):Void {
@@ -160,7 +160,7 @@ class DurakTableUI extends h2d.Object {
 		}
 		if (input.confirm && cursor < hand.length && legal.indexOf(hand[cursor]) >= 0) {
 			if (game.phase == Attacking) game.attack(hand[cursor]) else game.defend(game.table.length - 1, hand[cursor]);
-			if (game.canFinish) note = "";
+			note = "";
 			afterAction();
 		} else if (input.alt) {
 			if (game.phase == Attacking && game.canFinish) {
@@ -183,13 +183,13 @@ class DurakTableUI extends h2d.Object {
 		if (game.phase == Attacking) {
 			if (game.table.length > 0 && !DurakAi.shouldKeepAttacking(game)) {
 				game.finish();
-				note = "The Colonel calls it done. Round to the discard.";
+				note = "Sir Reggie calls it done. Round to the discard.";
 				hold = ROUND_HOLD_SECONDS;
 			} else {
 				var card = DurakAi.chooseAttack(game);
 				if (card != null) {
 					game.attack(card);
-					note = "The Colonel attacks.";
+					note = "Sir Reggie attacks.";
 				} else if (game.canFinish) {
 					game.finish();
 					note = "Round to the discard.";
@@ -200,10 +200,10 @@ class DurakTableUI extends h2d.Object {
 			var card = DurakAi.chooseDefend(game);
 			if (card != null) {
 				game.defend(game.table.length - 1, card);
-				note = "The Colonel defends.";
+				note = "Sir Reggie defends.";
 			} else {
 				game.take();
-				note = "The Colonel takes the table.";
+				note = "Sir Reggie takes the table.";
 				hold = ROUND_HOLD_SECONDS;
 			}
 		}
@@ -211,7 +211,9 @@ class DurakTableUI extends h2d.Object {
 	}
 
 	function choose(i:Int):Void {
-		switch choiceContext {
+		var context = choiceContext;
+		choiceContext = ""; // a second click before the next frame has nothing left to choose
+		switch context {
 			case "leave": if (i == 0) confirmLeave = false else leave();
 			case "over": if (i == 0) newGame() else leave();
 			default:
@@ -287,7 +289,7 @@ class DurakTableUI extends h2d.Object {
 		youLabel.x = Math.round(cx - youLabel.textWidth / 2);
 		youLabel.y = 254;
 		var oppLabel = TableKit.text(cardLayer, actingSeat == 1 && hold <= 0 ? TableKit.GOLD : TableKit.CREAM);
-		oppLabel.text = 'The Colonel (${oppHand.length})   ${game.attacker == 1 ? "attacking" : "defending"}';
+		oppLabel.text = 'Sir Reggie (${oppHand.length})   ${game.attacker == 1 ? "attacking" : "defending"}';
 		oppLabel.x = Math.round(cx - oppLabel.textWidth / 2);
 		oppLabel.y = 6;
 	}

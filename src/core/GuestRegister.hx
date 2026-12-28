@@ -16,8 +16,13 @@ class GuestRegister {
 	public var checkpoint(default,null):Checkpoint = {version:1,checkIns:0,rooms:[]};
 	public var ready(default,null) = false;
 	public var busy(default,null) = false;
+	/** The last page couldn't be read and this is the one saved before it (native builds). **/
+	public var restored(default,null) = false;
+	/** Why the register couldn't be opened, said again at the desk. **/
+	var trouble:Null<String> = null;
 	final endpoint:Null<String>;
 	static inline var KEY = "crown-and-card.guest-register.v1";
+	static inline var NOT_SAVED = "Check-in failed. Your previous saved page has been kept.";
 
 	public function new(api:Null<String>) {
 		endpoint = api != null && (StringTools.startsWith(api,"http://127.0.0.1:") || StringTools.startsWith(api,"http://localhost:"))
@@ -38,9 +43,10 @@ class GuestRegister {
 
 	public function load(done:Null<String>->Void):Void {
 		read((raw,error) -> {
-			if (error != null) { done(error); return; }
-			try { if (raw != null && raw != "null") checkpoint=decode(raw); ready=true; done(null); }
-			catch (_:Dynamic) { done("The Guest Register could not be read. Your saved page has been kept."); }
+			if (error == null) try { if (raw != null && raw != "null") checkpoint=decode(raw); ready=true; }
+				catch (_:Dynamic) error="The Guest Register could not be read. Your saved page has been kept.";
+			trouble=error;
+			done(error);
 		});
 	}
 
@@ -51,7 +57,7 @@ class GuestRegister {
 	}
 
 	public function checkIn(rooms:Array<String>,wallet:Wallet,done:Null<String>->Void):Void {
-		if (!ready || busy) { done("The Guest Register is not ready."); return; }
+		if (!ready || busy) { done(trouble != null ? trouble : "The Guest Register is not ready."); return; }
 		busy=true;
 		var next:Checkpoint={version:1,checkIns:checkpoint.checkIns+1,rooms:rooms.copy(),sovereigns:wallet.sovereigns,marker:wallet.marker};
 		write(haxe.Json.stringify(next), error -> {
@@ -65,23 +71,31 @@ class GuestRegister {
 			js.Browser.window.fetch(endpoint).then(r -> {
 				if (!r.ok) throw "load";
 				return r.text();
-			}).then(raw -> { done(raw,null); }).catchError(_ -> done(null,"Cannot open the Guest Register. Please restart from the launcher."));
+			}).then(raw -> done(raw,null), _ -> done(null,"Cannot open the Guest Register. Please restart from the launcher."));
 		} else {
 			try { done(js.Browser.getLocalStorage().getItem(KEY),null); }
 			catch (_:Dynamic) { done(null,"Browser storage is unavailable."); }
 		}
 		#else
-		try { var path=savePath(); done(sys.FileSystem.exists(path)?sys.io.File.getContent(path):null,null); }
-		catch (_:Dynamic) { done(null,"Cannot read the Guest Register."); }
+		var raw:Null<String>=null, error:Null<String>=null;
+		try {
+			var path=savePath();
+			raw=content(path);
+			// A page a crash or the disk has spoiled. One from a newer version of the game is no such thing.
+			if (raw != null && !readable(raw) && !newer(raw)) {
+				var before=content(path+".bak");
+				if (before != null && readable(before)) { raw=before; restored=true; }
+			}
+		} catch (_:Dynamic) error="Cannot read the Guest Register.";
+		done(raw,error);
 		#end
 	}
 
 	function write(raw:String,done:Null<String>->Void):Void {
 		#if js
 		if (endpoint != null) {
-			js.Browser.window.fetch(endpoint,{method:"POST",body:raw,headers:{"Content-Type":"application/json"}}).then(r -> {
-				if (!r.ok) throw "save"; done(null);
-			}).catchError(_ -> done("Check-in failed. Your previous saved page has been kept."));
+			js.Browser.window.fetch(endpoint,{method:"POST",body:raw,headers:{"Content-Type":"application/json"}})
+				.then(r -> done(r.ok ? null : NOT_SAVED), _ -> done(NOT_SAVED));
 		} else {
 			try { js.Browser.getLocalStorage().setItem(KEY,raw); done(null); }
 			catch (_:Dynamic) { done("Check-in failed. Browser storage is unavailable."); }
@@ -90,7 +104,9 @@ class GuestRegister {
 		try {
 			var path=savePath(); sys.FileSystem.createDirectory(haxe.io.Path.directory(path));
 			sys.io.File.saveContent(path+".tmp",raw);
-			if (sys.FileSystem.exists(path)) sys.io.File.copy(path,path+".bak");
+			// Only a page that can be read is worth keeping: a spoiled one would take the good backup's place.
+			var last=content(path);
+			if (last != null && readable(last)) sys.io.File.copy(path,path+".bak");
 			try { sys.FileSystem.rename(path+".tmp",path); }
 			catch (_:Dynamic) {
 				// Windows rename may refuse to replace a file. Keep the backup and copy the validated page.
@@ -98,12 +114,18 @@ class GuestRegister {
 				catch (e:Dynamic) { if(sys.FileSystem.exists(path+".bak")) sys.io.File.copy(path+".bak",path); throw e; }
 				sys.FileSystem.deleteFile(path+".tmp");
 			}
-			done(null);
-		} catch (_:Dynamic) { done("Check-in failed. Please check that saves are writable."); }
+		} catch (_:Dynamic) { done("Check-in failed. Please check that saves are writable."); return; }
+		done(null);
 		#end
 	}
 
 	#if sys
+	static function content(path:String):Null<String> return sys.FileSystem.exists(path) ? sys.io.File.getContent(path) : null;
+
+	static function readable(raw:String):Bool return try { decode(raw); true; } catch (_:Dynamic) false;
+
+	static function newer(raw:String):Bool return try haxe.Json.parse(raw).version > 1 catch (_:Dynamic) false;
+
 	static function savePath():String {
 		var root=Sys.getEnv("LOCALAPPDATA");
 		if (root==null) root=Sys.getEnv("HOME");

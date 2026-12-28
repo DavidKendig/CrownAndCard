@@ -4,6 +4,7 @@ package games;
 import cards.Card;
 import cards.Suit;
 import games.euchre.Euchre;
+import games.euchre.EuchreAi;
 import utest.Assert;
 
 class EuchreTest extends utest.Test {
@@ -124,5 +125,36 @@ class EuchreTest extends utest.Test {
 		g.startHand(order.copy());
 		Assert.equals(1, g.handNumber);
 		Assert.equals(1, g.dealer);
+	}
+
+	function testADealerCannotDiscardSomeoneElsesCard() {
+		var g = new Euchre();
+		g.dealFrom(rng.ChaChaRng.fromSeed(TestUtil.countingSeed()).fork("test-euchre/discard"));
+		g.orderUp();
+		Assert.raises(() -> g.dealerDiscard(g.kitty[1]));
+		Assert.equals(5, g.hands[g.dealer].length); // the refused discard left no sixth card behind
+		g.dealerDiscard(g.turnUp);
+		Assert.equals(5, g.hands[g.dealer].length);
+		Assert.equals(Playing, g.phase);
+	}
+
+	/** The house players used to order up on two small trumps: they were euchred in 63 hands of 100 and played 48 of them alone. **/
+	function testHousePlayersBidWhatTheyCanMake() {
+		var r = rng.ChaChaRng.fromSeed(TestUtil.countingSeed()).fork("test-euchre/bids"), g = new Euchre(), euchred = 0, alone = 0;
+		for (_ in 0...200) {
+			g.newGame();
+			g.dealFrom(r);
+			while (g.phase == Bid1) if (EuchreAi.shouldOrderUp(g, g.bidder)) g.orderUp(EuchreAi.shouldGoAlone(g.hands[g.bidder], g.turnUp.suit)) else g.passBid1();
+			if (g.phase == DealerDiscard) g.dealerDiscard(EuchreAi.discard(g));
+			while (g.phase == Bid2) {
+				var suit = EuchreAi.chooseTrump(g, g.bidder);
+				if (suit == null) g.passBid2() else g.callTrump(suit, EuchreAi.shouldGoAlone(g.hands[g.bidder], suit));
+			}
+			while (g.phase == Playing) g.play(g.turn, EuchreAi.play(g, g.turn));
+			if (g.lastEuchred) euchred++;
+			if (g.lastAlone) alone++;
+		}
+		Assert.isTrue(euchred < 70, 'euchred $euchred times in 200');
+		Assert.isTrue(alone < 30, 'alone $alone times in 200');
 	}
 }

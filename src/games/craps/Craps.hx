@@ -21,19 +21,29 @@ typedef RollResult = {
 
 /**
 	The Grand Salon craps table (§6.4): Pass/Don't Pass and Come/Don't Come
-	with 3-4-5x odds, Field, Place (4, 5, 6, 8, 9, 10), Hardways (4, 6, 8, 10),
-	and the one-roll props Any Seven, Any Craps, Yo and Hi-Lo.
+	with 3-4-5x odds (up to 6x laid behind the Don't side), Field, Place (4,
+	5, 6, 8, 9, 10), Hardways (4, 6, 8, 10), and the one-roll props Any Seven,
+	Any Craps, Yo and Hi-Lo.
 
 	Place and Hardway bets can be set on any roll but only resolve once a
 	point is on the board (the house rule most tables use for a bet placed on
-	the come-out). Big 6/8 isn't modeled: Place already covers 6 and 8 on
-	better terms. Horn isn't modeled either: a player wanting that coverage
-	can already bet Any Craps and Yo separately.
+	the come-out). Come and Don't Come bets with a number work on every roll,
+	the come-out included; Come odds are off on the come-out, so they come
+	back whichever way the bet goes.
+
+	The Pass line after the come-out and a Come bet with a number are
+	contracts: they stay until the dice settle them, so walking away gives
+	them up (§6.1). Everything else may be taken down. Big 6/8 isn't modeled:
+	Place already covers 6 and 8 on better terms. Horn isn't modeled either:
+	a player wanting that coverage can already bet Any Craps and Yo separately.
 
 	Pure rules and money: the table screen only shows this state.
 **/
 class Craps {
 	public static inline var MIN_BET = 1;
+
+	/** 3-4-5x on the Don't side: up to six times the bet may be laid on any point, which wins 3, 4 or 5 times it. **/
+	public static inline var MAX_LAY_MULTIPLE = 6;
 
 	public var purse(default, null):Int;
 
@@ -91,11 +101,24 @@ class Craps {
 
 	inline function get_working():Bool return point != null;
 
-	/** Refunds every unresolved wager (nothing has won or lost yet) and clears the table for the next shooter. **/
+	/**
+		Sovereigns that can't be taken back before the dice settle them: the Pass line once there's a point, and Come bets
+		with a number. Handing them back would let a player keep the good come-out rolls and walk away from the bad ones.
+	**/
+	public var contracts(get, never):Int;
+
+	function get_contracts():Int {
+		var sum = point == null ? 0 : passLine;
+		for (b in come) sum += b.amount;
+		return sum;
+	}
+
+	/** Refunds every wager that may be taken down, gives up the contracts, and clears the table for the next shooter. **/
 	public function leaveTable():Void {
-		pay(passLine + passOdds + dontPass + dontPassOdds);
+		if (contracts > 0) PlayLog.play(0, 'walks away from $contracts on the table');
+		pay((point == null ? passLine : 0) + passOdds + dontPass + dontPassOdds);
 		passLine = passOdds = dontPass = dontPassOdds = 0;
-		for (b in come) pay(b.amount + b.odds);
+		for (b in come) pay(b.odds);
 		come.resize(0);
 		for (b in dontCome) pay(b.amount + b.odds);
 		dontCome.resize(0);
@@ -144,7 +167,8 @@ class Craps {
 	public function betDontPassOdds(amount:Int):Void {
 		if (point == null) throw "No point to lay odds against";
 		if (dontPass == 0) throw "No Don't Pass bet to back";
-		if (dontPassOdds + amount > dontPass * maxOddsMultiple(point)) throw 'Odds are capped at ${maxOddsMultiple(point)}x the line';
+		if (dontPassOdds + amount > dontPass * MAX_LAY_MULTIPLE) throw 'Odds are capped at ${MAX_LAY_MULTIPLE}x the line';
+		checkLay(point, dontPassOdds + amount);
 		check(amount);
 		take(amount);
 		dontPassOdds += amount;
@@ -176,7 +200,8 @@ class Craps {
 	public function betDontComeOdds(comePoint:Int, amount:Int):Void {
 		var b = findPointBet(dontCome, comePoint);
 		if (b == null) throw 'No Don\'t Come bet on $comePoint';
-		if (b.odds + amount > b.amount * maxOddsMultiple(comePoint)) throw 'Odds are capped at ${maxOddsMultiple(comePoint)}x the bet';
+		if (b.odds + amount > b.amount * MAX_LAY_MULTIPLE) throw 'Odds are capped at ${MAX_LAY_MULTIPLE}x the bet';
+		checkLay(comePoint, b.odds + amount);
 		check(amount);
 		take(amount);
 		b.odds += amount;
@@ -257,9 +282,9 @@ class Craps {
 
 		resolveField(total, events);
 		resolveProps(total, events);
-		resolveHardways(d1, d2, total, events);
+		if (point != null) resolveHardways(d1, d2, total, events);
 
-		if (point == null) resolveComeOut(total, events) else resolvePoint(total, events);
+		if (point == null) resolveComeOut(total, d1 == d2, events) else resolvePoint(total, events);
 
 		PlayLog.note('Dice: $d1 + $d2 = $total' + (events.length > 0 ? ". " + events.join(" ") : "") + (lastPayout > 0 ? ' Paid $lastPayout.' : ""));
 		return {die1: d1, die2: d2, total: total, point: point, events: events, payout: lastPayout};
@@ -287,7 +312,14 @@ class Craps {
 		return out.length == 0 ? "no bets" : out.join(", ");
 	}
 
-	function resolveComeOut(total:Int, events:Array<String>):Void {
+	function resolveComeOut(total:Int, pair:Bool, events:Array<String>):Void {
+		// Come and Don't Come bets left over from the last point are still working.
+		resolveComeHit(total, events, false);
+		resolveDontComeHit(total, events);
+		if (total == 7) {
+			resolveSevenOutCome(events, false);
+			resolveSevenOutDontCome(events);
+		}
 		if (total == 7 || total == 11) {
 			if (passLine > 0) {
 				pay(passLine * 2);
@@ -321,6 +353,9 @@ class Craps {
 		} else {
 			point = total;
 			events.push('Point is $total.');
+			// The player's number came up and paid nothing: say why.
+			if (place.get(total) > 0) events.push('Place $total is off on the come-out.');
+			if (pair && hardway.exists(total) && hardway.get(total) > 0) events.push('Hard $total is off on the come-out.');
 		}
 	}
 
@@ -334,8 +369,9 @@ class Craps {
 		resolvePlaceHit(total, events);
 
 		if (total == 7) {
+			events.push("Seven out.");
 			if (passLine > 0) {
-				events.push("Seven out: Pass line loses.");
+				events.push("Pass line loses.");
 				passLine = 0;
 				passOdds = 0;
 			}
@@ -343,7 +379,7 @@ class Craps {
 				var ratio = oddsRatio(point);
 				var oddsProfit = Std.int(dontPassOdds * ratio.den / ratio.num);
 				pay(dontPass * 2 + dontPassOdds + oddsProfit);
-				events.push("Seven out: Don't Pass wins.");
+				events.push("Don't Pass wins.");
 				dontPass = 0;
 				dontPassOdds = 0;
 			}
@@ -352,16 +388,17 @@ class Craps {
 			resolvePlaceLoseAll(events);
 			point = null;
 		} else if (total == point) {
+			events.push("Point made!");
 			if (passLine > 0) {
 				var ratio = oddsRatio(point);
 				var oddsProfit = Std.int(passOdds * ratio.num / ratio.den);
 				pay(passLine * 2 + passOdds + oddsProfit);
-				events.push("Point made! Pass line wins.");
+				events.push("Pass line wins.");
 				passLine = 0;
 				passOdds = 0;
 			}
 			if (dontPass > 0) {
-				events.push("Point made: Don't Pass loses.");
+				events.push("Don't Pass loses.");
 				dontPass = 0;
 				dontPassOdds = 0;
 			}
@@ -405,16 +442,16 @@ class Craps {
 		}
 	}
 
-	/** An established Come point repeats: it wins, with any odds behind it. **/
-	function resolveComeHit(total:Int, events:Array<String>):Void {
+	/** An established Come point repeats: it wins, with any odds behind it (just handed back if they're off). **/
+	function resolveComeHit(total:Int, events:Array<String>, oddsOn = true):Void {
 		var i = 0;
 		while (i < come.length) {
 			var b = come[i];
 			if (b.point == total) {
 				var ratio = oddsRatio(b.point);
-				var oddsProfit = Std.int(b.odds * ratio.num / ratio.den);
+				var oddsProfit = oddsOn ? Std.int(b.odds * ratio.num / ratio.den) : 0;
 				pay(b.amount * 2 + b.odds + oddsProfit);
-				events.push('Come $total wins.');
+				events.push('Come $total wins' + (oddsOn || b.odds == 0 ? "." : "; its odds were off."));
 				come.splice(i, 1);
 			} else i++;
 		}
@@ -432,8 +469,9 @@ class Craps {
 		}
 	}
 
-	function resolveSevenOutCome(events:Array<String>):Void {
-		if (come.length > 0) events.push('Seven out: Come bets lose.');
+	function resolveSevenOutCome(events:Array<String>, oddsOn = true):Void {
+		if (come.length > 0) events.push("Come bets lose" + (oddsOn || !Lambda.exists(come, b -> b.odds > 0) ? "." : "; their odds were off."));
+		if (!oddsOn) for (b in come) pay(b.odds);
 		come.resize(0);
 	}
 
@@ -443,24 +481,24 @@ class Craps {
 			var oddsProfit = Std.int(b.odds * ratio.den / ratio.num);
 			pay(b.amount * 2 + b.odds + oddsProfit);
 		}
-		if (dontCome.length > 0) events.push("Seven out: Don't Come bets win.");
+		if (dontCome.length > 0) events.push("Don't Come bets win.");
 		dontCome.resize(0);
 	}
 
+	/** A Place bet that hits pays its winnings and stays up, so the stake isn't paid out with them. **/
 	function resolvePlaceHit(total:Int, events:Array<String>):Void {
 		if (!place.exists(total)) return;
 		var amount = place.get(total);
 		if (amount == 0) return;
 		var ratio = placeRatio(total);
-		var profit = Std.int(amount * ratio.num / ratio.den);
-		pay(amount + profit);
+		pay(Std.int(amount * ratio.num / ratio.den));
 		events.push('Place $total wins.');
 	}
 
 	function resolvePlaceLoseAll(events:Array<String>):Void {
 		var any = false;
 		for (n in place.keys()) if (place.get(n) > 0) any = true;
-		if (any) events.push("Seven out: Place bets lose.");
+		if (any) events.push("Place bets lose.");
 		for (n in place.keys()) place.set(n, 0);
 	}
 
@@ -508,11 +546,13 @@ class Craps {
 	}
 
 	function resolveHardways(d1:Int, d2:Int, total:Int, events:Array<String>):Void {
+		var lost = false;
 		for (n in hardway.keys()) {
 			var amount = hardway.get(n);
 			if (amount == 0) continue;
 			if (total == 7) {
-				events.push("Hardways lose on seven.");
+				if (!lost) events.push("Hardways lose on seven.");
+				lost = true;
 				hardway.set(n, 0);
 			} else if (total == n) {
 				if (d1 == d2) {
@@ -536,6 +576,12 @@ class Craps {
 		if (amount > purse) throw 'Not enough in the purse ($purse) for $amount';
 	}
 
+	/** Lay odds pay less than they cost and whole Sovereigns only: a single one could lose but never win. **/
+	static function checkLay(forPoint:Int, amount:Int):Void {
+		var ratio = oddsRatio(forPoint);
+		if (Std.int(amount * ratio.den / ratio.num) < 1) throw "Lay at least 2: less can't win a whole Sovereign";
+	}
+
 	function take(amount:Int):Void purse -= amount;
 
 	function pay(amount:Int):Void {
@@ -553,7 +599,7 @@ class Craps {
 		}
 	}
 
-	/** 3-4-5x: the odds multiple allowed behind a line or Come bet on this point. **/
+	/** 3-4-5x: the odds multiple allowed behind a Pass line or Come bet on this point. **/
 	public static function maxOddsMultiple(point:Int):Int {
 		return switch point {
 			case 4 | 10: 3;

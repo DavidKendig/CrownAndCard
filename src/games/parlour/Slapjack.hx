@@ -127,6 +127,9 @@ class Slapjack {
 		if (owner == seat) {
 			// Slapping your own card: it goes under the center pile instead.
 			center.insert(0, {card: piles[seat].shift(), seat: seat});
+			if (piles[seat].length == 0) lastChance[seat] = true;
+			if (piles[turn].length == 0) advanceTurn(turn);
+			if (stalled) redealCenter();
 			return Penalty(seat);
 		}
 		piles[owner].push(piles[seat].shift());

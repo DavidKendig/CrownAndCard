@@ -44,6 +44,9 @@ class CardGameScreen extends h2d.Object {
 	/** Id of the click area under the mouse, or -1. **/
 	var hovered = -1;
 
+	/** Which pooled click area the mouse is on, or -1: the same one can stand for something else next frame. **/
+	var hoveredHit = -1;
+
 	var title = "";
 	var body = "";
 	var hintItems:Array<Hint> = [];
@@ -118,14 +121,24 @@ class CardGameScreen extends h2d.Object {
 		return t;
 	}
 
+	/** A name centered over someone's cards, moved in from the side of the screen as far as it takes to read all of it. **/
+	function plate(text:String, x:Float, y:Float, color = TableKit.CREAM):h2d.Text {
+		var t = label(text, x, y, color, 1);
+		t.x = Math.round(Math.max(20, Math.min(screenW - 20 - t.textWidth, t.x)));
+		return t;
+	}
+
 	/** A clickable area reporting `id` through `clicked` / `hovered`. **/
 	function hit(id:Int, x:Float, y:Float, w:Float, h:Float):Void {
 		var i = usedHits++;
 		if (i >= hits.length) {
 			var nh = new h2d.Interactive(1, 1, hitLayer);
 			nh.cursor = Button;
-			nh.onOver = _ -> hovered = hitIds[i];
-			nh.onOut = _ -> if (hovered == hitIds[i]) hovered = -1;
+			nh.onOver = _ -> {
+				hoveredHit = i;
+				hovered = hitIds[i];
+			};
+			nh.onOut = _ -> if (hoveredHit == i) hoveredHit = hovered = -1;
 			nh.onClick = _ -> clicked = hitIds[i];
 			hits.push(nh);
 			hitIds.push(id);
@@ -209,7 +222,7 @@ class CardGameScreen extends h2d.Object {
 			panelBody.text = body;
 			panelBody.textAlign = Center;
 			panelBody.maxWidth = null;
-			var pw = Math.min(screenW - 24, Math.max(260, Math.max(panelTitle.textWidth, panelBody.textWidth) + 32));
+			var pw = Math.min(screenW - 24, Math.max(260, Math.max(panelTitle.textWidth, body == "" ? 0 : panelBody.textWidth) + 32)); // empty centered text measures NaN in the browser
 			panelBody.maxWidth = pw - 24;
 			var ph = 30 + (body == "" ? 0 : panelBody.textHeight) + (options.length > 0 ? 30 : 8);
 			var top = Math.round(Math.max(24, 150 - ph / 2));
@@ -228,6 +241,11 @@ class CardGameScreen extends h2d.Object {
 		for (i in usedBitmaps...bitmaps.length) bitmaps[i].visible = false;
 		for (i in usedTexts...texts.length) texts[i].visible = false;
 		for (i in usedHits...hits.length) hits[i].visible = false;
+		hovered = hoveredHit >= 0 && hoveredHit < usedHits ? hitIds[hoveredHit] : -1;
+		// What the player clicked was meant for this frame. Kept, it would be played whenever the game next asks:
+		// a click beside the "leave the table?" panel would slap the pile once the panel closed.
+		picked = null;
+		clicked = -1;
 	}
 
 	/** Face-down stack drawn as a short pile, with its count underneath. **/

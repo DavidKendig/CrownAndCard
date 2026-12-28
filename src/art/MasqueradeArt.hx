@@ -34,11 +34,14 @@ class MasqueradeArt {
 		return y < 91 || y >= 141 && (view > 1 || (view == 0 ? x < 73 || x >= 95 : x < 56 || x >= 73));
 	}
 
+	@:allow(art.StaffArt)
 	static function body(palette:Palette, scale:Int, pose:String):IndexCanvas {
 		var key = pose + scale;
 		if (!bases.exists(key)) {
 			var base = StringTools.endsWith(pose, "_seated") ? FoyerArt.surface('sprites/$pose.png', palette,
 				5 * SpriteArt.LEGION_SEAT_W * scale, 4 * SpriteArt.LEGION_SEAT_H * scale, 0, 1, true)
+				: StringTools.endsWith(pose, "_staff_walk") ? FoyerArt.surface('sprites/$pose.png', palette,
+					5 * SpriteArt.WALK_W * scale, SpriteArt.WALK_STEPS * SpriteArt.WALK_H * scale, 0, 1, true)
 				: SpriteArt.characterSheet(pose, palette, scale);
 			bases.set(key, base);
 		}
@@ -131,19 +134,28 @@ class MasqueradeArt {
 			var left = Math.round(sum / n) - (size >> 1) + shift * scale;
 			out.fillRect(dx, dy, w, cut-dy, 0);
 			var overlap = tuxedo && seated ? [5,5,9,11][r] : lean ? 3 : 1;
-			for (y in 0...size) for (x in 0...size) {
-				var sx = Std.int(((mirror ? size-1-x : x)+.5)*96/size);
-				var i = atlas.get(v*96+sx, mask*96+Std.int((y+.5)*96/size));
-				if (i != 0) out.set(left+x, cut+overlap*scale-size+y, i);
-			}
-			if (seated) {
-				var cw = 96*scale, cx = dx+((w-cw) >> 1), cy = dy+h-chair.height;
-				for (y in 0...chair.height) for (x in 0...cw) {
-					var i = chair.get(v*cw+x,y);
-					if (i != 0 && (v >= 3 || out.get(cx+x,cy+y) == 0)) out.set(cx+x,cy+y,i);
-				}
-			}
+			addHead(out, atlas, mask, v, left, cut+overlap*scale-size, size);
+			if (seated) addChair(out, chair, v, dx+(w >> 1), dy+h);
 		}
 		return out;
+	}
+
+	@:allow(art.StaffArt)
+	static function addHead(out:IndexCanvas, atlas:IndexCanvas, mask:Int, v:Int, left:Int, top:Int, size:Int) {
+		var mirror = v > 0 && v < 4;
+		for (y in 0...size) for (x in 0...size) {
+			var sx = Std.int(((mirror ? size-1-x : x)+.5)*96/size);
+			var i = atlas.get(v*96+sx, mask*96+Std.int((y+.5)*96/size));
+			if (i != 0) out.set(left+x, top+y, i);
+		}
+	}
+
+	@:allow(art.StaffArt)
+	static function addChair(out:IndexCanvas, chair:IndexCanvas, v:Int, center:Int, bottom:Int) {
+		var cw = Std.int(chair.width/5), cx = center-(cw >> 1), cy = bottom-chair.height;
+		for (y in 0...chair.height) for (x in 0...cw) {
+			var i = chair.get(v*cw+x,y);
+			if (i != 0 && (v >= 3 || out.get(cx+x,cy+y) == 0)) out.set(cx+x,cy+y,i);
+		}
 	}
 }

@@ -57,7 +57,7 @@ class SolitaireUI extends CardGameScreen {
 
 	override public function sit():Void {
 		confirmLeave = false;
-		if (game.won) newGame();
+		newGame(); // the last deal was abandoned, or solved
 	}
 
 	override function onExtra(choice:String):Void {

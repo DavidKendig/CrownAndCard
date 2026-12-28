@@ -31,6 +31,9 @@ class PauseMenu {
 
 	public var open(default, null) = false;
 
+	/** The menu closed, by whatever means: a click on Resume closes it between two frames. **/
+	public var onClose:Void->Void = () -> {};
+
 	/** The player confirmed Quit the game. **/
 	public var onQuit:Void->Void = () -> {};
 
@@ -145,8 +148,7 @@ class PauseMenu {
 	public function show(pad:hxd.Pad):Void {
 		open = true;
 		root.visible = true;
-		input.update(pad);
-		input.clear();
+		input.open(pad);
 		mouseAt = null;
 		topChoices.hover = false;
 		showTop(0);
@@ -155,6 +157,7 @@ class PauseMenu {
 	public function close():Void {
 		open = false;
 		root.visible = false;
+		onClose();
 	}
 
 	function showTop(highlighted:Int):Void {

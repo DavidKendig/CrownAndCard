@@ -14,5 +14,11 @@ Original Crown & Card art created with built-in image generation. The final prom
 | [courtyard-iron.png](../../res/materials/courtyard-iron.png) | Fence posts, bars and rails |
 | [tall-cedar.png](../../res/sprites/tall-cedar.png) | Layered tall cedar sprites |
 | [tall-cypress.png](../../res/sprites/tall-cypress.png) | Slender tall cypress sprites |
+| [tall-birch.png](../../res/sprites/tall-birch.png) | Silver birch |
+| [tall-willow.png](../../res/sprites/tall-willow.png) | Weeping willow |
+| [tall-oak.png](../../res/sprites/tall-oak.png) | Leafless English oak |
+| [tall-beech.png](../../res/sprites/tall-beech.png) | Copper beech |
+
+The [deciduous tree prompts](deciduous-tree-prompts.json) use the cedar as a reference for scale and lighting.
 
 The game quantizes the materials to its master palette and renders them with nearest filtering. Surface alpha is ignored; tree sprite alpha is preserved. No external image service is used at runtime.
