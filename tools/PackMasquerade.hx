@@ -72,14 +72,39 @@ class PackMasquerade {
 		}
 		if (i != world.Masquerade.MASKS.length) throw 'Wrong mask count: $i';
 		save("masquerade_heads", heads);
-		packSeats(sit);
+		packSeats(sit, false);
+		var gents = new IndexCanvas(5 * 96, world.Masquerade.TUXEDOS.length * 96);
+		var men = [
+			{lines:[0,244,495,748,992], heights:[65,69,69,63,70]},
+			{lines:[0,248,490,739,990], heights:[67,63,66,69,66]},
+			{lines:[0,276,556,839], heights:[68,69,68,69]},
+			{lines:[0,316,640], heights:[64,70,67]},
+			{lines:[0,318,641], heights:[68,66,69]},
+			{lines:[0,319,638], heights:[67,66,68]},
+			{lines:[0,281,557,841], heights:[69,65,70,67]}
+		];
+		var index = 0;
+		for (sheet => spec in men) {
+			var px = source('men$sheet');
+			spec.lines.push(px.height);
+			for (row => height in spec.heights) {
+				for (v in 0...5) packHead(gents, px, spec.lines, row, height, index, v,
+					world.Masquerade.TUXEDOS[index] == "crown" && v < 3 ? 19 : 0);
+				index++;
+			}
+		}
+		if (index != world.Masquerade.TUXEDOS.length) throw "Wrong tuxedo mask count";
+		save("tuxedo_heads", gents);
+		packSeats(source("mensit"), true);
 		js.Syntax.code("process.exit(0)");
 	}
 
-	static function packHead(heads:IndexCanvas, px:Pixels, lines:Array<Int>, row:Int, h:Int, i:Int, v:Int) {
+	static function packHead(heads:IndexCanvas, px:Pixels, lines:Array<Int>, row:Int, h:Int, i:Int, v:Int, beard:Int = 0) {
 		var b = cell(px, v, row, lines), w = Math.round(b.w * h / b.h);
 		var neck = 0., n = 0;
-		for (y in b.h-10...b.h) for (x in 0...b.w)
+		// The pointed goatee extends below the collar in the crown views.
+		var end = b.h - beard;
+		for (y in end-10...end) for (x in 0...b.w)
 			if (px.getPixel(b.x+x,b.y+y) >>> 24 >= 128) { neck += x+.5; n++; }
 		if (n == 0) throw 'Missing neck in head $i, $v';
 		var dx = 48 - Math.round(neck / n * w / b.w);
@@ -90,20 +115,30 @@ class PackMasquerade {
 		}
 	}
 
-	static function packSeats(sit:Pixels) {
+	static function packSeats(sit:Pixels, tuxedo:Bool) {
 		// Hips relative to chair center, positive toward the front. Seat and shoes
-		// stay put when the hand moves. The painted fourth column looks left.
+		// stay put when the hand moves. The dress sheet's fourth column looks left.
+		var lines = tuxedo ? [0,380,710,1056,sit.height] : [0,358,700,1052,sit.height];
+		var heights = tuxedo ? [324,324,390,348] : [322,322,386,350];
+		var offsets = tuxedo ? [[0,24,39,25,0],[0,24,39,25,0],[0,39,50,38,0],[0,33,48,32,0]]
+			: [[0,27,43,24,0],[-2,27,43,24,-4],[-13,57,71,54,0],[-9,38,57,38,0]];
+		// The original chin projects past the shirt in the painted angled views.
+		// Trim just that corner, leaving the collar and the raised hand intact.
+		var jawX = [[0,370,592,820],[0,376,592,820],[0,345,548,781],[0,346,550,781]];
+		var jawY = [[0,90,86,90],[0,470,471,472],[0,790,790,791],[0,1135,1136,1136]];
 		var seats = new IndexCanvas(5 * 336, 4 * 448);
 		for (row in 0...4) for (v in 0...5) {
-			var r = [2,3,0,1][row], b = cell(sit, v, r, [0, 358, 700, 1052, sit.height]);
-			var h = [322,322,386,350][row], w = Math.round(b.w * h / b.h);
-			var dx = 168 - (w >> 1) + [[0,27,43,24,0],[-2,27,43,24,-4],[-13,57,71,54,0],[-9,38,57,38,0]][row][v];
+			var r = [2,3,0,1][row], b = cell(sit, v, r, lines);
+			var h = heights[row], w = Math.round(b.w * h / b.h);
+			var dx = 168 - (w >> 1) + offsets[row][v];
 			if (dx < 2 || dx+w > 334) throw 'Seat outside its cell $row, $v';
 			for (y in 0...h) for (x in 0...w) {
-				var c = sit.getPixel(b.x+Std.int(((v == 3 ? w-1-x : x)+.5)*b.w/w), b.y+Std.int((y+.5)*b.h/h));
+				var sx = b.x+Std.int(((!tuxedo && v == 3 ? w-1-x : x)+.5)*b.w/w), sy = b.y+Std.int((y+.5)*b.h/h);
+				if (tuxedo && v > 0 && v < 4 && sx >= jawX[r][v] && sy < jawY[r][v] && sy >= jawY[r][v]-26) continue;
+				var c = sit.getPixel(sx, sy);
 				if (c >>> 24 >= 128) seats.set(v*336+dx+x, row*448+446-h+y, palette.nearestRgb(c));
 			}
 		}
-		save("masquerade_seated", seats);
+		save(tuxedo ? "tuxedo_seated" : "masquerade_seated", seats);
 	}
 }

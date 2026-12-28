@@ -117,7 +117,7 @@ class SpriteArt {
 	public static inline function walks(name:String):Bool return StringTools.endsWith(name, "_walk");
 
 	/** Meters a walker covers in one round of its steps, left and right, so that a planted foot stays put. **/
-	public static function stride(name:String):Float return name == "female_guest_walk" || Masquerade.matches(name) ? 1.13 : 1.48;
+	public static function stride(name:String):Float return name == "female_guest_walk" || StringTools.startsWith(name, "lady_") ? 1.13 : 1.48;
 
 	/** A character's sheet; `scale` imports it at a multiple of its frame size, for a finer render resolution. **/
 	public static function characterSheet(name:String, palette:Palette, scale:Int = 1):IndexCanvas {

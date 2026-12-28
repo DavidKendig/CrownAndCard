@@ -86,6 +86,9 @@ typedef GuestDef = {
 	/** A character sheet from art.SpriteArt. **/
 	var art:String;
 
+	/** Unnamed role in the built-in manor. The authored art supplies the pose. **/
+	@:optional var randomGuest:Bool;
+
 	/** Turns to face the player. Without this or `spins`, holds `facing`. **/
 	@:optional var turns:Bool;
 
@@ -563,7 +566,7 @@ class MapData {
 			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y, storey);
 			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y, storey);
 			else if (g.stops != null) {
-				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put. Choose legionnaire or a standing lady for rounds.', g.x, g.y, storey);
+				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put. Choose legionnaire or a standing masquerade guest for rounds.', g.x, g.y, storey);
 				else {
 					var p = GuestRounds.problem(level.map, g);
 					if (p != null) warn(p.text, p.x, p.y, storey);
@@ -735,6 +738,7 @@ class MapData {
 			facing: num(g, "facing", 0),
 			art: str(g, "art", "masked_guest"),
 		};
+		if (Reflect.field(g, "randomGuest") == true) out.randomGuest = true;
 		if (Reflect.field(g, "turns") == true) out.turns = true;
 		else if (Reflect.field(g, "spins") == true) out.spins = true;
 		var w:Dynamic = Reflect.field(g, "walkTo");

@@ -28,9 +28,8 @@ private enum State {
 
 /**
 	A guest who goes from stop to stop, over and over, and stands or sits a
-	while at each. Greets the player once each time they come near: with a
-	salute standing, with a nod seated. Not the NPC schedule (§3.2), and nothing
-	in it is random. Drawn from three sheets (tools/build_legionnaire.py).
+	while at each. Claude salutes or nods when the player comes near.
+	Seated masquerade guests adjust a necklace or bow tie.
 **/
 class GuestRounds {
 	/** Meters a second, and radians a second. **/
@@ -84,7 +83,7 @@ class GuestRounds {
 	public var greeted(default, null) = false;
 
 	final stops:Array<StopDef>;
-	final lady:Bool;
+	final masqueradeGuest:Bool;
 
 	/** Meters covered by one round of the walk's steps. **/
 	final stride:Float;
@@ -102,7 +101,7 @@ class GuestRounds {
 
 	public function new(guest:GuestDef, stride:Float, walkRows:Int) {
 		stops = guest.stops;
-		lady = Masquerade.matches(guest.art);
+		masqueradeGuest = Masquerade.matches(guest.art);
 		this.stride = stride;
 		this.walkRows = walkRows;
 		x = guest.x;
@@ -149,7 +148,7 @@ class GuestRounds {
 			}
 		}
 		var s = stops[stop];
-		if (!lady && (pose == Standing || pose == Walking)) if (near && !greeted) {
+		if (!masqueradeGuest && (pose == Standing || pose == Walking)) if (near && !greeted) {
 			// Stops where they are, turns to the player and salutes.
 			stand();
 			if (turn(toPlayer, dt)) {
@@ -206,7 +205,7 @@ class GuestRounds {
 				left -= dt;
 				breathe();
 				if (pose == Standing) turn(near ? toPlayer : s.facing * Math.PI / 180, dt);
-				else if (!lady && near && !greeted) {
+				else if (!masqueradeGuest && near && !greeted) {
 					greeted = true;
 					play(NOD);
 					return;
@@ -216,7 +215,7 @@ class GuestRounds {
 						state = GettingUp;
 						play(RISE);
 					} else next();
-				} else if (!lady && left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
+				} else if (!masqueradeGuest && left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
 					play(pose == Seated ? TWIRL : TIDY);
 				}
 			default:
@@ -235,7 +234,7 @@ class GuestRounds {
 	}
 
 	function breathe():Void {
-		if (lady) row = pose == Seated ? Masquerade.seatedRow(rest + 2) : 0;
+		if (masqueradeGuest) row = pose == Seated ? Masquerade.seatedRow(rest + 2) : 0;
 		else row = rest % (IN + OUT) < OUT ? 0 : 1;
 	}
 

@@ -14,7 +14,9 @@ class MapSource {
 	public static inline var STORAGE_PREFIX = "crown-and-card.haxen.map.";
 
 	public static function builtIn(name = "manor"):MapFile {
-		return MapData.parse(hxd.Res.load('maps/$name.json').toText());
+		var map = MapData.parse(hxd.Res.load('maps/$name.json').toText());
+		if (name == "manor") world.ManorGuests.assign(map.guests, rng.ChaChaRng.fromEntropy());
+		return map;
 	}
 
 	/** Loads `name` (empty = the manor), then calls `done` once with the map and a notice if it fell back. **/

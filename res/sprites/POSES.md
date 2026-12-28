@@ -10,7 +10,30 @@ The walkers keep the standing guests' proportions. `tools/build_walk.py` makes b
 
 ## Masquerade guests
 
-Press **F2** in play, then **H** to switch between the original cast and the masked women. **C** cycles guests forward, **Shift+C** goes back, **J** changes dress color, **K** cycles standing, walking and sitting, and **R** rotates. From guest 1, press **Shift+C** to jump to the last guest.
+Every visit to the built-in manor reshuffles the 84 unnamed guest roles. Named characters, staff and stage performers keep their assigned art. The map fixes each role's position, seat and route. Haxen shows the original preview art, and custom maps keep the cast chosen by their author.
+
+`world.ManorGuests` uses a separate random stream for the crowd. The target mix is 60% White, 20% Asian, 15% Hispanic and 5% Black. Each count rounds up or down by less than one guest. Men and women each fill 40–60% of the roles. Within each group the game draws all available masks of each outfit type before reusing one. Repeated dress designs cycle through shuffled colors.
+
+Press **F2** in play, then **H** once for the masked women, twice for the men in tuxedos, and a third time to return to the original cast. **C** cycles guests forward, **Shift+C** goes back, **J** switches to dresses and changes color, **K** cycles standing, walking and sitting, and **R** rotates.
+
+### Tuxedos
+
+In Haxen, use `gent_<mask>` for standing or rounds, `gent_<mask>_walk` for a two-point walk, or `gent_<mask>_seated` for a seated guest. The blue uniform remains `male_staff`. From the first tuxedo in the preview, press **Shift+C** to jump to the last mask.
+
+The men wear charcoal tuxedos with ivory waistcoats. Each uses the original male guest's eight walking steps. The seated sequence includes a bow-tie adjustment.
+
+The [source sheets](../../art-source/characters/masquerade/) share the seated poses in `mensit.png`. The [generation prompts](../../art-source/characters/masquerade/men-prompts.json) list each mask and hairstyle in row order.
+
+| Guests | Masks in preview order | Source sheets | Previews |
+| --- | --- | --- | --- |
+| 1–10 | spade, lion, devil, owl, falcon, crown, skull, dragon, diamond, bat | `men0.png`, `men1.png` | [Lineup](../../art-source/characters/masquerade/tuxedos.png) · [Animation](../../art-source/characters/masquerade/preview-tuxedos.gif) |
+| 11–17 | phoenix, sunburst, crescent, leaf, tiger, starburst, heart | `men2.png`, `men3.png` | [Lineup](../../art-source/characters/masquerade/tuxedos-asian.png) · [Animation](../../art-source/characters/masquerade/preview-tuxedos-asian.gif) |
+| 18–23 | club, jaguar, wave, wing, serpent, rose | `men4.png`, `men5.png` | [Lineup](../../art-source/characters/masquerade/tuxedos-hispanic.png) · [Animation](../../art-source/characters/masquerade/preview-tuxedos-hispanic.gif) |
+| 24–27 | solar, raven, emerald, bolt | `men6.png` | [Lineup](../../art-source/characters/masquerade/tuxedos-black.png) · [Animation](../../art-source/characters/masquerade/preview-tuxedos-black.gif) |
+
+To see a full walk, sit and rise sequence in play, visit the library gallery, dining hall or garden pavilion. The guest in each role varies by visit.
+
+### Dresses
 
 In Haxen, choose `lady_<mask>_<color>` for a standing guest or one who goes on rounds. Use the `_walk` suffix for a two-point walk and `_seated` for a guest who stays seated. The blue uniform remains `female_staff`. All 27 guests share the teal guest's gown cut and eight-step gait. Each mask and hairstyle comes in seven dress colors.
 
@@ -23,7 +46,7 @@ The [source directory](../../art-source/characters/masquerade/) contains the bui
 | 18–23 | `cast4.png`, `cast5.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe-hispanic.png) · [Animation](../../art-source/characters/masquerade/preview-hispanic.gif) |
 | 24–27 | `cast6.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe-black.png) · [Animation](../../art-source/characters/masquerade/preview-black.gif) |
 
-| Guest | Mask | Where to find her |
+| Guest | Mask | Original map preview role |
 | --- | --- | --- |
 | 11 | `camellia` | Walks to a chair in the garden pavilion, sits, touches her necklace and rises |
 | 12 | `peacock` | Stud table |
@@ -43,9 +66,13 @@ The [source directory](../../art-source/characters/masquerade/) contains the bui
 | 26 | `laurel` | Euchre table in the library |
 | 27 | `flame` | Walks between the ballroom tables in a red gown |
 
-The four seated poses come from `sit.png`. Repack the two shared atlases from the project root with `haxe -cp src -cp tools -lib heaps -main PackMasquerade -js bin/pack.js`, then `node bin/pack.js`.
+The four seated dress poses come from `sit.png`.
 
-`art.MasqueradeArt` assembles only the requested combinations at the active resolution. It changes the teal fabric ramp before adding the head and chair. The seated rows are rest, hand to pearls, halfway down and nearly down. Rising plays the last two rows in reverse. Run `haxe tests-sprites.hxml` to check every combination at both resolutions.
+### Packing and testing
+
+Repack the head and seated atlases for both costumes from the project root with `haxe -cp src -cp tools -lib heaps -main PackMasquerade -js bin/pack.js`, then `node bin/pack.js`.
+
+`art.MasqueradeArt` assembles only the requested combinations at the active resolution. It shades the clothes before adding the head and chair. The seated rows are rest, hand to pearls or bow tie, halfway down and nearly down. Rising plays the last two rows in reverse. Run `haxe tests-sprites.hxml` to check every combination at both resolutions.
 
 ## Claude Van Darn
 

@@ -17,6 +17,7 @@ class SpritePreview extends h2d.Object {
 	var animationTime = 0.0;
 	final palette:Palette;
 	var mask = -1;
+	var tuxedos = false;
 	var dress = 0;
 	var pose = 0;
 	var guestTile:h2d.Tile;
@@ -61,7 +62,8 @@ class SpritePreview extends h2d.Object {
 		var id = SpriteArt.CHARACTERS[selection];
 		var title = NAMES[selection], tile = sheets[selection], order = sequences[selection];
 		if (mask >= 0) {
-			id = 'lady_${Masquerade.MASKS[mask]}_${Masquerade.COLORS[dress]}${Masquerade.POSES[pose]}';
+			var base = tuxedos ? Masquerade.GENTS[mask] : 'lady_${Masquerade.MASKS[mask]}_${Masquerade.COLORS[dress]}';
+			id = base + Masquerade.POSES[pose];
 			// Only allocate the combination shown.
 			if (id != guestId) {
 				if (guestTile != null) guestTile.getTexture().dispose();
@@ -70,7 +72,7 @@ class SpritePreview extends h2d.Object {
 				guestId = id;
 				animationTime = 0;
 			}
-			title = '${mask+1}/${Masquerade.MASKS.length} ' + id.substr(5).split("_").join(" ");
+			title = '${mask+1}/${guestCount()} ' + id.substr(5).split("_").join(" ");
 			tile = guestTile;
 			order = guestOrder;
 		}
@@ -107,13 +109,18 @@ class SpritePreview extends h2d.Object {
 		if (hidden) visible = false;
 	}
 
+	function guestCount():Int return tuxedos ? Masquerade.GENTS.length : Masquerade.MASKS.length;
+
 	function toggleGuests() {
-		mask = mask < 0 ? 0 : -1;
+		var done = tuxedos;
+		tuxedos = mask >= 0 && !tuxedos;
+		mask = done ? -1 : 0;
 		refresh();
 	}
 
 	function nextDress() {
-		if (mask < 0) mask = 0;
+		if (mask < 0 || tuxedos) mask = 0;
+		tuxedos = false;
 		dress = (dress + 1) % Masquerade.COLORS.length;
 		refresh();
 	}
@@ -126,7 +133,7 @@ class SpritePreview extends h2d.Object {
 
 	function next() {
 		if (mask >= 0) {
-			var count = Masquerade.MASKS.length;
+			var count = guestCount();
 			mask = (mask + (hxd.Key.isDown(hxd.Key.SHIFT) ? count - 1 : 1)) % count;
 		}
 		else selection = (selection + 1) % sheets.length;

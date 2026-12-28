@@ -18,6 +18,7 @@ class TestMain {
 			new world.HaxenFloorsTest(),
 			new world.StoreyTest(),
 			new world.ManorTest(),
+			new world.ManorGuestsTest(),
 			new world.StormTest(),
 			new world.GuestRoundsTest(),
 			new core.GuestRegisterTest(),

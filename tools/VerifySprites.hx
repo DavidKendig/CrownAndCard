@@ -265,7 +265,16 @@ class VerifySprites {
 
 	/** A built-in map as the game loads it (res/maps): its people, its pictures and its tables. **/
 	static function checkMap(name:String):Void {
-		var level = new world.Level(world.MapData.parse(hxd.Res.load('maps/$name.json').toText()));
+		var level = new world.Level(core.MapSource.builtIn(name));
+		if (name == "manor") {
+			var next = core.MapSource.builtIn(name);
+			var changed = false;
+			for (i => g in level.data.guests) if (g.art != next.guests[i].art) {
+				if (g.randomGuest != true) throw 'Fixed character changed: ${g.name}';
+				changed = true;
+			}
+			if (!changed) throw "Two manor loads produced the same cast";
+		}
 		var map = level.map;
 		for (spawn in level.data.guests) {
 			if (!SpriteArt.known(spawn.art)) throw 'Missing art for ${spawn.name} in $name';
@@ -313,8 +322,12 @@ class VerifySprites {
 		var masks = world.Masquerade.MASKS.length;
 		var atlas = art.FoyerArt.source("sprites/masquerade_heads.png");
 		if (atlas.width != 5 * 96 || atlas.height != masks * 96) throw "Mask roster and atlas disagree";
-		if (masks < 27 || world.Masquerade.COLORS.length != 7 || guests.length != masks * 7)
-			throw "Expected all masked guests in seven colors";
+		var men = world.Masquerade.GENTS;
+		var tuxedos = art.FoyerArt.source("sprites/tuxedo_heads.png");
+		if (tuxedos.width != 5 * 96 || tuxedos.height != men.length * 96) throw "Tuxedo roster and atlas disagree";
+		if (masks < 27 || men.length < 27 || world.Masquerade.COLORS.length != 7 || guests.length != masks * 7 + men.length)
+			throw "Expected the seven dress colors and all tuxedos";
+		for (guest in men) if (SpriteArt.stride(guest + "_walk") != SpriteArt.stride("male_guest_walk")) throw 'Bad stride for $guest';
 		for (scale in 1...3) for (suffix in world.Masquerade.POSES) {
 			var seen = new Map<Int, Bool>();
 			for (guest in guests) {

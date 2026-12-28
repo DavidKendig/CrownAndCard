@@ -159,13 +159,14 @@ Each has a `type` and its anchor `x`, `y`, and:
 | Field | What it holds |
 |---|---|
 | `name` | "Guest" when missing |
+| `randomGuest` | Optional. In the built-in manor, `true` assigns a new guest on each load. The map's `art` remains the editor preview and determines whether the guest sits. Custom maps keep their selected art. |
 | `x`, `y`, `facing` | Where they stand and look (0, 0, 0) |
 | `z` | Optional. The height of the floor, for guests on other floors or on pedestals (0) |
 | `art` | A character sheet (`masked_guest`): `masked_guest`, `female_guest`, `male_staff`, `female_staff`, `male_guest_seated`, `female_guest_seated`, `male_guest_walk`, `female_guest_walk`, `hooded_keeper`, `player`, `security_black`, `security_white`, `chef`, `bartender`, `salon-singer`, `legionnaire`, `legionnaire_seated`, `legionnaire_walk`, `party_chair` (an empty chair), `statue_lady`, `statue_gentleman` or `statue_keeper` |
 | `turns` | Optional. Turns to face the player |
 | `spins` | Optional. Turns slowly in place. `turns` wins when both are set |
 | `walkTo` | Optional. `{x, y}`: walks there and back, over and over |
-| `stops` | Optional, only for `legionnaire`: the places he goes to, over and over, each with `x`, `y`, `facing` (0), `seconds` to stay (0 only passes by), and `sits` if there's a chair to sit on. The game adds the chair |
+| `stops` | Optional for `legionnaire` and standing [masquerade guests](../sprites/POSES.md). Each stop has `x`, `y`, `facing` (0), `seconds` to stay (0 only passes by), and `sits` if there's a chair to sit on. The game adds the chair |
 
 Without `turns`, `spins`, `walkTo` or `stops`, a guest always faces `facing`.
 
