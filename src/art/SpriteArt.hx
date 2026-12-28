@@ -3,6 +3,7 @@ package art;
 
 import render.IndexCanvas;
 import render.Palette;
+import world.Masquerade;
 
 /** PNG source art imported onto the game's 64 texels/m palette grid. */
 class SpriteArt {
@@ -44,7 +45,7 @@ class SpriteArt {
 	static inline function legion(name:String):Bool return StringTools.startsWith(name, "legionnaire");
 
 	/** Whether a map guest's art is a sheet this can draw. **/
-	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name);
+	public static function known(name:String):Bool return CHARACTERS.indexOf(name) >= 0 || STATUES.exists(name) || Masquerade.SHEETS.indexOf(name) >= 0;
 
 	/**
 		`sheet` as a world texture, drawn finer when the render resolution calls
@@ -70,6 +71,7 @@ class SpriteArt {
 	}
 
 	public static function frameWidth(name:String):Int {
+		if (Masquerade.matches(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_W : WALK_W;
 		if (STATUES.exists(name)) return frameWidth(STATUES.get(name));
 		if (name == "salon-singer") return 64;
 		if (name == "party_chair") return 96;
@@ -80,6 +82,7 @@ class SpriteArt {
 	}
 
 	public static function frameHeight(name:String):Int {
+		if (Masquerade.matches(name)) return StringTools.endsWith(name, "_seated") ? LEGION_SEAT_H : WALK_H;
 		if (STATUES.exists(name)) return frameHeight(STATUES.get(name));
 		if (name == "salon-singer") return 128;
 		if (name == "chef") return 122;
@@ -97,12 +100,14 @@ class SpriteArt {
 	}
 
 	public static function animationRows(name:String):Int {
+		if (Masquerade.matches(name) && StringTools.endsWith(name, "_seated")) return 4;
 		if (StringTools.startsWith(name, "security_")) return 2;
 		return walks(name) || legion(name) ? WALK_STEPS : 1;
 	}
 
 	/** The rows a preview shows one after another, five and a half a second. **/
 	public static function sequence(name:String):Array<Int> return switch name {
+		case _ if (Masquerade.matches(name) && StringTools.endsWith(name, "_seated")): [2,3,0,0,0,0,0,1,1,1,1,1,0,0,0,0,3,2];
 		case "legionnaire": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 2, 3, 4, 4, 4, 5, 5, 4, 3, 2, 0, 0, 0, 1, 1, 1, 6, 6, 7, 7, 7, 6];
 		case "legionnaire_seated": [2, 3, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 4, 5, 5, 6, 6, 5, 6, 6, 4, 0, 0, 0, 7, 7, 7, 0, 0, 0, 3, 2];
 		default: [for (i in 0...animationRows(name)) i];
@@ -112,10 +117,11 @@ class SpriteArt {
 	public static inline function walks(name:String):Bool return StringTools.endsWith(name, "_walk");
 
 	/** Meters a walker covers in one round of its steps, left and right, so that a planted foot stays put. **/
-	public static function stride(name:String):Float return name == "female_guest_walk" ? 1.13 : 1.48;
+	public static function stride(name:String):Float return name == "female_guest_walk" || Masquerade.matches(name) ? 1.13 : 1.48;
 
 	/** A character's sheet; `scale` imports it at a multiple of its frame size, for a finer render resolution. **/
 	public static function characterSheet(name:String, palette:Palette, scale:Int = 1):IndexCanvas {
+		if (Masquerade.SHEETS.indexOf(name) >= 0) return MasqueradeArt.build(name, palette, scale);
 		if (CHARACTERS.indexOf(name) < 0) throw 'Unknown character sheet: $name';
 		// Walks and the legionnaire come ready-made in the game's pixels (tools/build_walk.py, tools/build_legionnaire.py).
 		var sheet = walks(name) || legion(name) ? readyMade(name, palette, scale) : importSheet(FoyerArt.source('sprites/$name.png'), palette, 5,

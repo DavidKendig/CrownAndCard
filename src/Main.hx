@@ -43,6 +43,7 @@ class Main extends hxd.App {
 	/** Guests on their rounds: a sprite for each of their poses, and an empty chair for each stop they sit at. **/
 	final rounds:Array<{name:String, path:world.GuestRounds, z:Float, sprites:Array<BuildSprite>, chairs:Map<Int, BuildSprite>}> = [];
 	final securityGuards:Array<BuildSprite> = [];
+	final seatedLadies:Array<BuildSprite> = [];
 	var hands:ui.PlayerHand;
 	var rangeUI:ui.RangeUI;
 	var crosshair:h2d.Bitmap;
@@ -273,6 +274,7 @@ class Main extends hxd.App {
 			var s = character(g.art, g.x, g.y, z, g.facing);
 			if (g.art != "party_chair" && !SpriteArt.STATUES.exists(g.art)) crowd.push(s);
 			if (StringTools.startsWith(g.art, "security_")) securityGuards.push(s);
+			if (world.Masquerade.matches(g.art) && StringTools.endsWith(g.art, "_seated")) seatedLadies.push(s);
 			if (g.turns == true && g.walkTo == null)
 				turners.push(s);
 			if (g.spins == true)
@@ -860,6 +862,7 @@ class Main extends hxd.App {
 			// Offset the radio checks so the sentries do not move in unison.
 			securityGuards[i].animationFrame = (time + i * 5) % 13 >= 10.5 ? 1 : 0;
 		}
+		if (!worldPaused) for (i => s in seatedLadies) s.animationFrame = world.Masquerade.seatedRow(time + i * 3.7);
 		for (s in crowd) s.shown = walkthrough.crowd;
 		for (r in rounds) {
 			if (!worldPaused) r.path.update(dt, player.x, player.y, roomHere() == map.roomAt(r.path.x, r.path.y, r.z));

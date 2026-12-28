@@ -84,6 +84,7 @@ class GuestRounds {
 	public var greeted(default, null) = false;
 
 	final stops:Array<StopDef>;
+	final lady:Bool;
 
 	/** Meters covered by one round of the walk's steps. **/
 	final stride:Float;
@@ -101,6 +102,7 @@ class GuestRounds {
 
 	public function new(guest:GuestDef, stride:Float, walkRows:Int) {
 		stops = guest.stops;
+		lady = Masquerade.matches(guest.art);
 		this.stride = stride;
 		this.walkRows = walkRows;
 		x = guest.x;
@@ -147,7 +149,7 @@ class GuestRounds {
 			}
 		}
 		var s = stops[stop];
-		if (pose == Standing || pose == Walking) if (near && !greeted) {
+		if (!lady && (pose == Standing || pose == Walking)) if (near && !greeted) {
 			// Stops where they are, turns to the player and salutes.
 			stand();
 			if (turn(toPlayer, dt)) {
@@ -204,7 +206,7 @@ class GuestRounds {
 				left -= dt;
 				breathe();
 				if (pose == Standing) turn(near ? toPlayer : s.facing * Math.PI / 180, dt);
-				else if (near && !greeted) {
+				else if (!lady && near && !greeted) {
 					greeted = true;
 					play(NOD);
 					return;
@@ -214,7 +216,7 @@ class GuestRounds {
 						state = GettingUp;
 						play(RISE);
 					} else next();
-				} else if (left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
+				} else if (!lady && left > 2 && rest > (pose == Seated ? TWIRL_AFTER : TIDY_AFTER)) {
 					play(pose == Seated ? TWIRL : TIDY);
 				}
 			default:
@@ -232,7 +234,10 @@ class GuestRounds {
 		breathe();
 	}
 
-	function breathe():Void row = rest % (IN + OUT) < OUT ? 0 : 1;
+	function breathe():Void {
+		if (lady) row = pose == Seated ? Masquerade.seatedRow(rest + 2) : 0;
+		else row = rest % (IN + OUT) < OUT ? 0 : 1;
+	}
 
 	function play(c:Clip):Void {
 		clip = c;

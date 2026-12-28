@@ -138,6 +138,7 @@ class VerifySprites {
 			}
 		}
 		checkLegionnaire(palette);
+		checkMasquerade(palette);
 		for (statue in SpriteArt.STATUES.keys()) {
 			var marble = SpriteArt.sheet(statue, palette);
 			if (marble.width != SpriteArt.frameWidth(statue) * 5 || marble.height != SpriteArt.frameHeight(statue)) throw 'Wrong dimensions: $statue';
@@ -271,6 +272,19 @@ class VerifySprites {
 			if (spawn.stops != null) {
 				var trouble = world.GuestRounds.problem(map, spawn);
 				if (trouble != null) throw trouble.text;
+				if (world.Masquerade.matches(spawn.art)) {
+					var route = new world.GuestRounds(spawn, SpriteArt.stride(spawn.art), SpriteArt.WALK_STEPS);
+					var seated = [], steps = new Map<Int, Bool>();
+					for (_ in 0...900) {
+						route.update(.05, route.x, route.y + 2);
+						var id = SpriteArt.sheetFor(spawn.art, route.pose);
+						if (!SpriteArt.known(id) || route.row >= SpriteArt.animationRows(id)) throw 'Invalid pose: $id row ${route.row}';
+						if (route.pose == Walking) steps.set(route.row, true);
+						if (route.pose == Seated && seated[seated.length - 1] != route.row) seated.push(route.row);
+						if (route.pose == Walking && seated.length > 0) break;
+					}
+					if (Lambda.count(steps) != 8 || seated.join(",") != "2,3,0,1,0,3,2") throw 'Incomplete walk or sit for ${spawn.name}: $seated';
+				}
 			}
 			if (spawn.walkTo == null) continue;
 			var walk = new world.GuestWalkPath(spawn.x, spawn.y, spawn.walkTo.x, spawn.walkTo.y, SpriteArt.stride(spawn.art)), feet = spawn.z == null ? 0. : spawn.z;
@@ -291,5 +305,43 @@ class VerifySprites {
 		if (level.data.decals != null) for (d in level.data.decals)
 			if (!hxd.Res.loader.exists(art.DecalArt.path(d.art))) throw 'Missing picture ${d.art}';
 		for (s in world.GameTables.ALL) for (file in world.GameTables.pictures(s)) if (!hxd.Res.loader.exists(file)) throw 'Missing table picture $file';
+	}
+
+	/** Every colorway must be selectable and show distinct faces, folds and gestures. */
+	static function checkMasquerade(palette:Palette):Void {
+		var guests = world.Masquerade.GUESTS;
+		var masks = world.Masquerade.MASKS.length;
+		var atlas = art.FoyerArt.source("sprites/masquerade_heads.png");
+		if (atlas.width != 5 * 96 || atlas.height != masks * 96) throw "Mask roster and atlas disagree";
+		if (masks < 27 || world.Masquerade.COLORS.length != 7 || guests.length != masks * 7)
+			throw "Expected all masked guests in seven colors";
+		for (scale in 1...3) for (suffix in world.Masquerade.POSES) {
+			var seen = new Map<Int, Bool>();
+			for (guest in guests) {
+				var id = guest + suffix;
+				if (!SpriteArt.known(id) || world.MapData.ARTS.indexOf(id) < 0 || world.MapData.ROUNDS.indexOf(guest) < 0)
+					throw 'Missing guest: $id';
+				var sheet = SpriteArt.sheet(id, palette, scale);
+				var w = SpriteArt.frameWidth(id) * scale, h = SpriteArt.frameHeight(id) * scale;
+				var rows = suffix == "_walk" ? 8 : suffix == "_seated" ? 4 : 1;
+				if (sheet.width != w * 5 || sheet.height != h * rows) throw 'Bad dimensions: $id';
+				for (v in 0...5) for (r in 0...rows) {
+					var opaque = 0, changed = 0, hash = 0;
+					for (y in 0...h) for (x in 0...w) {
+						var i = sheet.get(v*w+x, r*h+y);
+						if (i == 0) continue;
+						if (x == 0 || x == w-1 || y == 0 || y == h-1) throw 'Clipped: $id $v $r at scale $scale';
+						opaque++;
+						if (r > 0 && i != sheet.get(v*w+x, (r-1)*h+y)) changed++;
+						if (v == 0 && r == 0) hash = (hash << 5) - hash + i;
+					}
+					if (opaque < 500 || (r > 0 && changed < 20)) throw 'Empty or repeated: $id $v $r';
+					if (v == 0 && r == 0) {
+						if (seen.exists(hash)) throw 'Duplicate guest: $id';
+						seen.set(hash, true);
+					}
+				}
+			}
+		}
 	}
 }

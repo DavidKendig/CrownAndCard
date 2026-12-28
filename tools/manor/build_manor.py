@@ -351,7 +351,7 @@ def table(game, x, y, facing=270, seated=(), dealer="female_staff", chairs=True)
             put(dx, dy, look, art or "party_chair", "Seated guest" if art else "Chair")
 
 
-LADY, GENT = "female_guest_seated", "male_guest_seated"
+GENT = "male_guest_seated"
 
 
 def window(x, y, facing):
@@ -407,18 +407,18 @@ light(62, 17, 6.8, 9, 6)
 
 # An aisle from the hall runs west along y 3 - 7; three rows of tables stand north of it.
 table("craps", 34.6, 9.6, dealer="male_staff")
-table("roulette", 28.2, 9.6, seated=(LADY, None, GENT))
-table("blackjack", 21.8, 9.6, seated=(None, GENT, None, LADY))
-table("baccarat", 15.2, 9.6, seated=(GENT, LADY))
-table("three-card-poker", 8.6, 9.6)
-table("holdem", 34.6, 14.8, seated=(GENT, None, LADY), dealer="male_staff")
-table("stud", 28.2, 14.8, dealer="male_staff")
-table("draw", 21.8, 14.8, seated=(None, LADY))
-table("chemin-de-fer", 15.2, 14.8, seated=(None, None, GENT), dealer="male_staff")
-table("liars-dice", 8.6, 14.8, seated=(GENT,))
-table("chuck-a-luck", 21.8, 20)
-table("mahjong", 15.2, 19.8, seated=(LADY, None, GENT))
-table("riichi", 8.6, 19.8)
+table("roulette", 28.2, 9.6, seated=("lady_butterfly_red_seated", None, GENT))
+table("blackjack", 21.8, 9.6, seated=(None, GENT, None, "lady_sun_green_seated"))
+table("baccarat", 15.2, 9.6, seated=(GENT, "lady_swan_blue_seated"))
+table("three-card-poker", 8.6, 9.6, seated=("lady_midnight_indigo_seated",))
+table("holdem", 34.6, 14.8, seated=(GENT, None, "lady_harlequin_yellow_seated"), dealer="male_staff")
+table("stud", 28.2, 14.8, seated=(None, "lady_peacock_green_seated"), dealer="male_staff")
+table("draw", 21.8, 14.8, seated=(None, "lady_plume_violet_seated"))
+table("chemin-de-fer", 15.2, 14.8, seated=(None, None, GENT, None, "lady_seashell_blue_seated"), dealer="male_staff")
+table("liars-dice", 8.6, 14.8, seated=(GENT, "lady_kingfisher_blue_seated"))
+table("chuck-a-luck", 21.8, 20, seated=(None, "lady_marigold_orange_seated"))
+table("mahjong", 15.2, 19.8, seated=("lady_fox_orange_seated", None, GENT))
+table("riichi", 8.6, 19.8, seated=(None, "lady_jade_orange_seated"))
 table("big-six", 2.1, 6.9, facing=0, chairs=False)
 guest("Big Six attendant", 2.05, 8.6, 0, "male_staff")
 # The machines stand clear of the window sills behind them.
@@ -470,23 +470,27 @@ sconces([(39, 9.5, 180), (39, 14.5, 180), (1, 11.75, 0), (1, 19.25, 0)] + [(x, 1
 for x, art in ((12.7, "portrait-1"), (26.5, "portrait-2"), (16.5, "portrait-4")):
     decal(art, x, 23.94, 3.4, 1.5, 2.0, 270)
 guest("Strolling gentleman", 10, 5, 0, "male_guest_walk", walkTo=dict(x=30, y=5))
-guest("Strolling lady", 27, 22.6, 180, "female_guest_walk", walkTo=dict(x=10, y=22.6))
+guest("Silver crane", 32, 6.3, 180, "lady_crane_blue_walk", walkTo=dict(x=12, y=6.3))
+guest("Cardinal guest", 9, 12.1, 0, "lady_cardinal_red_walk", walkTo=dict(x=22, y=12.1))
+guest("Flame guest", 28, 17.45, 180, "lady_flame_red_walk", walkTo=dict(x=9, y=17.45))
+guest("Strolling lady", 27, 22.6, 180, "lady_swan_indigo_walk", walkTo=dict(x=10, y=22.6))
 guest("Colonel", 32.9, 8.1, 70, "masked_guest")
-guest("Dice player", 34.9, 8.1, 90, "female_guest")
+guest("Dice player", 34.9, 8.1, 90, "lady_pearl_yellow")
 guest("Dice player", 36.2, 8.2, 110, "masked_guest")
 guest("Slots player", 31.5, 3.15, 270, "masked_guest")
+guest("Slots player", 34.5, 3.15, 270, "lady_sunray_yellow")
 guest("Dancer", 33.6, 19.4, 0, "masked_guest")
-guest("Dancer", 34.4, 19.4, 180, "female_guest")
+guest("Dancer", 34.4, 19.4, 180, "lady_star_red")
 guest("Waiter", 26.5, 12.2, 200, "male_staff")
 
 # --- Private Party ------------------------------------------------------------------------
 
 fixtures.append(dict(type="privateTable", x=7, y=31))
 chair(7, 29.3, 90, "Empty chair")
-guest("Private Party lady", 5, 29.3, 90, LADY)
+guest("Private Party lady", 5, 29.3, 90, "lady_rose_indigo_seated")
 guest("Private Party gentleman", 9, 29.3, 90, GENT)
 guest("Private Party member", 5, 32.7, 270, GENT)
-guest("Private Party hostess", 9, 32.7, 270, LADY)
+guest("Private Party hostess", 9, 32.7, 270, "lady_ruby_red_seated")
 for x, art, name in ((5.2, "security_black", "Private Party security - Black guard"), (8.8, "security_white", "Private Party security - white guard")):
     guest(name, x, 23.3, 270, art, turns=True)
     box(x - .25, 23.05, x + .25, 23.55, 1.9, "tableWood", hidden=True)
@@ -573,10 +577,11 @@ for i in range(4):
     decal("backbar-%d" % (i % 2 + 1), 25.06, 27.75 + i * 3.5, 1.0, 3.5, 2.5, 0)
 guest("Otto (bartender)", 26.7, 32.5, 0, "male_staff")
 guest("Bar regular", 29.5, 28.4, 180, "masked_guest")
-guest("Bar regular", 29.5, 34.72, 200, "female_guest")
-table("go-fish", 36.7, 28, seated=(LADY,))
+guest("Bar regular", 29.5, 34.72, 200, "lady_fox_blue")
+guest("Saloon guest", 30.2, 38, 190, "lady_dragonfly_green")
+table("go-fish", 36.7, 28, seated=("lady_star_blue_seated",))
 table("solitaire", 33, 29.6)
-table("slapjack", 36.7, 31.4)
+table("slapjack", 36.7, 31.4, seated=(None, None, "lady_lotus_violet_seated"))
 table("war", 33, 40.6, seated=(GENT, None))
 table("rat-screw", 36.7, 39.4)
 table("durak", 36.7, 43.2, seated=(None, None, GENT))
@@ -666,7 +671,7 @@ guest("Claude Van Darn", 41.78, 43, 0, "legionnaire", stops=[
 pedestal(55.45, 60.6, "statue_keeper", 225, height=.8)
 pedestal(50.55, 60.6, "statue_lady", 315, height=.8)
 guest("Pemberton", 54.8, 36.4, 200, "male_staff", turns=True)
-guest("Corridor guest", 51.5, 47, 90, "female_guest_walk", walkTo=dict(x=51.5, y=58))
+guest("Corridor guest", 51.5, 47, 90, "lady_ruby_green_walk", walkTo=dict(x=51.5, y=58))
 
 # --- Library --------------------------------------------------------------------------------------------------
 
@@ -674,8 +679,8 @@ fixtures.append(dict(type="lift", x=69.5, y=26.5))
 box(68, 27.86, 68.2, 28, 2.4, "iron", side="iron", kind="ironRail")
 for x, y, z, top in ((68.08, 27.92, 0, 8.9), (70.92, 27.92, 0, LOWER), (70.92, 25.08, 0, LOWER), (70.92, 27.92, UPPER, 8.9), (70.92, 25.08, UPPER, 8.9)):
     detail(x - .06, y - .06, x + .06, y + .06, top, "iron", base=z)      # lift cage posts; the gallery passes between two of them
-for x, y, name, seated in ((77.2, 31.6, "bridge", (LADY, None, GENT)), (77.2, 37.6, "euchre", ()), (77.2, 43.8, "spades", (GENT,)),
-                           (87.6, 31.6, "hearts", ()), (87.6, 37.6, "canasta", (None, None, LADY)), (87.6, 43.8, "gin-rummy", ())):
+for x, y, name, seated in ((77.2, 31.6, "bridge", ("lady_pearl_green_seated", None, GENT)), (77.2, 37.6, "euchre", ("lady_laurel_green_seated",)), (77.2, 43.8, "spades", (GENT,)),
+                           (87.6, 31.6, "hearts", ("lady_lightning_indigo_seated",)), (87.6, 37.6, "canasta", (None, None, "lady_sun_violet_seated")), (87.6, 43.8, "gin-rummy", ())):
     decal("rug", x, y, .014, 3.8, 3.8, 90, flat=True)
     table(name, x, y, seated=seated)
     light(x, y, 3.2, 6, 10)
@@ -707,8 +712,15 @@ balustrade(68, 33, 71, 33.14, UPPER, "banisterWood", "banisterWood")
 for x, y in ((71.1, 28.1), (77, 28.1), (83, 28.1), (89, 28.1), (93.9, 28.1), (93.9, 34.5), (93.9, 41), (93.9, 47.9), (88, 47.9), (82, 47.9), (76, 47.9), (71.1, 47.9), (71.1, 42), (71.1, 37.2)):
     column(x, y, 0, LOWER, .16, shaft="flutedWood", trim="banisterWood")
 guest("Prof. Oyelaran", 81.2, 36.4, 0, "masked_guest")
-guest("Reader", 90.8, 47, 90, "female_guest")
-guest("Gallery visitor", 85, 26, 270, "female_guest_walk", z=UPPER, walkTo=dict(x=92, y=26))
+guest("Reader", 90.8, 47, 90, "lady_butterfly_violet")
+guest("Gallery visitor", 85, 26, 0, "lady_plume_red", z=UPPER, stops=[
+    dict(x=92.38, y=26, facing=180, seconds=12, sits=True),
+    dict(x=85, y=26, facing=90, seconds=4),
+])
+guest("Orchid guest", 75, 49.5, 0, "lady_orchid_violet", z=UPPER, stops=[
+    dict(x=84.38, y=49.5, facing=180, seconds=12, sits=True),
+    dict(x=75, y=49.5, facing=270, seconds=4),
+])
 
 # --- Conservatory: garden games -------------------------------------------------------------------------------
 
@@ -771,8 +783,8 @@ for x in (74, 90):                                                       # tea t
     chair(x - 1, 22.8, 0)
     chair(x + 1, 22.8, 180)
 guest("Croquet player", 74.6, 5.4, 40, "masked_guest")
-guest("Croquet player", 79.8, 8.4, 200, "female_guest")
-guest("Chess player", 90.5, 1.6, 90, "female_guest")
+guest("Croquet player", 79.8, 8.4, 200, "lady_harlequin_orange")
+guest("Chess player", 90.5, 1.6, 90, "lady_sun_blue")
 guest("Boules player", 72.4, 13.8, 0, "masked_guest")
 guest("Conservatory guest", 70.1, 19.8, 270, "male_guest_walk", walkTo=dict(x=70.1, y=8))
 
@@ -785,7 +797,7 @@ for y in (52.3, 57.7):
         detail(x - .08, y - .5, x + .08, y + .5, .7, "tableWood")
     for i in range(12):
         x = 21.3 + i * 1.85
-        seated = {1: LADY, 6: GENT}.get(i) if y < 55 else {4: GENT, 9: LADY}.get(i)
+        seated = {1: "lady_fox_red_seated", 6: GENT}.get(i) if y < 55 else {4: GENT, 9: "lady_plume_orange_seated"}.get(i)
         guests.append(dict(name="Diner" if seated else "Chair", x=round(x, 2), y=y - 1.2, facing=90, art=seated or "party_chair"))
         guests.append(dict(name="Chair", x=round(x, 2), y=y + 1.2, facing=270, art="party_chair"))
         decal("place-setting", x, y - .49, .787, .62, .42, 90, flat=True)
@@ -810,6 +822,10 @@ for x in (17, 23, 29, 35, 41, 47):
     decal("window", x, 61.94, 1.2, 1.8, 3.6, 270)
 sconces([(x, 48, 90) for x in (24, 30.6, 40)] + [(x, 62, 270) for x in (20, 26, 38, 44)], 2.4, 5, 5)
 guest("Dining staff", 45.8, 55, 180, "female_staff")
+guest("Amber guest", 27, 60.45, 0, "lady_amber_violet", stops=[
+    dict(x=37.38, y=60.45, facing=180, seconds=12, sits=True),
+    dict(x=27, y=60.45, facing=90, seconds=4),
+])
 
 # --- Target range ---------------------------------------------------------------------------------------------------------
 
@@ -861,7 +877,11 @@ for x, y in ((46.6, 68), (53, 65.4), (53, 70.4), (59.6, 68)):
 for x, y in ((44.2, 64.2), (61.8, 64.2), (44.2, 71.8), (61.8, 71.8)):
     fixtures.append(dict(type="fern", x=x, y=y))
 guest("Smoker", 57.8, 71.6, 90, "masked_guest")
-guest("Pavilion guest", 48.2, 71.4, 100, "female_guest")
+guest("Pavilion guest", 48.2, 71.4, 100, "lady_rose_yellow")
+guest("Camellia guest", 50, 71.6, 0, "lady_camellia_red", stops=[
+    dict(x=56.38, y=71.6, facing=180, seconds=12, sits=True),
+    dict(x=50, y=71.6, facing=90, seconds=4),
+])
 
 # --- Write ------------------------------------------------------------------------------------------------------------------------
 

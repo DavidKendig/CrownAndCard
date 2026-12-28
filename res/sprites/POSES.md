@@ -8,6 +8,45 @@ Standing guests retain `masked_guest.png` and `female_guest.png`. Seated poses u
 
 The walkers keep the standing guests' proportions. `tools/build_walk.py` makes both sheets from the paintings in `art-source/characters/`: it reduces all eight steps of a view by the same amount about the same point, matches each view's width and colors to the standing guest seen from the same side, gives every step the standing guest's own head, and saves the frames at the size the game uses. The import doesn't resize them again. The female guest's standing rear three-quarter frame is mirrored into the canonical direction on import. How far a round of steps carries a guest is `SpriteArt.stride`, so the feet don't slide. The walks and Claude's sheets each have a second one at twice the size, `_2x`, for a render resolution of 720 lines.
 
+## Masquerade guests
+
+Press **F2** in play, then **H** to switch between the original cast and the masked women. **C** cycles guests forward, **Shift+C** goes back, **J** changes dress color, **K** cycles standing, walking and sitting, and **R** rotates. From guest 1, press **Shift+C** to jump to the last guest.
+
+In Haxen, choose `lady_<mask>_<color>` for a standing guest or one who goes on rounds. Use the `_walk` suffix for a two-point walk and `_seated` for a guest who stays seated. The blue uniform remains `female_staff`. All 27 guests share the teal guest's gown cut and eight-step gait. Each mask and hairstyle comes in seven dress colors.
+
+The [source directory](../../art-source/characters/masquerade/) contains the built-in image generation [prompts](../../art-source/characters/masquerade/prompts.json).
+
+| Guests | Source sheets | Previews |
+| --- | --- | --- |
+| 1–10 | `cast0.png`, `cast1.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe.png) · [Animation](../../art-source/characters/masquerade/preview.gif) |
+| 11–17 | `cast2.png`, `cast3.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe-asian.png) · [Animation](../../art-source/characters/masquerade/preview-asian.gif) |
+| 18–23 | `cast4.png`, `cast5.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe-hispanic.png) · [Animation](../../art-source/characters/masquerade/preview-hispanic.gif) |
+| 24–27 | `cast6.png` | [Wardrobe](../../art-source/characters/masquerade/wardrobe-black.png) · [Animation](../../art-source/characters/masquerade/preview-black.gif) |
+
+| Guest | Mask | Where to find her |
+| --- | --- | --- |
+| 11 | `camellia` | Walks to a chair in the garden pavilion, sits, touches her necklace and rises |
+| 12 | `peacock` | Stud table |
+| 13 | `jade` | Riichi table |
+| 14 | `midnight` | Three-card poker table |
+| 15 | `crane` | Walks the ballroom aisle in a blue evening gown |
+| 16 | `lotus` | Slapjack table |
+| 17 | `sunray` | Slot machines |
+| 18 | `marigold` | Chuck-a-Luck table |
+| 19 | `seashell` | Chemin de Fer table |
+| 20 | `cardinal` | Walks between the ballroom tables in a red gown |
+| 21 | `orchid` | Walks, sits and rises on the north side of the library gallery |
+| 22 | `lightning` | Hearts table |
+| 23 | `dragonfly` | Saloon bar |
+| 24 | `amber` | Walks to a chair by the dining hall windows, sits, touches her necklace and rises |
+| 25 | `kingfisher` | Liar's Dice table in a blue gown with silver trim |
+| 26 | `laurel` | Euchre table in the library |
+| 27 | `flame` | Walks between the ballroom tables in a red gown |
+
+The four seated poses come from `sit.png`. Repack the two shared atlases from the project root with `haxe -cp src -cp tools -lib heaps -main PackMasquerade -js bin/pack.js`, then `node bin/pack.js`.
+
+`art.MasqueradeArt` assembles only the requested combinations at the active resolution. It changes the teal fabric ramp before adding the head and chair. The seated rows are rest, hand to pearls, halfway down and nearly down. Rising plays the last two rows in reverse. Run `haxe tests-sprites.hxml` to check every combination at both resolutions.
+
 ## Claude Van Darn
 
 `legionnaire.png`, `legionnaire_walk.png` and `legionnaire_seated.png` each have five directions across and eight rows down. Claude appears unmasked in every view. Standing and walking frames measure 80x128 at 64 texels/m. Seated frames measure 168x224 at 128 texels/m to leave room for the forward lean when he sits down. `tools/build_legionnaire.py` makes them from the paintings in `art-source/characters/legionnaire/`.

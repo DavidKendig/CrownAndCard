@@ -267,10 +267,10 @@ class MapData {
 		"masked_guest", "female_guest", "male_staff", "female_staff", "male_guest_seated", "female_guest_seated", "male_guest_walk",
 		"female_guest_walk", "hooded_keeper", "player", "legionnaire", "legionnaire_seated", "legionnaire_walk", "statue_lady",
 		"statue_gentleman", "statue_keeper"
-	];
+	].concat(Masquerade.SHEETS);
 
-	/** The art that can go round `stops`: it has a sheet for standing, walking and sitting (art.SpriteArt.sheetFor). **/
-	public static final ROUNDS = ["legionnaire"];
+	/** Art with standing, walking and seated sheets (art.SpriteArt.sheetFor). **/
+	public static final ROUNDS = ["legionnaire"].concat(Masquerade.GUESTS);
 
 	/** The file under res/manor, without ".png", for a picture's name. **/
 	public static function pictureFile(art:String):String {
@@ -563,7 +563,7 @@ class MapData {
 			if (ARTS.indexOf(g.art) < 0) error('${g.name} uses unknown art "${g.art}".', g.x, g.y, storey);
 			if (level.map.roomAt(g.x, g.y, g.z == null ? 0 : g.z) == null) warn('${g.name} stands in a wall.', g.x, g.y, storey);
 			else if (g.stops != null) {
-				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put: only this art can go on rounds: ${ROUNDS.join(", ")}.', g.x, g.y, storey);
+				if (ROUNDS.indexOf(g.art) < 0) warn('${g.name} stays put. Choose legionnaire or a standing lady for rounds.', g.x, g.y, storey);
 				else {
 					var p = GuestRounds.problem(level.map, g);
 					if (p != null) warn(p.text, p.x, p.y, storey);

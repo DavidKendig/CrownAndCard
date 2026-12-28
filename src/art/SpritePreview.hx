@@ -3,6 +3,7 @@ package art;
 
 import render.IndexCanvas;
 import render.Palette;
+import world.Masquerade;
 
 /** In-game art review: includes the player body before mirrors are implemented. */
 class SpritePreview extends h2d.Object {
@@ -14,6 +15,13 @@ class SpritePreview extends h2d.Object {
 	var selection = 0;
 	var angle = 0;
 	var animationTime = 0.0;
+	final palette:Palette;
+	var mask = -1;
+	var dress = 0;
+	var pose = 0;
+	var guestTile:h2d.Tile;
+	var guestId:String;
+	var guestOrder:Array<Int>;
 	static final NAMES = ["Player", "Male guest standing", "Female guest standing", "Male staff", "Female staff",
 		"Male guest seated", "Female guest seated", "Male guest walking", "Female guest walking", "Hooded keeper",
 		"Guard in black", "Guard in white", "Chair", "Claude Van Darn standing", "Claude Van Darn walking", "Claude Van Darn sitting",
@@ -21,10 +29,11 @@ class SpritePreview extends h2d.Object {
 
 	public function new(art:Map<String, IndexCanvas>, palette:Palette, parent:h2d.Object) {
 		super(parent);
+		this.palette = palette;
 		sheets = [for (id in SpriteArt.CHARACTERS) art.get(id).toColorTile(palette)];
 		var bg = new h2d.Graphics(this);
 		bg.beginFill(0x090d1b, 0.97);
-		bg.drawRect(0, 0, 280, 280);
+		bg.drawRect(0, 0, 280, 302);
 		bg.endFill();
 		actor = new h2d.Bitmap(null, this);
 		actor.setScale(2);
@@ -36,6 +45,9 @@ class SpritePreview extends h2d.Object {
 		button(this, "C: Next", 8, 264, () -> next());
 		button(this, "R: Rotate", 92, 264, () -> nextAngle());
 		button(this, "F2: Close", 184, 264, () -> visible = false);
+		button(this, "H: Guests", 8, 282, toggleGuests);
+		button(this, "J: Dress", 92, 282, nextDress);
+		button(this, "K: Pose", 184, 282, nextPose);
 		toggle = new h2d.Object(parent);
 		toggle.x = 6;
 		toggle.y = 338;
@@ -47,17 +59,32 @@ class SpritePreview extends h2d.Object {
 	function refresh() {
 		var frame = angle <= 4 ? angle : 8 - angle;
 		var id = SpriteArt.CHARACTERS[selection];
+		var title = NAMES[selection], tile = sheets[selection], order = sequences[selection];
+		if (mask >= 0) {
+			id = 'lady_${Masquerade.MASKS[mask]}_${Masquerade.COLORS[dress]}${Masquerade.POSES[pose]}';
+			// Only allocate the combination shown.
+			if (id != guestId) {
+				if (guestTile != null) guestTile.getTexture().dispose();
+				guestTile = SpriteArt.characterSheet(id, palette).toColorTile(palette);
+				guestOrder = SpriteArt.sequence(id);
+				guestId = id;
+				animationTime = 0;
+			}
+			title = '${mask+1}/${Masquerade.MASKS.length} ' + id.substr(5).split("_").join(" ");
+			tile = guestTile;
+			order = guestOrder;
+		}
 		var w = SpriteArt.frameWidth(id), h = SpriteArt.frameHeight(id);
-		var rows = SpriteArt.animationRows(id), order = sequences[selection], row = order[Std.int(animationTime * 5.5) % order.length];
+		var rows = SpriteArt.animationRows(id), row = order[Std.int(animationTime * 5.5) % order.length];
 		// Mirrored walkers lead with the other foot, as in render.BuildSprite.
 		if (angle > 4 && SpriteArt.walks(id)) row = (row + (rows >> 1)) % rows;
 		var scale = 128 / SpriteArt.density(id);
-		actor.tile = sheets[selection].sub(frame * w, row * h, w, h);
+		actor.tile = tile.sub(frame * w, row * h, w, h);
 		actor.scaleX = angle <= 4 ? scale : -scale;
 		actor.scaleY = scale;
 		actor.x = 140 + (angle <= 4 ? -1 : 1) * w * scale / 2;
 		actor.y = 246 - h * scale;
-		label.text = '${NAMES[selection]}  ${angle + 1}/8';
+		label.text = '$title  ${angle + 1}/8';
 	}
 
 	static function button(parent:h2d.Object, text:String, x:Int, y:Int, action:Void->Void) {
@@ -80,8 +107,29 @@ class SpritePreview extends h2d.Object {
 		if (hidden) visible = false;
 	}
 
+	function toggleGuests() {
+		mask = mask < 0 ? 0 : -1;
+		refresh();
+	}
+
+	function nextDress() {
+		if (mask < 0) mask = 0;
+		dress = (dress + 1) % Masquerade.COLORS.length;
+		refresh();
+	}
+
+	function nextPose() {
+		if (mask < 0) mask = 0;
+		pose = (pose + 1) % Masquerade.POSES.length;
+		refresh();
+	}
+
 	function next() {
-		selection = (selection + 1) % sheets.length;
+		if (mask >= 0) {
+			var count = Masquerade.MASKS.length;
+			mask = (mask + (hxd.Key.isDown(hxd.Key.SHIFT) ? count - 1 : 1)) % count;
+		}
+		else selection = (selection + 1) % sheets.length;
 		animationTime = 0;
 		refresh();
 	}
@@ -94,10 +142,13 @@ class SpritePreview extends h2d.Object {
 	public function update(width:Int, dt:Float) {
 		if (hxd.Key.isPressed(hxd.Key.F2)) visible = !visible;
 		if (!visible) return;
+		if (hxd.Key.isPressed(hxd.Key.H)) toggleGuests();
+		if (hxd.Key.isPressed(hxd.Key.J)) nextDress();
+		if (hxd.Key.isPressed(hxd.Key.K)) nextPose();
 		animationTime += dt;
-		if (SpriteArt.animationRows(SpriteArt.CHARACTERS[selection]) > 1) refresh();
+		if (SpriteArt.animationRows(mask >= 0 ? guestId : SpriteArt.CHARACTERS[selection]) > 1) refresh();
 		x = Math.floor((width - 280) / 2);
-		y = 60;
+		y = 48;
 		if (hxd.Key.isPressed(hxd.Key.C)) {
 			next();
 		}
