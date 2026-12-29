@@ -313,7 +313,8 @@ class MapData {
 
 	/** Legal map names: also the file name, so letters, digits, spaces, dashes and underscores. **/
 	public static function validName(name:String):Bool {
-		return name != null && name.length >= 1 && name.length <= 40 && ~/^[A-Za-z0-9 _-]+$/.match(name) && StringTools.trim(name) == name;
+		return name != null && name.length >= 1 && name.length <= 40 && ~/^[A-Za-z0-9 _-]+$/.match(name) && StringTools.trim(name) == name
+			&& !~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.match(name);
 	}
 
 	/** Parses a map file, filling defaults for optional lists. Throws with a readable message on bad input. **/
@@ -327,7 +328,7 @@ class MapData {
 			format: FORMAT,
 			version: VERSION,
 			name: str(raw, "name", "Untitled"),
-			rows: [for (r in list(raw, "rows")) Std.string(r)],
+			rows: rowsOf(raw),
 			sectors: [for (s in list(raw, "sectors")) sector(s)],
 			props: [for (p in list(raw, "props")) prop(p)],
 			fixtures: [for (f in list(raw, "fixtures")) fixture(f)],
@@ -350,7 +351,7 @@ class MapData {
 		if (startZ != 0) map.start.z = startZ;
 		// Optional lists stay out of maps that don't use them.
 		if (Reflect.hasField(raw, "storeys")) map.storeys = [for (s in list(raw, "storeys")) {
-			var storey:StoreyDef = {name: str(s, "name", "Storey"), rows: [for (r in list(s, "rows")) Std.string(r)]};
+			var storey:StoreyDef = {name: str(s, "name", "Storey"), rows: rowsOf(s)};
 			if (Reflect.hasField(s, "z")) storey.z = num(s, "z", 0);
 			storey;
 		}];
@@ -379,7 +380,7 @@ class MapData {
 		var levels = new Map<Int, {elevation:Float, rows:Array<String>}>();
 		var plans = [{elevation: 0., rows: map.rows}], names = [];
 		for (f in floors) {
-			var plan = {elevation: num(f, "elevation", 0), rows: [for (r in list(f, "rows")) Std.string(r)]}, level = Std.int(num(f, "level", 0));
+			var plan = {elevation: num(f, "elevation", 0), rows: rowsOf(f)}, level = Std.int(num(f, "level", 0));
 			plans.push(plan);
 			names.push(str(f, "name", "Floor"));
 			if (!levels.exists(level)) levels.set(level, plan);
@@ -766,9 +767,22 @@ class MapData {
 	/** A deep copy (maps are edited in place by Haxen). **/
 	public static function copy(map:MapFile):MapFile return parse(stringify(map));
 
+	/** Check before converting legacy floors or letting the editor index the first row. **/
+	static function rowsOf(o:Dynamic):Array<String> {
+		var rows = list(o, "rows");
+		if (rows.length == 0 || rows.length > MAX_SIZE) throw 'A floor must have 1 to $MAX_SIZE rows';
+		for (r in rows) if (!(r is String) || r.length == 0 || r.length > MAX_SIZE)
+			throw 'A row must be a string of 1 to $MAX_SIZE cells';
+		return cast rows;
+	}
+
 	static function list(o:Dynamic, field:String):Array<Dynamic> {
 		var v:Dynamic = o == null ? null : Reflect.field(o, field);
-		return Std.isOfType(v, Array) ? v : [];
+		if (!(v is Array)) return [];
+		var items:Array<Dynamic> = v;
+		if (field != "rows") for (item in items) if (!Reflect.isObject(item) || item is String || item is Array)
+			throw 'Invalid entry in "$field"';
+		return items;
 	}
 
 	static function str(o:Dynamic, field:String, fallback:String):String {
@@ -778,7 +792,17 @@ class MapData {
 
 	static function num(o:Dynamic, field:String, fallback:Float):Float {
 		var v:Dynamic = o == null ? null : Reflect.field(o, field);
-		return Std.isOfType(v, Float) || Std.isOfType(v, Int) ? v : fallback;
+		if (!(v is Float) && !(v is Int)) return fallback;
+		var n:Float = v;
+		if (!Math.isFinite(n)) throw 'Invalid number for "$field"';
+		// Geometry is built in small steps (for example the bars of a gallery).
+		// Allow scenery beyond the edge, but never unbounded runs of geometry.
+		switch field {
+			case "x", "y", "x0", "x1", "y0", "y1", "width", "w", "h", "radius", "collisionRadius":
+				if (Math.abs(n) > MAX_SIZE * 2) throw 'Map dimension "$field" is out of range';
+			default:
+		}
+		return n;
 	}
 
 	static function sector(s:Dynamic):SectorDef {

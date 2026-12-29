@@ -19,7 +19,7 @@ import struct
 import sys
 
 FILES = """CrownAndCardLauncher.exe CrownAndCardLauncher.exe.config cc_vorbis.dll music/menu-loop-dark.ogg version.json
-LICENSE LICENSE-ASSETS web/index.html web/game.js web/haxen.html web/haxen.js native/hl.exe native/libhl.dll native/game.hl""".split()
+LICENSE LICENSE-ASSETS web/index.html web/game.js web/haxen.html web/haxen.js native/hl.exe native/libhl.dll native/game.hl native/cc_entropy.hdll""".split()
 
 # In System32 on many PCs, but put there by other programs' installers.
 NOT_WINDOWS = re.compile(r"(msvcp|vcruntime|msvcr|concrt|vcomp|vccorlib|mfc)\d", re.I)
@@ -95,8 +95,8 @@ def native_libraries(path):
     for _ in range(natives):
         library = names[number()].decode()
         skip(3)
-        if not library.startswith("?"):  # optional ones may be missing
-            found.add(library)
+        if library == "?cc_entropy" or not library.startswith("?"):  # Windows releases require the randomness bridge.
+            found.add(library.lstrip("?"))
     return sorted(found - {"std"})  # std is libhl.dll itself
 
 

@@ -16,7 +16,16 @@ class HaxenStore {
 	public final api:Null<String>;
 
 	public function new(api:Null<String>) {
-		this.api = api != null && (StringTools.startsWith(api, "http://127.0.0.1:") || StringTools.startsWith(api, "http://localhost:")) ? api : null;
+		this.api = launcherUrl(api);
+	}
+
+	static function launcherUrl(api:Null<String>):Null<String> {
+		var page = Browser.location;
+		if (page.protocol != "http:" || (page.hostname != "127.0.0.1" && page.hostname != "localhost")) return null;
+		// Haxen and the API share the same port and per-launch directory.
+		// A query string on a standalone editor mustn't choose where maps go.
+		var expected = new js.html.URL("api", page.href).href;
+		return api == expected ? expected : null;
 	}
 
 	/** "Saved in your maps folder" or "Saved in this browser". **/

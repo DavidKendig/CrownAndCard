@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using CrownAndCard.Launcher;
 
@@ -46,7 +47,81 @@ static class VerifyLocalApi
 			if(server.BaseUrl==oldOrigin || client.DownloadString(server.ApiUrl+"/save")!=first) throw new Exception("Restart lost save");
 		}
 		Console.WriteLine("Local save API: GET/POST, token isolation and persistence across server restarts PASS");
-		VerifyMaps(Path.GetFullPath(args[0]), path);
+		var root = Path.Combine(Path.GetFullPath(args[0]), "run-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(root);
+		if (!GameLocator.CandidateDirs("").SequenceEqual(new[] { Paths.ExeDir, Path.Combine(Paths.ExeDir, "game") }))
+			throw new Exception("Automatic game discovery escaped the installation directory");
+		VerifyInstaller();
+		VerifyMaps(root, path);
+		VerifyLogLimits(root);
+	}
+
+	static void VerifyLogLimits(string root)
+	{
+		var dir = Directory.CreateDirectory(Path.Combine(root, "long-session")).FullName;
+		var log = Path.Combine(dir, "session.log");
+		var info = Path.Combine(dir, "session.json");
+		try
+		{
+			using (var file = File.Create(info)) file.SetLength(LocalText.MaxJsonBytes + 1);
+			using (var file = File.Create(log)) file.SetLength(5 * 1024 * 1024);
+			File.AppendAllText(log, "discard partial line\n12:34:56.789 ERROR [game] Recent error\n    final frame");
+			var report = SessionRecorder.BuildReport(dir);
+			var saved = GameLogParser.Load(dir);
+			if (!report.Contains("exceeds 2 MiB") || !report.Contains(LocalText.Omitted) || report.Contains("partial line")
+				|| !report.Contains("Recent error") || !report.Contains("final frame") || saved.Count != 3
+				|| saved[1].Level != LogLevel.Error || !saved[2].Continuation)
+				throw new Exception("Oversized files lost the recent error or exposed partial data");
+			File.WriteAllText(log, "old\n" + string.Concat(Enumerable.Repeat("line\n", LocalText.MaxLogLines)));
+			var lines = LocalText.ReadLog(log, out var trimmed);
+			if (!trimmed || lines.Length != LocalText.MaxLogLines || lines[0] == "old")
+				throw new Exception("Many short lines exceeded the saved log limit");
+			var malformed = "\u0661\u0662:30:00.111 INFO [game] malformed timestamp";
+			if (new GameLogParser().Parse(malformed, false, DateTime.Now).Message != malformed)
+				throw new Exception("Invalid log timestamp treated as a game log entry");
+			Console.WriteLine("Reports: oversized metadata, long logs, recent stack frames and malformed timestamps PASS");
+		}
+		finally
+		{
+			File.Delete(info);
+			File.Delete(log);
+			Directory.Delete(dir);
+		}
+	}
+
+	/** Exercise the updater with in-memory data only. Never fetch or launch an installer. **/
+	static void VerifyInstaller()
+	{
+		var bytes = System.Text.Encoding.ASCII.GetBytes("test content");
+		using var sha = System.Security.Cryptography.SHA256.Create();
+		var release = new ReleaseInfo
+		{
+			Version = "0.26.100", SetupName = "CrownAndCard-Setup-0.26.100.exe",
+			SetupUrl = $"https://github.com/{Updater.Repo}/releases/download/v0.26.100/CrownAndCard-Setup-0.26.100.exe",
+			SetupSize = bytes.Length, Sha256 = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant()
+		};
+		void Rejected(Action act)
+		{
+			try { act(); }
+			catch (InvalidDataException) { return; }
+			throw new Exception("Unsafe update was accepted");
+		}
+		Updater.ValidateInstaller(release);
+		using var stream = new MemoryStream();
+		Updater.CopyInstallerAsync(new MemoryStream(bytes), stream, bytes.Length).GetAwaiter().GetResult();
+		stream.Position = 0;
+		Updater.VerifyInstaller(stream, release);
+		Rejected(() => Updater.CopyInstallerAsync(new MemoryStream(bytes), Stream.Null, bytes.Length - 1).GetAwaiter().GetResult());
+		Rejected(() => Updater.CopyInstallerAsync(new MemoryStream(bytes), Stream.Null, bytes.Length + 1).GetAwaiter().GetResult());
+		bytes[0] ^= 1;
+		Rejected(() => Updater.VerifyInstaller(new MemoryStream(bytes), release));
+		var name = release.SetupName;
+		release.SetupName = "../" + name;
+		Rejected(() => Updater.ValidateInstaller(release));
+		release.SetupName = name;
+		release.SetupUrl = release.SetupUrl.Replace(Updater.Repo, "another/project");
+		Rejected(() => Updater.ValidateInstaller(release));
+		Console.WriteLine("Installer: release identity, size limits and digest verification PASS");
 	}
 
 	static int Status(Action call)
@@ -58,6 +133,15 @@ static class VerifyLocalApi
 	static void VerifyMaps(string root, string registerPath)
 	{
 		var maps = new MapStore(Path.Combine(root, "maps-" + Guid.NewGuid().ToString("N")));
+		if (maps.List().Count != 0) throw new Exception("Expected a fresh maps folder");
+		File.WriteAllText(maps.Folder, "folder unavailable");
+		try
+		{
+			maps.List();
+			throw new Exception("An unreadable map list looked empty");
+		}
+		catch (IOException) { }
+		finally { File.Delete(maps.Folder); }
 		const string good = "{\"format\":\"crown-and-card-map\",\"version\":1,\"name\":\"Test Map\",\"rows\":[\"###\",\"#a#\",\"###\"]}";
 		maps.Write("Test Map", good);
 		if (maps.Read("Test Map") != good || !maps.List().Contains("Test Map")) throw new Exception("Map store round trip failed");
@@ -70,7 +154,7 @@ static class VerifyLocalApi
 			if (maps.Read("Formats") != map) throw new Exception("Map changed on saving: " + map);
 		}
 		maps.Delete("Formats");
-		foreach (var bad in new[] { "manor", "Manor", "../x", "a/b", "", " lead", "x:y" })
+		foreach (var bad in new[] { "manor", "Manor", "../x", "a/b", "", " lead", "x:y", "aux", "CON", "lpt9", "Com1", "nul" })
 			if (MapStore.ValidName(bad)) throw new Exception("Accepted bad map name: " + bad);
 		foreach (var notMap in new[] { "not json", "{}", "{\"format\":\"other\",\"rows\":[]}" })
 		{
@@ -90,12 +174,16 @@ static class VerifyLocalApi
 		client.UploadString(api + "/maps/Other%20Map", "PUT", good.Replace("Test Map", "Other Map"));
 		if (maps.Read("Other Map") == null || !client.DownloadString(api + "/maps/Other%20Map").Contains("Other Map")) throw new Exception("PUT/GET failed");
 		if (Status(() => client.UploadString(api + "/maps/Bad", "PUT", "{}")) != 400) throw new Exception("PUT of a non-map not rejected");
+		if (Status(() => client.UploadString(api + "/maps/Test%20Map", "PUT", good.Replace("#a#", "#"))) != 400 || maps.Read("Test Map") != good)
+			throw new Exception("A partial grid replaced an existing map");
 		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "PUT", good.Replace("Test Map", "Other Map") + new string(' ', 1500000))) != 200) throw new Exception("A map three times the manor's size not saved");
 		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "PUT", good + new string(' ', MapStore.MaxBytes))) != 413) throw new Exception("A map over the limit not refused");
 		if (Status(() => client.UploadString(api + "/maps/manor", "PUT", good)) != 400) throw new Exception("Reserved name not rejected");
 		if (Status(() => client.UploadString(api + "/maps/Other%20Map", "DELETE", "")) != 200 || maps.Read("Other Map") != null) throw new Exception("DELETE failed");
 		if (Status(() => client.DownloadString(api + "/maps/Other%20Map")) != 404) throw new Exception("Deleted map still served");
 		if (Status(() => client.DownloadString("http://127.0.0.1:" + server.Port + "/api/maps")) != 404) throw new Exception("Maps served without the token");
+		File.WriteAllBytes(Path.Combine(maps.Folder, "Oversize.json"), new byte[MapStore.MaxBytes + 1]);
+		if (Status(() => client.DownloadString(api + "/maps/Oversize")) != 413) throw new Exception("Oversized disk map not refused");
 		Console.WriteLine("Maps API: list, save, load, delete, validation and token isolation PASS");
 
 		if (Status(() => client.UploadString(api + "/playtest?map=Test%20Map", "POST", "")) != 200 || requested != "Test Map") throw new Exception("Play test not requested");
@@ -131,7 +219,7 @@ static class VerifyLocalApi
 		{
 			var net = tcp.GetStream();
 			net.ReadTimeout = 5000;
-			var request = System.Text.Encoding.ASCII.GetBytes($"GET {server.BasePath}api/pad HTTP/1.1{Crlf}Host: 127.0.0.1{Crlf}{Crlf}");
+			var request = System.Text.Encoding.ASCII.GetBytes($"GET {server.BasePath}api/pad HTTP/1.1{Crlf}Host: 127.0.0.1:{server.Port}{Crlf}{Crlf}");
 			net.Write(request, 0, request.Length);
 			var buffer = new byte[4096];
 			var text = "";
@@ -197,7 +285,27 @@ static class VerifyLocalApi
 		hostEvents.WaitFor("\"peers\":[{\"id\":0,\"name\":\"Ada\"},{\"id\":1,\"name\":\"Bea\"}]");
 		host.Dispose();
 		beaEvents.WaitFor("\"type\":\"closed\"");
+		using (var late = bea.Subscribe())
+		{
+			if (!late.Lines.TryTake(out var end, 1000) || !end.Contains("\"type\":\"closed\"") || !late.Lines.IsCompleted)
+				throw new Exception("Event stream stayed open after disconnect");
+		}
 		Console.WriteLine("Leaving: roster updates, and guests hear when the host ends the session PASS");
+
+		using (var table = NetSession.Host("Ada", "test-build", 0, IPAddress.Loopback))
+		{
+			var players = new NetSession[NetSession.MaxPlayers - 1];
+			try
+			{
+				System.Threading.Tasks.Parallel.For(0, players.Length, i => players[i] = NetSession.Join(table.JoinCode!, "Guest", "test-build"));
+				WaitFor(() => players.All(p => p.Peers.Count == NetSession.MaxPlayers), "simultaneous joins");
+				if (players.Select(p => p.You).Distinct().Count() != players.Length || players.Any(p => p.You <= 0))
+					throw new Exception("Guest joined without a valid id");
+				Expect(() => NetSession.Join(table.JoinCode!, "Extra", "test-build"), "table is full");
+			}
+			finally { foreach (var player in players) player?.Dispose(); }
+		}
+		Console.WriteLine("Simultaneous joins: valid welcome, distinct ids, full roster and player limit PASS");
 
 		// The game starts sessions itself, from the Private Party table, through the local API.
 		using var a = new LocalServer(new GuestRegisterStore(registerPath), maps) { StartHost = _ => NetSession.Host("Ada", "test-build", 0, IPAddress.Loopback) };
@@ -205,6 +313,8 @@ static class VerifyLocalApi
 		using var web = new WebClient();
 		if (!web.DownloadString(a.ApiUrl + "/net/state").Contains("\"state\":\"none\"")) throw new Exception("State before hosting");
 		if (Status(() => Post(web, a.ApiUrl + "/net/host", "{\"address\":\"not an address\"}")) != 400) throw new Exception("Bad address not refused");
+		if (Status(() => Post(web, a.ApiUrl + "/net/host", "not json")) != 400 || a.Net != null) throw new Exception("Bad request started a host");
+		VerifyRequests(a);
 		var hosted = Json.Obj(Json.Parse(Post(web, a.ApiUrl + "/net/host", "{}")));
 		var joinCode = Json.Str(hosted, "code");
 		if (Json.Str(hosted, "state") != "hosting" || string.IsNullOrEmpty(joinCode)) throw new Exception("Hosting didn't report a code");
@@ -217,7 +327,40 @@ static class VerifyLocalApi
 		if (b.Net != null || !web.DownloadString(b.ApiUrl + "/net/state").Contains("\"state\":\"none\"")) throw new Exception("Leave didn't end the session");
 		WaitFor(() => !web.DownloadString(a.ApiUrl + "/net/state").Contains("\"name\":\"Bea\""), "the host to see the guest leave");
 		Post(web, a.ApiUrl + "/net/leave", "");
+		NetSession? lateHost = null;
+		a.StartHost = _ =>
+		{
+			a.EndMultiplayer(); // the game exited before startup completed
+			return lateHost = NetSession.Host("Ada", "test-build", 0, IPAddress.Loopback);
+		};
+		if (Status(() => Post(web, a.ApiUrl + "/net/host", "{}")) != 409 || a.Net != null || lateHost?.Ended == null)
+			throw new Exception("A multiplayer session outlived its game");
 		Console.WriteLine("Session control API: host, join, state, leave, and refusals PASS");
+	}
+
+	/** Rejected or interrupted requests never reach the game or the launcher controls. **/
+	static void VerifyRequests(LocalServer server)
+	{
+		bool posted = false;
+		server.Posted += (_, _) => posted = true;
+		void Refused(string headers, int status = 400)
+		{
+			using var tcp = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port) { ReceiveTimeout = 3000 };
+			var stream = tcp.GetStream();
+			var request = System.Text.Encoding.ASCII.GetBytes($"POST {server.BasePath}api/state HTTP/1.1{Crlf}Host: 127.0.0.1:{server.Port}{Crlf}{headers}{Crlf}{Crlf}{{}}");
+			stream.Write(request, 0, request.Length);
+			tcp.Client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
+			using var reader = new StreamReader(stream);
+			if (reader.ReadLine()?.StartsWith($"HTTP/1.1 {status} ") != true || posted)
+				throw new Exception("Failed to refuse request with " + headers);
+		}
+		Refused("Content-Length: 3");
+		Refused("Content-Length: 65537", 413);
+		Refused("Content-Length: invalid");
+		Refused($"Content-Length: 2{Crlf}Content-Length: 2");
+		Refused($"Content-Length: 2{Crlf}Transfer-Encoding: chunked");
+		Refused($"Content-Length: 2{Crlf}Origin: https://example.invalid", 403);
+		Console.WriteLine("Local API: incomplete, ambiguous and cross-origin requests refused PASS");
 	}
 
 	static string Post(WebClient web, string url, string body)
@@ -250,7 +393,7 @@ static class VerifyLocalApi
 		{
 			tcp = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port);
 			var net = tcp.GetStream();
-			var request = System.Text.Encoding.ASCII.GetBytes($"GET {server.BasePath}api/net/events HTTP/1.1{Crlf}Host: 127.0.0.1{Crlf}{Crlf}");
+			var request = System.Text.Encoding.ASCII.GetBytes($"GET {server.BasePath}api/net/events HTTP/1.1{Crlf}Host: 127.0.0.1:{server.Port}{Crlf}{Crlf}");
 			net.Write(request, 0, request.Length);
 			new System.Threading.Thread(() =>
 			{

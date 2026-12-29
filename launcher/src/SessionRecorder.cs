@@ -191,7 +191,7 @@ sealed class SessionRecorder
 		object? parsed;
 		try
 		{
-			parsed = Json.Parse(body);
+			parsed = Json.Obj(Json.Parse(body));
 		}
 		catch
 		{
@@ -219,8 +219,8 @@ sealed class SessionRecorder
 				info["lastState"] = LastState = Json.Get(parsed, "state");
 				info["lastHeartbeatAt"] = Iso(LastContact);
 				info["heartbeats"] = Heartbeats;
-				Write("state.json", Json.Write(parsed));
-				Write("state-history.json", Json.Write(history.ToArray()));
+				WriteJson("state.json", parsed);
+				WriteJson("state-history.json", history.ToArray(), indent: false);
 			}
 			else
 			{
@@ -322,7 +322,7 @@ sealed class SessionRecorder
 			var file = Path.Combine(dir, "session.json");
 			try
 			{
-				if (Json.Parse(File.ReadAllText(file)) is Dictionary<string, object> d && Json.Str(d, "status") == "running")
+				if (Json.Parse(LocalText.ReadJson(file)) is Dictionary<string, object> d && Json.Str(d, "status") == "running")
 				{
 					d["status"] = "unknown";
 					d["endReason"] = "The launcher closed before the game ended";
@@ -344,7 +344,7 @@ sealed class SessionRecorder
 			var s = new SessionSummary { Dir = dir };
 			try
 			{
-				var d = Json.Parse(File.ReadAllText(Path.Combine(dir, "session.json")));
+				var d = Json.Parse(LocalText.ReadJson(Path.Combine(dir, "session.json")));
 				DateTime.TryParse(Json.Str(d, "startedAt"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out s.Started);
 				if (DateTime.TryParse(Json.Str(d, "endedAt"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var ended))
 					s.Length = ended - s.Started;
@@ -355,7 +355,8 @@ sealed class SessionRecorder
 			}
 			catch
 			{
-				s.Started = Directory.GetCreationTime(dir);
+				try { s.Started = Directory.GetCreationTime(dir); }
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 			}
 			list.Add(s);
 		}
@@ -379,10 +380,13 @@ sealed class SessionRecorder
 			sb.AppendLine($"== {title} ==");
 			try
 			{
-				var text = File.ReadAllText(path);
-				if (tail > 0)
+				string text;
+				if (tail == 0)
+					text = LocalText.ReadJson(path);
+				else
 				{
-					var lines = text.Split(['\n'], StringSplitOptions.RemoveEmptyEntries);
+					var lines = LocalText.ReadLog(path, out var truncated);
+					if (truncated) sb.AppendLine(LocalText.Omitted);
 					text = string.Join("\n", lines.Skip(Math.Max(0, lines.Length - tail)));
 				}
 				sb.AppendLine(text.TrimEnd());
@@ -439,13 +443,13 @@ sealed class SessionRecorder
 		}
 	}
 
-	void WriteInfo() => Write("session.json", Json.Write(info));
+	void WriteInfo() => WriteJson("session.json", info);
 
-	void Write(string file, string text)
+	void WriteJson(string file, object value, bool indent = true)
 	{
 		try
 		{
-			File.WriteAllText(Path.Combine(Dir, file), text);
+			File.WriteAllText(Path.Combine(Dir, file), Json.Write(value, indent));
 		}
 		catch (Exception e)
 		{

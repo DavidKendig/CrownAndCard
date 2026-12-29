@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -45,7 +46,7 @@ sealed class NetSession : IDisposable
 	/** One game's view of the session: lines for `api/net/events`. **/
 	public sealed class Feed : IDisposable
 	{
-		public readonly BlockingCollection<string> Lines = new(new ConcurrentQueue<string>(), 4096);
+		public readonly BlockingCollection<string> Lines = new(new ConcurrentQueue<string>(), 128);
 		readonly NetSession owner;
 		internal Feed(NetSession owner) { this.owner = owner; }
 		public void Dispose() => owner.Unsubscribe(this);
@@ -58,7 +59,12 @@ sealed class NetSession : IDisposable
 		public readonly object WriteLock = new();
 		public int Id;
 		public string Name = "";
-		public Connection(TcpClient client) { Client = client; Stream = client.GetStream(); }
+		public Connection(TcpClient client)
+		{
+			Client = client;
+			client.SendTimeout = HelloSeconds * 1000;
+			Stream = client.GetStream();
+		}
 	}
 
 	public bool IsHost { get; }
@@ -81,6 +87,8 @@ sealed class NetSession : IDisposable
 	public event Action? Changed;
 
 	readonly object gate = new();
+	readonly object rosterGate = new();
+	readonly HashSet<TcpClient> clients = [];
 	readonly List<Peer> peers = [];
 	readonly List<Feed> feeds = [];
 	readonly List<Connection> guests = [];
@@ -123,19 +131,29 @@ sealed class NetSession : IDisposable
 			TcpClient client;
 			try { client = listener!.AcceptTcpClient(); }
 			catch { if (!running) return; continue; }
+			// Bound pending handshakes as well as the number of seated players.
+			lock (gate)
+			{
+				if (!running || clients.Count >= MaxPlayers * 2)
+				{
+					client.Close();
+					continue;
+				}
+				clients.Add(client);
+			}
 			new Thread(() => ServeGuest(client)) { IsBackground = true, Name = "NetSession guest" }.Start();
 		}
 	}
 
 	void ServeGuest(TcpClient client)
 	{
-		var c = new Connection(client);
+		Connection? c = null;
 		try
 		{
+			c = new Connection(client);
 			client.NoDelay = true;
-			client.ReceiveTimeout = HelloSeconds * 1000;
 			var reader = new LineReader(c.Stream);
-			var hello = Json.Obj(Json.Parse(reader.ReadLine() ?? ""));
+			var hello = Json.Obj(Json.Parse(reader.ReadLine(handshake: true) ?? ""));
 			string? refusal = null;
 			if (hello == null || Json.Str(hello, "t") != "hello")
 				return;
@@ -143,43 +161,43 @@ sealed class NetSession : IDisposable
 				refusal = "That join code isn't for this table (or the host started a new session).";
 			else if (Json.Str(hello, "build") != Build)
 				refusal = $"The host is on build {Build} and you're on {Json.Str(hello, "build")}. Everyone needs the same version.";
-			lock (gate)
+			// Other threads can send to a guest as soon as it appears in guests.
+			// Reserve its first write for the welcome, even on simultaneous joins.
+			lock (c.WriteLock)
 			{
-				if (refusal == null && (!running || peers.Count >= MaxPlayers))
-					refusal = "The table is full.";
-				if (refusal == null)
+				lock (gate)
 				{
-					c.Id = nextId++;
-					c.Name = UniqueName(CleanName(Json.Str(hello, "name")));
-					guests.Add(c);
-					peers.Add(new Peer(c.Id, c.Name));
+					if (refusal == null && (!running || peers.Count >= MaxPlayers))
+						refusal = "The table is full.";
+					if (refusal == null)
+					{
+						c.Id = nextId++;
+						c.Name = UniqueName(CleanName(Json.Str(hello, "name")));
+						guests.Add(c);
+						peers.Add(new Peer(c.Id, c.Name));
+					}
 				}
+				if (refusal != null)
+				{
+					Write(c, Line(new Dictionary<string, object> { ["t"] = "reject", ["reason"] = refusal }));
+					return;
+				}
+				Write(c, Line(new Dictionary<string, object> { ["t"] = "welcome", ["you"] = c.Id, ["peers"] = PeerList() }));
 			}
-			if (refusal != null)
-			{
-				Write(c, Line(new Dictionary<string, object> { ["t"] = "reject", ["reason"] = refusal }));
-				return;
-			}
-			Write(c, Line(new Dictionary<string, object> { ["t"] = "welcome", ["you"] = c.Id, ["peers"] = PeerList() }));
 			RosterChanged();
-			client.ReceiveTimeout = 0;
-			var window = DateTime.UtcNow;
-			int lines = 0;
+			c.Stream.ReadTimeout = Timeout.Infinite;
 			while (running)
 			{
 				var line = reader.ReadLine();
 				if (line == null)
 					break;
-				if ((DateTime.UtcNow - window).TotalSeconds >= 1) { window = DateTime.UtcNow; lines = 0; }
-				if (++lines > MaxLinesPerSecond)
-					continue;
 				var msg = Json.Obj(Json.Parse(line));
 				// Guests may only message the host.
 				if (msg != null && Json.Str(msg, "t") == "msg" && Json.Int(msg, -99, "to") is 0 or -1 && msg.TryGetValue("body", out var body))
 					Publish(MsgEvent(c.Id, body));
 			}
 		}
-		catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or ArgumentException)
+		catch (Exception e) when (!running || ConnectionError(e))
 		{
 		}
 		finally
@@ -187,8 +205,9 @@ sealed class NetSession : IDisposable
 			bool was;
 			lock (gate)
 			{
-				was = guests.Remove(c);
-				if (was)
+				clients.Remove(client);
+				was = c != null && guests.Remove(c);
+				if (was && c != null)
 					peers.RemoveAll(p => p.Id == c.Id);
 			}
 			try { client.Close(); } catch { }
@@ -209,10 +228,14 @@ sealed class NetSession : IDisposable
 
 	void RosterChanged()
 	{
-		var roster = Line(new Dictionary<string, object> { ["t"] = "roster", ["peers"] = PeerList() });
-		foreach (var g in Guests())
-			Write(g, roster);
-		Publish(RosterEvent());
+		lock (rosterGate)
+		{
+			var recipients = Guests();
+			var roster = Line(new Dictionary<string, object> { ["t"] = "roster", ["peers"] = PeerList() });
+			foreach (var g in recipients)
+				Write(g, roster);
+			Publish(RosterEvent());
+		}
 		Changed?.Invoke();
 	}
 
@@ -227,34 +250,36 @@ sealed class NetSession : IDisposable
 			throw new ArgumentException("That doesn't look like a join code (16 letters and digits, like ABCD-EFGH-JKMN-PQRS).");
 		var s = new NetSession(false, name, build);
 		var client = new TcpClient { NoDelay = true };
-		var connect = client.BeginConnect(endpoint.Address, endpoint.Port, null, null);
-		if (!connect.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(6)) || !client.Connected)
+		try
+		{
+			var connect = client.BeginConnect(endpoint.Address, endpoint.Port, null, null);
+			using (var wait = connect.AsyncWaitHandle)
+				if (!wait.WaitOne(TimeSpan.FromSeconds(6)) || !client.Connected)
+					throw new IOException($"Couldn't reach the host at {endpoint}. Check the code, and that the host's firewall (and router, over the internet) lets port {endpoint.Port} in.");
+			client.EndConnect(connect);
+			var c = new Connection(client);
+			Write(c, Line(new Dictionary<string, object> { ["t"] = "hello", ["key"] = key.ToString(), ["build"] = build, ["name"] = s.Name }));
+			var reader = new LineReader(c.Stream);
+			var reply = Json.Obj(Json.Parse(reader.ReadLine(handshake: true) ?? "null"));
+			if (reply == null) throw new IOException("The host didn't answer.");
+			if (Json.Str(reply, "t") == "reject")
+				throw new IOException(Json.Str(reply, "reason") ?? "The host turned us away.");
+			if (Json.Str(reply, "t") != "welcome" || Json.Get(reply, "you") is not int id || id <= 0)
+				throw new IOException("The host sent an invalid welcome.");
+			s.You = id;
+			s.SetPeers(reply);
+			s.host = c;
+			c.Stream.ReadTimeout = Timeout.Infinite;
+			new Thread(() => s.ReadHost(reader)) { IsBackground = true, Name = "NetSession host" }.Start();
+			return s;
+		}
+		catch (Exception e)
 		{
 			client.Close();
-			throw new IOException($"Couldn't reach the host at {endpoint}. Check the code, and that the host's firewall (and router, over the internet) lets port {endpoint.Port} in.");
+			if (e is not (IOException or SocketException) && ConnectionError(e))
+				throw new IOException("The host sent an invalid reply.", e);
+			throw;
 		}
-		client.EndConnect(connect);
-		var c = new Connection(client);
-		client.ReceiveTimeout = HelloSeconds * 1000;
-		Write(c, Line(new Dictionary<string, object> { ["t"] = "hello", ["key"] = key.ToString(), ["build"] = build, ["name"] = s.Name }));
-		var reader = new LineReader(c.Stream);
-		var reply = Json.Obj(Json.Parse(reader.ReadLine() ?? "null"));
-		if (reply == null)
-		{
-			client.Close();
-			throw new IOException("The host didn't answer.");
-		}
-		if (Json.Str(reply, "t") == "reject")
-		{
-			client.Close();
-			throw new IOException(Json.Str(reply, "reason") ?? "The host turned us away.");
-		}
-		s.host = c;
-		s.You = Json.Int(reply, -1, "you");
-		s.SetPeers(reply);
-		client.ReceiveTimeout = 0;
-		new Thread(() => s.ReadHost(reader)) { IsBackground = true, Name = "NetSession host" }.Start();
-		return s;
 	}
 
 	void ReadHost(LineReader reader)
@@ -282,21 +307,32 @@ sealed class NetSession : IDisposable
 				}
 			}
 		}
-		catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or ArgumentException)
+		catch (Exception e) when (ConnectionError(e))
 		{
 			reason = "Lost the connection to the host.";
 		}
+		host?.Client.Close();
 		End(running ? reason : "You left the session.");
 	}
 
 	void SetPeers(Dictionary<string, object> msg)
 	{
+		if (Json.Get(msg, "peers") is not object[] list || list.Length > MaxPlayers)
+			throw new IOException("The host sent an invalid roster.");
+		var updated = new List<Peer>();
+		foreach (var p in list)
+		{
+			if (Json.Get(p, "id") is not int id || id < 0 || updated.Any(other => other.Id == id)
+				|| Json.Get(p, "name") is not string name || name.Length > 24 || name.Length == 0 || name.Any(char.IsControl))
+				throw new IOException("The host sent an invalid player.");
+			updated.Add(new Peer(id, name));
+		}
+		if (!updated.Any(p => p.Id == 0) || !updated.Any(p => p.Id == You))
+			throw new IOException("The host sent an incomplete roster.");
 		lock (gate)
 		{
 			peers.Clear();
-			if (Json.Get(msg, "peers") is object[] list)
-				foreach (var p in list)
-					peers.Add(new Peer(Json.Int(p, -1, "id"), Json.Str(p, "name") ?? "?"));
+			peers.AddRange(updated);
 		}
 	}
 
@@ -310,8 +346,9 @@ sealed class NetSession : IDisposable
 		var f = new Feed(this);
 		lock (gate)
 		{
-			feeds.Add(f);
 			f.Lines.TryAdd(Ended != null ? ClosedEvent(Ended) : RosterEvent());
+			if (Ended != null) f.Lines.CompleteAdding();
+			else feeds.Add(f);
 		}
 		return f;
 	}
@@ -346,7 +383,7 @@ sealed class NetSession : IDisposable
 				// A feed closed by Dispose takes nothing more.
 				if (f.Lines.IsAddingCompleted)
 					continue;
-				try { f.Lines.TryAdd(line); }
+				try { if (!f.Lines.TryAdd(line)) f.Lines.CompleteAdding(); }
 				catch (InvalidOperationException) { }
 			}
 	}
@@ -365,6 +402,9 @@ sealed class NetSession : IDisposable
 
 	// --- Plumbing ------------------------------------------------------------
 
+	static bool ConnectionError(Exception e) =>
+		e is IOException or SocketException or InvalidOperationException or ArgumentException or FormatException or OverflowException;
+
 	static string Line(object value) => Json.Write(value, false);
 
 	static void Write(Connection c, string line)
@@ -378,7 +418,7 @@ sealed class NetSession : IDisposable
 				c.Stream.Flush();
 			}
 		}
-		catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+		catch (Exception e) when (ConnectionError(e))
 		{
 			try { c.Client.Close(); } catch { }
 		}
@@ -391,8 +431,9 @@ sealed class NetSession : IDisposable
 			if (Ended != null)
 				return;
 			Ended = reason;
+			Publish(ClosedEvent(reason));
+			foreach (var f in feeds) f.Lines.CompleteAdding();
 		}
-		Publish(ClosedEvent(reason));
 		Changed?.Invoke();
 	}
 
@@ -404,12 +445,11 @@ sealed class NetSession : IDisposable
 		if (!wasRunning)
 			return;
 		try { listener?.Stop(); } catch { }
-		foreach (var g in Guests())
-			try { g.Client.Close(); } catch { }
+		TcpClient[] open;
+		lock (gate) open = clients.ToArray();
+		foreach (var client in open)
+			try { client.Close(); } catch { }
 		try { host?.Client.Close(); } catch { }
-		lock (gate)
-			foreach (var f in feeds)
-				try { f.Lines.CompleteAdding(); } catch (ObjectDisposedException) { }
 	}
 
 	static uint RandomKey()
@@ -455,22 +495,31 @@ sealed class NetSession : IDisposable
 		return fallback;
 	}
 
-	/** Reads UTF-8 lines, refusing any longer than MaxLineBytes. **/
+	/** Apply the same limits to both directions. A dropped move would desync the table, so close instead. **/
 	sealed class LineReader
 	{
 		readonly Stream stream;
 		readonly byte[] buffer = new byte[8192];
+		readonly Stopwatch window = Stopwatch.StartNew();
+		int lines, bytes;
 		int start, end;
 
 		public LineReader(Stream stream) { this.stream = stream; }
 
-		public string? ReadLine()
+		public string? ReadLine(bool handshake = false)
 		{
+			var timer = handshake ? Stopwatch.StartNew() : null;
 			var line = new MemoryStream();
 			while (true)
 			{
 				if (start == end)
 				{
+					if (timer != null)
+					{
+						var remaining = HelloSeconds * 1000 - (int)timer.ElapsedMilliseconds;
+						if (remaining <= 0) throw new IOException("Timed out starting the session.");
+						stream.ReadTimeout = remaining;
+					}
 					start = 0;
 					end = stream.Read(buffer, 0, buffer.Length);
 					if (end <= 0)
@@ -485,8 +534,16 @@ sealed class NetSession : IDisposable
 				if (line.Length > MaxLineBytes)
 					throw new InvalidOperationException("Message too long");
 				start = nl < 0 ? end : nl + 1;
-				if (nl >= 0)
-					return Encoding.UTF8.GetString(line.ToArray()).TrimEnd('\r');
+				if (nl < 0) continue;
+				if (window.ElapsedMilliseconds >= 1000)
+				{
+					window.Restart();
+					lines = bytes = 0;
+				}
+				bytes += (int)line.Length;
+				if (++lines > MaxLinesPerSecond || bytes > 8 * MaxLineBytes)
+					throw new IOException("Session traffic limit exceeded.");
+				return Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r');
 			}
 		}
 	}

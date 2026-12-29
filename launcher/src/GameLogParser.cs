@@ -56,8 +56,9 @@ sealed class LogEntry
 **/
 sealed class GameLogParser
 {
-	static readonly Regex GameLine = new(@"^(\d\d):(\d\d):(\d\d)\.(\d{3}) (INFO|WARN|ERROR)\s+\[([^\]]*)\] ?(.*)$", RegexOptions.CultureInvariant);
-	static readonly Regex SessionLine = new(@"^(\d\d):(\d\d):(\d\d)\.(\d{3}) (INFO|WARN|ERROR)\s+\[(game|event|launcher)(?::([^\]]*))?\] ?(.*)$", RegexOptions.CultureInvariant);
+	const string Timestamp = @"^([0-9]{2}):([0-9]{2}):([0-9]{2})\.([0-9]{3}) ";
+	static readonly Regex GameLine = new(Timestamp + @"(INFO|WARN|ERROR)\s+\[([^\]]*)\] ?(.*)$", RegexOptions.CultureInvariant);
+	static readonly Regex SessionLine = new(Timestamp + @"(INFO|WARN|ERROR)\s+\[(game|event|launcher)(?::([^\]]*))?\] ?(.*)$", RegexOptions.CultureInvariant);
 	static readonly Regex LooksLikeError = new(@"error|exception|fatal|crash|access violation|failed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 	LogEntry? previous;
@@ -101,11 +102,29 @@ sealed class GameLogParser
 		Continuation = true,
 	};
 
-	/** A session's whole log: session.log, or for sessions recorded before it existed, the old files. **/
+	/** Recent entries from session.log, or the old files for sessions recorded before it existed. **/
 	public static List<LogEntry> Load(string dir)
 	{
 		var list = new List<LogEntry>();
-		var day = Directory.GetCreationTime(dir).Date;
+		DateTime day;
+		try { day = Directory.GetCreationTime(dir).Date; }
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { day = DateTime.Today; }
+		string[] ReadLines(string path)
+		{
+			if (!File.Exists(path)) return [];
+			try
+			{
+				var lines = LocalText.ReadLog(path, out var truncated);
+				if (truncated)
+					list.Add(new LogEntry { Time = day, Level = LogLevel.Warn, Source = LogSource.Launcher, Message = LocalText.Omitted });
+				return lines;
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				list.Add(new LogEntry { Time = day, Level = LogLevel.Warn, Source = LogSource.Launcher, Message = e.Message });
+				return [];
+			}
+		}
 		var sessionLog = Path.Combine(dir, "session.log");
 		if (File.Exists(sessionLog))
 		{
@@ -141,23 +160,6 @@ sealed class GameLogParser
 		foreach (var line in ReadLines(Path.Combine(dir, "notes.log")))
 			list.Add(new LogEntry { Time = day, Level = LogLevel.Info, Source = LogSource.Launcher, Message = line });
 		return list;
-	}
-
-	static IEnumerable<string> ReadLines(string path)
-	{
-		if (!File.Exists(path))
-			return [];
-		try
-		{
-			// The recorder may still be appending; share the file rather than lock it.
-			using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-			using var reader = new StreamReader(stream);
-			return reader.ReadToEnd().Replace("\r\n", "\n").Split(['\n'], StringSplitOptions.RemoveEmptyEntries);
-		}
-		catch (IOException)
-		{
-			return [];
-		}
 	}
 
 	static LogLevel ParseLevel(string s) => s switch { "ERROR" => LogLevel.Error, "WARN" => LogLevel.Warn, _ => LogLevel.Info };

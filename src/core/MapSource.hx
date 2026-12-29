@@ -51,10 +51,19 @@ class MapSource {
 			if (text == null) fallback("it isn't saved in this browser.") else accept(text);
 		}
 		#elseif sys
+		if (!MapData.validName(name)) {
+			fallback("it isn't a valid map name.");
+			return;
+		}
 		var root = Sys.getEnv("LOCALAPPDATA");
 		var path = haxe.io.Path.join([root == null ? "." : root, "CrownAndCard", "maps", name + ".json"]);
-		if (!MapData.validName(name) || !sys.FileSystem.exists(path)) fallback("it isn't in your maps folder.");
-		else accept(sys.io.File.getContent(path));
+		var text = try LocalJson.read(path) catch (_:Dynamic) {
+			fallback("the file is missing, unreadable or too large.");
+			return;
+		}
+		// Keep the callback outside the read catch: a failure building the world
+		// must never start a second build on top of the first.
+		accept(text);
 		#else
 		fallback("custom maps aren't supported on this platform.");
 		#end

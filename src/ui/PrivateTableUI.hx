@@ -158,8 +158,10 @@ class PrivateTableUI {
 		clicked = null;
 		switch stage {
 			case Menu:
-				if (control == null) {
-					var p = draw(w, "THE PRIVATE TABLE", "Multiplayer tables need the Crown & Card launcher.\nStart the game with the launcher's PLAY button.", ["Stand up"], input, picked, true);
+				if (control == null || !rng.Entropy.isStrong) {
+					var reason = control == null ? "Multiplayer tables need the Crown & Card launcher.\nStart the game with the launcher's PLAY button."
+						: "Multiplayer needs system randomness for a fair shuffle. Check your installation and restart the game.";
+					var p = draw(w, "THE PRIVATE TABLE", reason, ["Stand up"], input, picked, true);
 					if (input.back || p != null) stand();
 					return;
 				}
@@ -198,6 +200,7 @@ class PrivateTableUI {
 		stage = Busy("Opening the table...");
 		control.leave(() -> control.host(address, (error, state) -> {
 			if (error != null) stage = Notice(error);
+			else if (state == null || !(state.code is String) || state.code == "") stage = Notice("The launcher didn't return a join code.");
 			else seat(true, state.code);
 		}));
 	}

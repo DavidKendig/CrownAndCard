@@ -184,6 +184,11 @@ class Haxen {
 	// --- Document ---
 
 	function loaded(m:MapFile, name:Null<String>):Void {
+		// Refuse a broken grid before replacing the current document and its undo history.
+		var width = m.rows[0].length;
+		function fits(rows:Array<String>) return rows.length == m.rows.length && !Lambda.exists(rows, r -> r.length != width);
+		if (!fits(m.rows) || (m.storeys != null && Lambda.exists(m.storeys, s -> !fits(s.rows))))
+			throw "All rows and floors must fit the same grid";
 		map = m;
 		savedAs = name;
 		dirty = false;
@@ -293,7 +298,13 @@ class Haxen {
 		var file:InputElement = cast doc.getElementById("file");
 		file.onchange = _ -> {
 			if (file.files.length == 0) return;
+			if (file.files[0].size > core.LocalJson.MAX_BYTES) {
+				file.value = "";
+				message("The map file exceeds 2 MiB.", true);
+				return;
+			}
 			var reader = new js.html.FileReader();
+			reader.onerror = _ -> message("The map file could not be read.", true);
 			reader.onload = _ -> {
 				try {
 					var m = MapData.parse(reader.result);
@@ -327,8 +338,13 @@ class Haxen {
 			message('Map names are 1-40 letters, digits, spaces, dashes or underscores (and not the game\'s own "${MapData.BUILT_IN.join('" or "')}").', true);
 			return;
 		}
-		store.list((names, _) -> {
-			if (name != savedAs && names.indexOf(name) >= 0 && !Browser.window.confirm('A map called "$name" already exists. Replace it?')) return;
+		store.list((names, error) -> {
+			if (error != null) {
+				message('Couldn\'t check for existing maps: $error.', true);
+				return;
+			}
+			var exists = Lambda.exists(names, n -> n == name || (store.api != null && n.toLowerCase() == name.toLowerCase()));
+			if (name != savedAs && exists && !Browser.window.confirm('A map called "$name" already exists. Replace it?')) return;
 			if (map.name != name) change(() -> map.name = name);
 			var text = fileText();
 			store.save(name, text, error -> {

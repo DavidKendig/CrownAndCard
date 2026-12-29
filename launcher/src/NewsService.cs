@@ -41,7 +41,7 @@ static class NewsService
 
 	static HttpClient CreateClient()
 	{
-		var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+		var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 		// An honest, identifiable user agent (the site rejects requests with none).
 		http.DefaultRequestHeaders.UserAgent.ParseAdd($"CrownAndCardLauncher/{Program.Version} (+{Site})");
 		http.DefaultRequestHeaders.Accept.ParseAdd("application/json, application/rss+xml;q=0.9, */*;q=0.5");
@@ -185,7 +185,7 @@ static class NewsService
 		{
 			if (!File.Exists(Paths.NewsCache))
 				return null;
-			var d = Json.Parse(File.ReadAllText(Paths.NewsCache));
+			var d = Json.Parse(LocalText.ReadJson(Paths.NewsCache));
 			DateTime.TryParse(Json.Str(d, "fetchedAt"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched);
 			var result = new NewsResult { FetchedAt = fetched };
 			if (Json.Get(d, "items") is object[] items)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -30,6 +31,8 @@ sealed class LocalServer : IDisposable
 {
 	const int MaxHeaderBytes = 16 * 1024;
 	const int MaxBodyBytes = MapStore.MaxBytes;
+	const int MaxClients = 32;
+	int activeClients;
 
 	readonly TcpListener listener = new(IPAddress.Loopback, 0);
 	readonly string token = NewToken();
@@ -67,6 +70,8 @@ sealed class LocalServer : IDisposable
 	public Func<string, NetSession> StartJoin = code => NetSession.Join(code, "Player", "dev");
 
 	readonly object netGate = new();
+	int netGeneration;
+	bool startingNet;
 
 	public LocalServer(GuestRegisterStore? register = null, MapStore? maps = null)
 	{
@@ -92,7 +97,11 @@ sealed class LocalServer : IDisposable
 					return;
 				continue;
 			}
-			ThreadPool.QueueUserWorkItem(_ => Serve(client));
+			if (Interlocked.Increment(ref activeClients) > MaxClients || !ThreadPool.QueueUserWorkItem(_ => Serve(client)))
+			{
+				Interlocked.Decrement(ref activeClients);
+				client.Close();
+			}
 		}
 	}
 
@@ -112,6 +121,7 @@ sealed class LocalServer : IDisposable
 		{
 			Log.Write("Local server: " + e.Message);
 		}
+		finally { Interlocked.Decrement(ref activeClients); }
 	}
 
 	/**
@@ -144,20 +154,49 @@ sealed class LocalServer : IDisposable
 			return;
 		var lines = head.Split(["\r\n"], StringSplitOptions.None);
 		var request = lines[0].Split(' ');
-		if (request.Length < 3)
+		if (request.Length != 3 || request[2] is not ("HTTP/1.1" or "HTTP/1.0"))
 		{
 			Respond(stream, 400);
 			return;
 		}
 		string method = request[0], target = request[1];
 		int contentLength = 0;
-		foreach (var line in lines)
+		bool hasLength = false, hasHost = false;
+		var authority = $"127.0.0.1:{Port}";
+		foreach (var line in lines.Skip(1))
 		{
 			var colon = line.IndexOf(':');
-			if (colon > 0 && line.Substring(0, colon).Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
-				int.TryParse(line.Substring(colon + 1).Trim(), out contentLength);
+			if (colon <= 0 || char.IsWhiteSpace(line[0])) { Respond(stream, 400); return; }
+			var key = line.Substring(0, colon).Trim();
+			var value = line.Substring(colon + 1).Trim();
+			if (key.Equals("Host", StringComparison.OrdinalIgnoreCase))
+			{
+				if (hasHost || value != authority) { Respond(stream, 403); return; }
+				hasHost = true;
+			}
+			else if (key.Equals("Origin", StringComparison.OrdinalIgnoreCase) && value != "http://" + authority)
+			{
+				Respond(stream, 403);
+				return;
+			}
+			else if (key.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase))
+			{
+				// One request per connection, with a known body length. No chunking.
+				Respond(stream, 400);
+				return;
+			}
+			else if (key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+			{
+				if (hasLength || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out contentLength))
+				{
+					Respond(stream, 400);
+					return;
+				}
+				hasLength = true;
+			}
 		}
-		if (contentLength < 0 || contentLength > MaxBodyBytes)
+		if (!hasHost || (!hasLength && method is ("POST" or "PUT"))) { Respond(stream, 400); return; }
+		if (contentLength > MaxBodyBytes)
 		{
 			Respond(stream, 413);
 			return;
@@ -171,6 +210,26 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		var sub = path.Substring(BasePath.Length);
+		// The recorder retains 120 heartbeats and writes them together. The map
+		// upload allowance is far larger than an individual diagnostic report.
+		if (sub is ("api/state" or "api/event") && contentLength > 64 * 1024)
+		{
+			Respond(stream, 413);
+			return;
+		}
+		// Complete and decode the request before performing any action. A short
+		// read must never turn into an empty command or a zero-padded file.
+		string payload;
+		try
+		{
+			var data = ReadBody(stream, leftover, contentLength);
+			payload = new UTF8Encoding(false, true).GetString(data);
+		}
+		catch (Exception e) when (e is EndOfStreamException or DecoderFallbackException)
+		{
+			Respond(stream, 400);
+			return;
+		}
 
 		// Same token-protected origin as the game; no cross-origin access headers.
 		if (sub == "api/maps" || sub.StartsWith("api/maps/", StringComparison.Ordinal))
@@ -194,7 +253,7 @@ sealed class LocalServer : IDisposable
 						break;
 					case "PUT":
 					case "POST":
-						maps.Write(name, Encoding.UTF8.GetString(ReadBody(stream, leftover, contentLength)));
+						maps.Write(name, payload);
 						Respond(stream, 204);
 						break;
 					case "DELETE":
@@ -206,6 +265,7 @@ sealed class LocalServer : IDisposable
 				}
 			}
 			catch (ArgumentException) { Respond(stream, 400); }
+			catch (InvalidDataException) { Respond(stream, 413); }
 			catch (Exception e) { Log.Write("Maps: " + e.Message); Respond(stream, 500); }
 			return;
 		}
@@ -218,7 +278,7 @@ sealed class LocalServer : IDisposable
 
 		if (sub is "api/net/state" or "api/net/host" or "api/net/join" or "api/net/leave")
 		{
-			ControlNet(stream, sub.Substring("api/net/".Length), method, method == "POST" ? ReadBody(stream, leftover, contentLength) : []);
+			ControlNet(stream, sub.Substring("api/net/".Length), method, payload);
 			return;
 		}
 		if (sub == "api/net/events" && method == "GET")
@@ -232,7 +292,7 @@ sealed class LocalServer : IDisposable
 			if (method != "POST") { Respond(stream, 405); return; }
 			if (Net is not { } session) { Respond(stream, 409); return; }
 			Dictionary<string, object>? msg;
-			try { msg = Json.Obj(Json.Parse(Encoding.UTF8.GetString(ReadBody(stream, leftover, contentLength)))); }
+			try { msg = Json.Obj(Json.Parse(payload)); }
 			catch (ArgumentException) { msg = null; }
 			if (msg == null || !msg.TryGetValue("body", out var body)) { Respond(stream, 400); return; }
 			session.SendFromGame(Json.Int(msg, -1, "to"), body);
@@ -244,7 +304,7 @@ sealed class LocalServer : IDisposable
 		{
 			if (method != "POST") { Respond(stream, 405); return; }
 			var map = QueryValue(query < 0 ? "" : target.Substring(query + 1), "map");
-			if (!MapStore.ValidName(map) || maps.Read(map!) == null) { Respond(stream, 404); return; }
+			if (!MapStore.ValidName(map) || !maps.Exists(map!)) { Respond(stream, 404); return; }
 			string? refusal;
 			try { refusal = PlaytestRequested == null ? "unavailable" : PlaytestRequested(map!); }
 			catch (Exception e) { Log.Write("Play test: " + e.Message); refusal = "failed"; }
@@ -257,7 +317,7 @@ sealed class LocalServer : IDisposable
 			// Settings the player changed in the game menu, in the game's key names (§11.4).
 			if (method != "POST") { Respond(stream, 405); return; }
 			Dictionary<string, object>? changed;
-			try { changed = Json.Obj(Json.Parse(Encoding.UTF8.GetString(ReadBody(stream, leftover, contentLength)))); }
+			try { changed = Json.Obj(Json.Parse(payload)); }
 			catch (ArgumentException) { changed = null; }
 			if (changed == null) { Respond(stream, 400); return; }
 			try { SettingsPosted?.Invoke(changed); }
@@ -274,7 +334,7 @@ sealed class LocalServer : IDisposable
 				else if (method == "POST")
 				{
 					if (contentLength > 65536) { Respond(stream, 413); return; }
-					register.Write(Encoding.UTF8.GetString(ReadBody(stream, leftover, contentLength)));
+					register.Write(payload);
 					Respond(stream, 204);
 				}
 				else Respond(stream, 405);
@@ -286,9 +346,8 @@ sealed class LocalServer : IDisposable
 
 		if (method == "POST" && (sub == "api/state" || sub == "api/event"))
 		{
-			var body = ReadBody(stream, leftover, contentLength);
+			Posted?.Invoke(sub.Substring(4), payload);
 			Respond(stream, 204);
-			Posted?.Invoke(sub.Substring(4), Encoding.UTF8.GetString(body));
 			return;
 		}
 		if (method == "GET" || method == "HEAD")
@@ -341,7 +400,7 @@ sealed class LocalServer : IDisposable
 		(§13.13): `state` (GET) reports the session, `host` and `join` (POST) start
 		one, `leave` (POST) ends it. Refusals come back as {"error": reason}.
 	**/
-	void ControlNet(Stream stream, string action, string method, byte[] body)
+	void ControlNet(Stream stream, string action, string method, string body)
 	{
 		if (action == "state" ? method != "GET" : method != "POST")
 		{
@@ -349,59 +408,70 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		Dictionary<string, object>? args = null;
-		try { if (body.Length > 0) args = Json.Obj(Json.Parse(Encoding.UTF8.GetString(body))); }
-		catch (ArgumentException) { }
+		try { if (body.Length > 0) args = Json.Obj(Json.Parse(body)); }
+		catch (ArgumentException) { Respond(stream, 400); return; }
+		if (args == null && (body.Length > 0 || action is "host" or "join")) { Respond(stream, 400); return; }
 		void Error(int code, string reason) =>
 			Respond(stream, code, "application/json", Encoding.UTF8.GetBytes(Json.Write(new Dictionary<string, object> { ["error"] = reason }, false)));
 		if (action == "leave")
 		{
-			lock (netGate)
-			{
-				Net?.Dispose();
-				Net = null;
-			}
+			EndMultiplayer();
 			Respond(stream, 204);
 			return;
 		}
 		if (action is "host" or "join")
 		{
+			int generation;
 			lock (netGate)
 			{
-				if (Net is { Ended: null })
+				if (!running || startingNet || Net is { Ended: null })
 				{
 					Error(409, "You're already in a multiplayer session.");
 					return;
 				}
-				try
+				generation = netGeneration;
+				startingNet = true;
+			}
+			try
+			{
+				NetSession session;
+				if (action == "host")
 				{
-					NetSession session;
-					if (action == "host")
+					IPAddress? advertise = null;
+					var typed = (Json.Str(args, "address") ?? "").Trim();
+					if (typed.Length > 0 && (!IPAddress.TryParse(typed, out advertise) || advertise.AddressFamily != AddressFamily.InterNetwork || typed.Split('.').Length != 4))
 					{
-						IPAddress? advertise = null;
-						var typed = (Json.Str(args, "address") ?? "").Trim();
-						if (typed.Length > 0 && (!IPAddress.TryParse(typed, out advertise) || advertise.AddressFamily != AddressFamily.InterNetwork || typed.Split('.').Length != 4))
-						{
-							Error(400, "The internet address should be an IPv4 address like 203.0.113.7.");
-							return;
-						}
-						session = StartHost(advertise);
+						Error(400, "The internet address should be an IPv4 address like 203.0.113.7.");
+						return;
 					}
-					else
-						session = StartJoin(Json.Str(args, "code") ?? "");
+					session = StartHost(advertise);
+				}
+				else
+					session = StartJoin(Json.Str(args, "code") ?? "");
+				lock (netGate)
+				{
+					// The game can exit while a join is waiting for the host.
+					if (generation != netGeneration || !running)
+					{
+						session.Dispose();
+						Error(409, "The session was cancelled.");
+						return;
+					}
 					Net?.Dispose();
 					Net = session;
 				}
-				catch (SocketException e)
-				{
-					Error(503, action == "host" ? $"Couldn't host on port {NetSession.DefaultPort}: {e.Message}" : e.Message);
-					return;
-				}
-				catch (Exception e) when (e is IOException or ArgumentException)
-				{
-					Error(action == "join" && e is ArgumentException ? 400 : 503, e.Message);
-					return;
-				}
 			}
+			catch (SocketException e)
+			{
+				Error(503, action == "host" ? $"Couldn't host on port {NetSession.DefaultPort}: {e.Message}" : e.Message);
+				return;
+			}
+			catch (Exception e) when (e is IOException or ArgumentException)
+			{
+				Error(action == "join" && e is ArgumentException ? 400 : 503, e.Message);
+				return;
+			}
+			finally { lock (netGate) startingNet = false; }
 		}
 		var s = Net;
 		var state = new Dictionary<string, object>
@@ -470,7 +540,7 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		var bytes = File.ReadAllBytes(full);
-		Respond(stream, 200, ContentType(full), headOnly ? null : bytes, bytes.Length);
+		Respond(stream, 200, ContentType(full), headOnly ? null : bytes, bytes.Length, gamePage: relative == "index.html");
 	}
 
 	/** Reads up to the blank line that ends the headers; anything after it is the start of the body. **/
@@ -482,12 +552,13 @@ sealed class LocalServer : IDisposable
 		leftover = [];
 		while (data.Length < MaxHeaderBytes)
 		{
-			int n = stream.Read(buffer, 0, buffer.Length);
+			var previous = (int)data.Length;
+			int n = stream.Read(buffer, 0, Math.Min(buffer.Length, MaxHeaderBytes - previous));
 			if (n <= 0)
 				return false;
 			data.Write(buffer, 0, n);
 			var bytes = data.GetBuffer();
-			for (int i = 3; i < data.Length; i++)
+			for (int i = Math.Max(3, previous); i < data.Length; i++)
 			{
 				if (bytes[i - 3] == '\r' && bytes[i - 2] == '\n' && bytes[i - 1] == '\r' && bytes[i] == '\n')
 				{
@@ -510,18 +581,22 @@ sealed class LocalServer : IDisposable
 		{
 			int n = stream.Read(body, have, length - have);
 			if (n <= 0)
-				break;
+				throw new EndOfStreamException();
 			have += n;
 		}
 		return body;
 	}
 
-	static void Respond(Stream stream, int code, string? contentType = null, byte[]? body = null, long length = 0)
+	static void Respond(Stream stream, int code, string? contentType = null, byte[]? body = null, long length = 0, bool gamePage = false)
 	{
 		var head = new StringBuilder()
 			.Append($"HTTP/1.1 {code} {Reason(code)}\r\n")
 			.Append(contentType != null ? $"Content-Type: {contentType}\r\n" : "")
 			.Append($"Content-Length: {(body != null ? body.Length : length)}\r\n")
+			.Append("Referrer-Policy: no-referrer\r\nContent-Security-Policy: ")
+			// The web game's index.html contains its own inline loader.
+			.Append(gamePage ? "" : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; ")
+			.Append("frame-ancestors 'none'; base-uri 'none'; object-src 'none'\r\n")
 			.Append("Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n")
 			.ToString();
 		var headBytes = Encoding.ASCII.GetBytes(head);
@@ -580,9 +655,22 @@ sealed class LocalServer : IDisposable
 		return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
 	}
 
+	public void EndMultiplayer()
+	{
+		NetSession? current;
+		lock (netGate)
+		{
+			netGeneration++;
+			current = Net;
+			Net = null;
+		}
+		current?.Dispose();
+	}
+
 	public void Dispose()
 	{
 		running = false;
 		listener.Stop();
+		EndMultiplayer();
 	}
 }

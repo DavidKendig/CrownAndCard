@@ -86,7 +86,7 @@ sealed class LauncherSettings
 		{
 			if (!File.Exists(Paths.SettingsFile))
 				return s;
-			var d = Json.Parse(File.ReadAllText(Paths.SettingsFile));
+			var d = Json.Parse(LocalText.ReadJson(Paths.SettingsFile));
 			s.ReadGameOptions(d);
 			s.NewsCategory = Json.Str(d, "newsCategory") ?? s.NewsCategory;
 			s.MinimizeWhilePlaying = ReadBool(d, "minimizeWhilePlaying", s.MinimizeWhilePlaying);

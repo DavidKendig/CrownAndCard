@@ -48,7 +48,7 @@ class GuestRegisterTest extends utest.Test {
 			var first=open();
 			Assert.isNull(first.error);
 			for (stake in [1200,1500]) first.register.checkIn(["Library"],new Wallet(stake),e->Assert.isNull(e));
-			for (spoiled in ["",'{"version":1,"checkIns":2,"roo']) {
+			for (spoiled in ["","null",'{"version":1,"checkIns":2,"roo']) {
 				sys.io.File.saveContent(page,spoiled);
 				var again=open();
 				Assert.isNull(again.error);
@@ -60,6 +60,25 @@ class GuestRegisterTest extends utest.Test {
 			Assert.equals(1200,GuestRegister.decode(sys.io.File.getContent(page+".bak")).sovereigns);
 			Assert.equals(1300,open().register.wallet().sovereigns);
 			Assert.isFalse(open().register.restored);
+		});
+	}
+
+	function testMissingPageAndExcessiveInput() {
+		withSaves(page -> {
+			var backup = '{"version":1,"checkIns":3,"rooms":["Library"],"sovereigns":1200}';
+			sys.io.File.saveContent(page+".bak",backup);
+			var at = open();
+			Assert.isTrue(at.register.restored);
+			Assert.equals(1200,at.register.wallet().sovereigns);
+			for (bad in [haxe.io.Bytes.ofString(StringTools.lpad("", "[", 65)), haxe.io.Bytes.ofString(backup + String.fromCharCode(0)), haxe.io.Bytes.alloc(LocalJson.MAX_BYTES + 1)]) {
+				sys.io.File.saveBytes(page,bad);
+				Assert.raises(() -> LocalJson.read(page));
+				Assert.isTrue(open().register.restored);
+				Assert.equals(backup,sys.io.File.getContent(page+".bak"));
+			}
+			var room = 'A "room" ' + StringTools.lpad("", "[", 100);
+			sys.io.File.saveContent(page,haxe.Json.stringify({version:1,checkIns:5,rooms:[room]}));
+			Assert.equals(room,open().register.checkpoint.rooms[0]);
 		});
 	}
 

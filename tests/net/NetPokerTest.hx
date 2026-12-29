@@ -145,6 +145,12 @@ class NetPokerTest extends utest.Test {
 		var copy = () -> haxe.Json.parse(haxe.Json.stringify(reveal));
 		// The honest record replays.
 		Assert.isTrue(NetPoker.replay(copy(), commit).phase == games.poker.PokerTable.Phase.HandOver);
+		var incomplete:Dynamic = copy();
+		incomplete.setup.stacks.pop();
+		Assert.raises(() -> NetPoker.replay(incomplete, commit));
+		var wrongSeat:Dynamic = copy();
+		wrongSeat.actions.unshift({a:"forfeit", seat:NetPoker.SEATS});
+		Assert.raises(() -> NetPoker.replay(wrongSeat, commit));
 		// A different host seed than the one committed to.
 		var r1:Dynamic = copy();
 		r1.hostSeed = SEED_A;
@@ -167,6 +173,52 @@ class NetPokerTest extends utest.Test {
 		}
 		Assert.raises(() -> NetPoker.replay(r3, commit));
 	}
+
+	function testBadViewsNeverReachTheTable() {
+		function reject(change:Dynamic->Void) {
+			var t = seated(["Bea"]), guest = t.guests[0], link = t.links[0];
+			var before:Dynamic = guest.view, v:Dynamic = haxe.Json.parse(haxe.Json.stringify(before));
+			change(v);
+			link.onEvent(Message(Net.HOST, v));
+			Assert.notNull(guest.closed);
+			Assert.isTrue(guest.view == before);
+		}
+		reject(v -> v.seats = null);
+		reject(v -> v.seats[2] = null);
+		reject(v -> v.you = NetPoker.SEATS);
+		reject(v -> v.board = ["As", "bad", "Td"]);
+		reject(v -> v.seats[1].cards = ["As", ""]);
+		reject(v -> v.seats[1].cards = ["As"]);
+		reject(v -> v.results = [null]);
+		reject(v -> v.legal = {});
+	}
+
+	function testMalformedMessagesAndUnsolicitedAuditsAreIgnored() {
+		var t = seated(["Bea"]), host = t.host, guest = t.guests[0];
+		for (body in ([null, 1, [], {t:43}, {t:"commit", commit:SEED_A}, {t:"reveal"}] : Array<Dynamic>)) {
+			t.links[0].onEvent(Message(Net.HOST, body));
+			t.links[0].send(Net.HOST, body);
+		}
+		t.links[0].send(Net.HOST, {t:"audit", hand:0, ok:false, reason:"bad"});
+		t.hub.flush();
+		Assert.isNull(guest.closed);
+		Assert.equals(0, Lambda.count(host.checks));
+		host.deal();
+		playOn(t.hub, host, t.guests);
+		Assert.equals("ok", guest.audit);
+		t.links[0].send(Net.HOST, {t:"audit", hand:host.hand, ok:false, reason:"duplicate"});
+		t.hub.flush();
+		Assert.equals("ok", host.checks.get(1));
+	}
+
+	#if sys
+	function testOnlyLocalLauncherUrls() {
+		for (bad in ["https://localhost:80/api", "http://localhost.example/api", "http://127.0.0.1:123abc/api",
+			"http://localhost:65536/", "http://localhost:0/", "http://localhost:80/a\r\nb", "http://127.0.0.1:123@other/api"])
+			Assert.isNull(core.LocalHttp.parse(bad));
+		Assert.same({host:"127.0.0.1",port:1234,path:"/s/token/api"},core.LocalHttp.parse("http://localhost:1234/s/token/api"));
+	}
+	#end
 
 	function testGettingUpAndComingBack() {
 		var hub = new LoopbackHub();

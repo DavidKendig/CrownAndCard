@@ -404,7 +404,7 @@ class Main extends hxd.App {
 		// Outcome streams fork from one master key per visit (§7.3). Saving it in the register comes later.
 		var chances = rng.ChaChaRng.fromEntropy();
 		table = new ui.CardTableUI(view.hud, palette, wallet, chances);
-		if (!rng.Entropy.isStrong) core.GameLog.warn("rng", "No random source from the operating system in this build yet: the shuffles are seeded from the clock and timing noise");
+		if (!rng.Entropy.isStrong) core.GameLog.warn("rng", "System randomness unavailable. Shuffles are using clock and timing noise.");
 		// Multiplayer starts at the Private Party table (§13.13).
 		privateTable = new ui.PrivateTableUI(view.hud, palette, options.get("telemetry"));
 		chess = new ui.GardenChessUI(view.hud, s3d.camera, player, [for (i => b in level.chessboards) {

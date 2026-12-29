@@ -25,7 +25,7 @@ class Telemetry {
 	var uptime = 0.0;
 
 	public function new(url:Null<String>) {
-		endpoint = isLocal(url) ? (StringTools.endsWith(url, "/") ? url : url + "/") : "";
+		endpoint = LocalHttp.parse(url) != null ? (StringTools.endsWith(url, "/") ? url : url + "/") : "";
 		enabled = endpoint != "";
 		if (url != null && !enabled)
 			trace('Telemetry disabled: "$url" is not a local address');
@@ -145,14 +145,5 @@ class Telemetry {
 		#else
 		return {target: "unknown"};
 		#end
-	}
-
-	static function isLocal(url:Null<String>):Bool {
-		if (url == null)
-			return false;
-		for (prefix in ["http://127.0.0.1:", "http://localhost:", "http://127.0.0.1/", "http://localhost/"])
-			if (StringTools.startsWith(url, prefix))
-				return true;
-		return false;
 	}
 }

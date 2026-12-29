@@ -14,6 +14,19 @@ static class Program
 	[STAThread]
 	static void Main(string[] args)
 	{
+		try { Run(args); }
+		catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
+		{
+			// Data directories, named handles and the local server are opened before the UI runs.
+			Environment.ExitCode = 1;
+			Log.Write("Launcher startup failed: " + e);
+			if (Array.IndexOf(args, "--check-audio") < 0)
+				MessageBox.Show($"The launcher couldn't start.\n\n{e.Message}", "Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Error);
+		}
+	}
+
+	static void Run(string[] args)
+	{
 		Paths.Ensure();
 		if (Array.IndexOf(args, "--check-audio") >= 0)
 		{
@@ -39,15 +52,13 @@ static class Program
 		AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportFatal(e.ExceptionObject as Exception);
 		SessionRecorder.RecoverAbandoned();
 		var form = new LauncherForm();
-		new Thread(() =>
+		var registration = ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) =>
 		{
-			while (showSignal.WaitOne())
-			{
-				try { form.BeginInvoke(new Action(form.ShowFromAnotherLaunch)); }
-				catch (InvalidOperationException) { return; } // the form is gone
-			}
-		}) { IsBackground = true, Name = "ShowSignal" }.Start();
-		Application.Run(form);
+			try { form.BeginInvoke(new Action(form.ShowFromAnotherLaunch)); }
+			catch (InvalidOperationException) { } // the form isn't open
+		}, null, Timeout.Infinite, false);
+		try { Application.Run(form); }
+		finally { registration.Unregister(null); }
 	}
 
 	/** Signalled by a second launch (for example the Start menu clicked twice). **/

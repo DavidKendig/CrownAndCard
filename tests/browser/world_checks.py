@@ -71,6 +71,11 @@ class Launcher(http.server.BaseHTTPRequestHandler):
         self.head()
 
     def do_GET(self):
+        for name, mime in [("haxen.html", "text/html"), ("haxen.js", "application/javascript")]:
+            if self.path.split("?")[0] == "/" + name:
+                self.head(mime + "; charset=utf-8")
+                self.wfile.write((WEB / name).read_bytes())
+                return
         if self.path.endswith("/pad"):
             self.head("text/event-stream")
             sent = 0
@@ -109,7 +114,7 @@ def launcher():
 
 
 @contextmanager
-def page(name="index.html", ready="window.crownDebug", script=HARNESS, hold=True, **query):
+def page(name="index.html", ready="window.crownDebug", script=HARNESS, hold=True, origin=None, **query):
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", headless=True, args=["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
         try:
@@ -117,7 +122,8 @@ def page(name="index.html", ready="window.crownDebug", script=HARNESS, hold=True
             page.errors = []
             page.on("pageerror", lambda e: page.errors.append(str(e)[:300]))
             page.add_init_script(script)
-            page.goto((WEB / name).as_uri() + "?" + urlencode(query), timeout=60000)
+            url = origin + "/" + name if origin else (WEB / name).as_uri()
+            page.goto(url + "?" + urlencode(query), timeout=60000)
             if ready:
                 page.wait_for_function(ready, timeout=90000)
             if ready and hold and name == "index.html":
@@ -325,8 +331,8 @@ def rooms():
 
 # --- Haxen ---
 
-def editor(**query):
-    return page("haxen.html", "document.querySelector('#rooms .room')", "", **query)
+def editor(origin=None, **query):
+    return page("haxen.html", "document.querySelector('#rooms .room')", "", origin=origin, **query)
 
 
 def stroke():
@@ -364,9 +370,22 @@ def again():
             assert p.evaluate("asked") == n, "the second pick does nothing"
 
 
+def invalid_import():
+    """A broken grid must leave the open document and its undo history intact."""
+    with editor() as p:
+        p.keyboard.press("Escape")
+        p.locator("#addroom").click()
+        title = p.title()
+        p.on("dialog", lambda dialog: dialog.accept())
+        p.set_input_files("#file", {"name": "bad.json", "mimeType": "application/json",
+                                    "buffer": b'{"format":"crown-and-card-map","version":3,"rows":["##","#"]}'})
+        p.locator("#message.bad").wait_for(timeout=5000)
+        assert p.title() == title and p.locator("#undo").is_enabled()
+
+
 def saving():
     """What changes while the launcher is still saving isn't taken for saved."""
-    with launcher() as api, editor(api=api) as p:
+    with launcher() as origin, editor(origin, api=origin + "/api") as p:
         p.keyboard.press("Escape")
         Launcher.slow = 1
         p.keyboard.press("Control+s")
@@ -377,6 +396,14 @@ def saving():
         p.keyboard.press("Control+s")
         p.wait_for_timeout(1500)
         assert not p.title().startswith("* ")
+
+
+def standalone():
+    """An API parameter cannot redirect a standalone editor's saves."""
+    with launcher() as origin, editor(api=origin + "/api") as p:
+        p.keyboard.press("Escape")
+        p.keyboard.press("Control+s")
+        p.wait_for_function("document.querySelector('#message').textContent.includes('in this browser')", timeout=5000)
 
 
 def dialog():
@@ -393,7 +420,7 @@ def dialog():
         assert not p.locator("#undo").is_enabled(), "the keys stay off after the list is closed"
 
 
-CHECKS = [rack, plan, tap, twice, door, refused, lost, half, sitting, prompts, rooms, stroke, again, saving, dialog]
+CHECKS = [rack, plan, tap, twice, door, refused, lost, half, sitting, prompts, rooms, stroke, again, invalid_import, saving, standalone, dialog]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

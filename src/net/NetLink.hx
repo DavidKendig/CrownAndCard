@@ -116,7 +116,7 @@ class LauncherLink implements NetLink {
 	}
 
 	public static function isLocal(url:Null<String>):Bool
-		return url != null && (StringTools.startsWith(url, "http://127.0.0.1:") || StringTools.startsWith(url, "http://localhost:"));
+		return core.LocalHttp.parse(url) != null;
 }
 
 /**
@@ -127,12 +127,13 @@ class LauncherLink implements NetLink {
 class LoopbackHub {
 	final links:Array<LoopbackLink> = [];
 	final queue:Array<{to:LoopbackLink, event:NetEvent}> = [];
+	var nextId = 0;
 
 	public function new() {}
 
 	/** Adds a player; the first one is the host. **/
 	public function join(name:String):LoopbackLink {
-		var link = new LoopbackLink(this, links.length, name);
+		var link = new LoopbackLink(this, nextId++, name);
 		links.push(link);
 		roster();
 		return link;

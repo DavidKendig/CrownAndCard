@@ -42,8 +42,9 @@ class GuestRegister {
 	}
 
 	public function load(done:Null<String>->Void):Void {
+		ready = restored = false;
 		read((raw,error) -> {
-			if (error == null) try { if (raw != null && raw != "null") checkpoint=decode(raw); ready=true; }
+			if (error == null) try { if (raw != null) checkpoint=decode(raw); ready=true; }
 				catch (_:Dynamic) error="The Guest Register could not be read. Your saved page has been kept.";
 			trouble=error;
 			done(error);
@@ -71,7 +72,7 @@ class GuestRegister {
 			js.Browser.window.fetch(endpoint).then(r -> {
 				if (!r.ok) throw "load";
 				return r.text();
-			}).then(raw -> done(raw,null), _ -> done(null,"Cannot open the Guest Register. Please restart from the launcher."));
+			}).then(raw -> done(raw == "null" ? null : raw,null), _ -> done(null,"Cannot open the Guest Register. Please restart from the launcher."));
 		} else {
 			try { done(js.Browser.getLocalStorage().getItem(KEY),null); }
 			catch (_:Dynamic) { done(null,"Browser storage is unavailable."); }
@@ -80,11 +81,13 @@ class GuestRegister {
 		var raw:Null<String>=null, error:Null<String>=null;
 		try {
 			var path=savePath();
-			raw=content(path);
-			// A page a crash or the disk has spoiled. One from a newer version of the game is no such thing.
-			if (raw != null && !readable(raw) && !newer(raw)) {
+			var missing = !sys.FileSystem.exists(path);
+			try raw=content(path) catch (_:Dynamic) error="Cannot read the Guest Register.";
+			// A crash can leave only the backup. Never replace a newer version's page.
+			if (missing || error != null || (raw != null && !readable(raw) && !newer(raw))) {
 				var before=content(path+".bak");
-				if (before != null && readable(before)) { raw=before; restored=true; }
+				if (before != null && readable(before)) { raw=before; restored=true; error=null; }
+				else if (before != null && missing) error="Cannot read the Guest Register backup.";
 			}
 		} catch (_:Dynamic) error="Cannot read the Guest Register.";
 		done(raw,error);
@@ -103,9 +106,11 @@ class GuestRegister {
 		#else
 		try {
 			var path=savePath(); sys.FileSystem.createDirectory(haxe.io.Path.directory(path));
-			sys.io.File.saveContent(path+".tmp",raw);
+			if (haxe.io.Bytes.ofString(raw).length > LocalJson.MAX_BYTES || !readable(raw)) throw "Invalid page";
 			// Only a page that can be read is worth keeping: a spoiled one would take the good backup's place.
 			var last=content(path);
+			if (last != null && newer(last)) throw "Newer Guest Register";
+			sys.io.File.saveContent(path+".tmp",raw);
 			if (last != null && readable(last)) sys.io.File.copy(path,path+".bak");
 			try { sys.FileSystem.rename(path+".tmp",path); }
 			catch (_:Dynamic) {
@@ -120,7 +125,7 @@ class GuestRegister {
 	}
 
 	#if sys
-	static function content(path:String):Null<String> return sys.FileSystem.exists(path) ? sys.io.File.getContent(path) : null;
+	static function content(path:String):Null<String> return sys.FileSystem.exists(path) ? LocalJson.read(path) : null;
 
 	static function readable(raw:String):Bool return try { decode(raw); true; } catch (_:Dynamic) false;
 

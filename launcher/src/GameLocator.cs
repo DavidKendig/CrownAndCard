@@ -105,11 +105,15 @@ static class GameLocator
 		{
 			try
 			{
-				var path = Path.Combine(dir.Trim().Trim('"'), exe);
-				if (dir.Trim().Length > 0 && File.Exists(path))
+				var folder = dir.Trim().Trim('"');
+				// Require a full Windows drive or UNC root. Relative PATH entries
+				// would let the working directory choose the runtime.
+				if ((Path.GetPathRoot(folder)?.Length ?? 0) < 3) continue;
+				var path = Path.Combine(folder, exe);
+				if (File.Exists(path))
 					return path;
 			}
-			catch (ArgumentException)
+			catch (Exception e) when (e is ArgumentException or PathTooLongException or NotSupportedException)
 			{
 				// A malformed PATH entry.
 			}
@@ -127,8 +131,8 @@ static class GameLocator
 		return null;
 	}
 
-	/** The override folder, then the launcher's folder and up to four parents (so a dev build finds the repo's web/). **/
-	static IEnumerable<string> CandidateDirs(string overridePath)
+	/** Never search unrelated parent directories for programs or editor scripts. **/
+	internal static IEnumerable<string> CandidateDirs(string overridePath)
 	{
 		if (!string.IsNullOrWhiteSpace(overridePath) && Directory.Exists(overridePath))
 		{
@@ -136,17 +140,20 @@ static class GameLocator
 			yield break;
 		}
 #if MACOS
-		// A packaged app keeps the game in Contents/Resources/game.
+		// A packaged app keeps the game in Contents/Resources/game. A development
+		// bundle built by launcher/mac/build.sh sits directly in the source tree.
 		var resources = Path.GetFullPath(Path.Combine(Paths.ExeDir, "..", "Resources", "game"));
 		if (Directory.Exists(resources))
-			yield return resources;
-#endif
-		var d = new DirectoryInfo(Paths.ExeDir);
-		for (int i = 0; i < 5 && d != null; i++, d = d.Parent)
 		{
-			yield return d.FullName;
-			yield return Path.Combine(d.FullName, "game");
+			yield return resources;
+			yield break;
 		}
+		var repo = Path.GetFullPath(Path.Combine(Paths.ExeDir, "..", "..", ".."));
+		if (File.Exists(Path.Combine(repo, "launcher", "mac", "build.sh")) && File.Exists(Path.Combine(repo, "src", "Main.hx")))
+			yield return repo;
+#endif
+		yield return Paths.ExeDir;
+		yield return Path.Combine(Paths.ExeDir, "game");
 	}
 
 	/**

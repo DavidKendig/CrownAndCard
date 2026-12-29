@@ -619,8 +619,20 @@ class MapDataTest extends utest.Test {
 		Assert.raises(() -> MapData.parse('{"format":"crown-and-card-map"}'));
 	}
 
+	function testUnsafeMapDataIsRejectedBeforeBuilding() {
+		function reject(fields:String) {
+			Assert.raises(() -> MapData.parse('{"format":"crown-and-card-map","version":3,$fields}'));
+		}
+		for (rows in ["[]", '[""]', "[null]", "[42]", haxe.Json.stringify([StringTools.lpad("", "#", MapData.MAX_SIZE + 1)])])
+			reject('"rows":$rows');
+		reject('"rows":["#"],"storeys":[null]');
+		reject('"rows":["#"],"props":[{"kind":"galleryDeck","x1":1000000}]');
+		reject('"rows":["#"],"start":{"x":1e999}');
+	}
+
 	function testNames() {
 		Assert.isTrue(MapData.validName("My Manor_2"));
-		for (bad in ["", " lead", "a/b", "..", StringTools.lpad("", "x", 41)]) Assert.isFalse(MapData.validName(bad));
+		for (bad in ["", " lead", "a/b", "..", "AUX", "con", "Lpt9", "COM1", "nul", StringTools.lpad("", "x", 41)]) Assert.isFalse(MapData.validName(bad));
+		Assert.isTrue(MapData.validName("Console"));
 	}
 }

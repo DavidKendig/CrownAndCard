@@ -9,8 +9,7 @@ package core;
 class SettingsSync {
 	/** Returns false when there's no launcher to save them. When the game is `closing`, they're delivered before it does. **/
 	public static function save(api:Null<String>, settings:Settings, closing = false):Bool {
-		if (api == null || !(StringTools.startsWith(api, "http://127.0.0.1:") || StringTools.startsWith(api, "http://localhost:")))
-			return false;
+		if (LocalHttp.parse(api) == null) return false;
 		var url = (StringTools.endsWith(api, "/") ? api.substr(0, api.length - 1) : api) + "/settings";
 		var body = haxe.Json.stringify(settings.toOptions());
 		#if js

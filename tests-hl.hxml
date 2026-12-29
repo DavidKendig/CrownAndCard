@@ -1,0 +1,12 @@
+# Run the unit suite on the Windows game's HashLink VM, including cc_entropy.
+# Build the launcher first, then run haxe tests-hl.hxml.
+-cp src
+-cp tests
+-lib heaps
+-lib hlsdl
+-lib hlopenal
+-lib utest
+-main TestMain
+-D analyzer-optimize
+-hl bin/tests.hl
+--cmd native\hl.exe bin\tests.hl

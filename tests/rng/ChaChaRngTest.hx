@@ -82,10 +82,11 @@ class ChaChaRngTest extends utest.Test {
 		Assert.notEquals(ChaChaRng.fromEntropy().fingerprint(), ChaChaRng.fromEntropy().fingerprint());
 	}
 
-	/** Everywhere but on Windows' native build the bytes are the operating system's own, and that one build says so (§7.6). **/
+	/** Only the Windows interpreter lacks the native random source in a complete build (§7.6). **/
 	function testEntropySaysWhereItComesFrom() {
 		for (n in [0, 1, 32, 100]) Assert.equals(n, Entropy.bytes(n).length);
-		Assert.equals(#if js true #else Sys.systemName() != "Windows" #end, Entropy.isStrong);
+		Assert.equals(#if (js || hl) true #else Sys.systemName() != "Windows" #end, Entropy.isStrong);
+		Assert.raises(() -> Entropy.bytes(-1));
 	}
 
 	static function checkResume(drawsBeforeSave:Int) {

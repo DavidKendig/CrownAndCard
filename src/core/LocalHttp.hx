@@ -6,6 +6,7 @@ import sys.net.Host;
 import sys.net.Socket;
 import sys.thread.Deque;
 import sys.thread.Thread;
+#end
 
 /**
 	The native build's side of the launcher's local API (what `fetch` and
@@ -18,12 +19,15 @@ import sys.thread.Thread;
 	- `stream` reads server-sent events on a thread of its own.
 **/
 class LocalHttp {
+	#if sys
 	static inline var TIMEOUT = 5.0;
 
 	static var queue:Null<Deque<Void->Void>>;
+	#end
 
 	/** Splits a local URL into host, port and path, or null for anything that isn't this computer. **/
-	public static function parse(url:String):Null<{host:String, port:Int, path:String}> {
+	public static function parse(url:Null<String>):Null<{host:String, port:Int, path:String}> {
+		if (url == null || ~/[\x00-\x20\x7F#\\]/.match(url)) return null;
 		var rest = null;
 		for (prefix in ["http://127.0.0.1", "http://localhost"])
 			if (StringTools.startsWith(url, prefix)) rest = url.substr(prefix.length);
@@ -32,14 +36,17 @@ class LocalHttp {
 		if (StringTools.startsWith(rest, ":")) {
 			var slash = rest.indexOf("/");
 			var digits = slash < 0 ? rest.substr(1) : rest.substring(1, slash);
+			if (!~/^[0-9]{1,5}$/.match(digits)) return null;
 			var p = Std.parseInt(digits);
 			if (p == null || p <= 0 || p > 65535) return null;
 			port = p;
 			rest = slash < 0 ? "" : rest.substr(slash);
 		}
+		if (rest != "" && !StringTools.startsWith(rest, "/")) return null;
 		return {host: "127.0.0.1", port: port, path: rest == "" ? "/" : rest};
 	}
 
+	#if sys
 	public static function request(method:String, url:String, ?body:String, ?done:(status:Int, text:String) -> Void):Void {
 		if (queue == null) {
 			var q = new Deque<Void->Void>();
@@ -56,8 +63,9 @@ class LocalHttp {
 	public static function requestNow(method:String, url:String, ?body:String):{status:Int, text:String} {
 		var target = parse(url);
 		if (target == null) return {status: 0, text: ""};
-		var socket = new Socket();
+		var socket:Null<Socket> = null;
 		try {
+			socket = new Socket();
 			socket.setTimeout(TIMEOUT);
 			socket.connect(new Host(target.host), target.port);
 			var payload = body == null ? null : haxe.io.Bytes.ofString(body);
@@ -74,7 +82,7 @@ class LocalHttp {
 			var status = parts.length > 1 ? Std.parseInt(parts[1]) : null;
 			return {status: status == null ? 0 : status, text: split < 0 ? "" : response.substr(split + 4)};
 		} catch (_:Dynamic) {
-			try socket.close() catch (_:Dynamic) {}
+			if (socket != null) try socket.close() catch (_:Dynamic) {}
 			return {status: 0, text: ""};
 		}
 	}
@@ -86,6 +94,7 @@ class LocalHttp {
 			while (true) {
 				var n = socket.input.readBytes(buf, 0, buf.length);
 				if (n <= 0) break;
+				if (out.length + n > LocalJson.MAX_BYTES + 16384) throw "Launcher reply too large";
 				out.addBytes(buf, 0, n);
 			}
 		} catch (_:haxe.io.Eof) {}
@@ -105,8 +114,9 @@ class LocalHttp {
 			return s;
 		}
 		Thread.create(() -> {
-			var socket = new Socket();
+			var socket:Null<Socket> = null;
 			try {
+				socket = new Socket();
 				socket.setTimeout(TIMEOUT);
 				socket.connect(new Host(target.host), target.port);
 				socket.output.writeString('GET ${target.path} HTTP/1.1\r\nHost: ${target.host}:${target.port}\r\nAccept: text/event-stream\r\n\r\n');
@@ -118,6 +128,7 @@ class LocalHttp {
 				var headerDone = false, ok = false;
 				var data = new StringBuf();
 				var hasData = false;
+				var eventBytes = 0;
 				var idle = 0.0;
 				while (!s.closed) {
 					var n = try socket.input.readBytes(buf, 0, buf.length) catch (e:haxe.io.Eof) -1 catch (_:Dynamic) 0;
@@ -139,7 +150,10 @@ class LocalHttp {
 					}
 					pending = new haxe.io.BytesBuffer();
 					pending.addBytes(bytes, start, bytes.length - start);
+					if (pending.length > LocalJson.MAX_BYTES) throw "Launcher event line too long";
 					for (raw in lines) {
+						eventBytes += raw.length + 1;
+						if (eventBytes > LocalJson.MAX_BYTES) throw "Launcher event too large";
 						var line = StringTools.endsWith(raw, "\r") ? raw.substr(0, raw.length - 1) : raw;
 						if (!headerDone) {
 							if (StringTools.startsWith(line, "HTTP/")) ok = line.indexOf(" 200") > 0;
@@ -150,6 +164,7 @@ class LocalHttp {
 							continue;
 						}
 						if (line == "") {
+							eventBytes = 0;
 							if (hasData) {
 								var event = data.toString();
 								haxe.MainLoop.runInMainThread(() -> if (!s.closed) onData(event));
@@ -164,7 +179,7 @@ class LocalHttp {
 					}
 				}
 			} catch (_:Dynamic) {}
-			try socket.close() catch (_:Dynamic) {}
+			if (socket != null) try socket.close() catch (_:Dynamic) {}
 			haxe.MainLoop.runInMainThread(() -> if (!s.closed) {
 				s.closed = true;
 				onEnd();
@@ -172,8 +187,10 @@ class LocalHttp {
 		});
 		return s;
 	}
+	#end
 }
 
+#if sys
 class EventStream {
 	/** Set by close(), or once the stream has ended and onEnd has run. **/
 	public var closed = false;

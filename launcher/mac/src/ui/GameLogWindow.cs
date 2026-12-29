@@ -26,7 +26,7 @@ namespace CrownAndCard.Launcher.UI;
 **/
 sealed class GameLogWindow : Window
 {
-	const int MaxEntries = 50000;
+	const int MaxEntries = LocalText.MaxLogLines;
 
 	static GameLogWindow? instance;
 

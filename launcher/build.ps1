@@ -4,9 +4,8 @@
   Builds CrownAndCardLauncher.exe at the repo root (and, with -Package, the release).
 
 .DESCRIPTION
-  1. Compiles the menu-music decoder (native\cc_vorbis.c, a wrapper around
-     stb_vorbis) into a 64-bit cc_vorbis.dll with MSVC, using Visual Studio's
-     own DevShell for the compiler environment.
+  1. Compiles the menu-music decoder and the game's Windows system randomness
+     bridge with MSVC, using Visual Studio's own DevShell for the environment.
   2. Compiles the launcher with the C# compiler, targeting .NET Framework 4.8,
      which ships with Windows 10 and 11.
 
@@ -66,14 +65,19 @@ Import-Module '$vsPath\Common7\Tools\Microsoft.VisualStudio.DevShell.dll'
 Enter-VsDevShell -VsInstallPath '$vsPath' -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -no_logo' | Out-Null
 Set-Location '$root'
 cl /nologo /O2 /LD /MT /W3 /wd4244 /wd4245 /wd4456 /wd4457 /wd4701 /wd4996 /DNDEBUG native\cc_vorbis.c /Fobin\native\ /Febin\native\cc_vorbis.dll /link /NOLOGO
+if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
+cl /nologo /O2 /LD /MT /W4 /DNDEBUG native\cc_entropy.c /Fobin\native\ /Febin\native\cc_entropy.hdll /link /NOLOGO bcrypt.lib
 exit `$LASTEXITCODE
 "@
     # Windows PowerShell treats any stderr text from a native tool as an error; judge by exit code instead.
     $ErrorActionPreference = "Continue"
     & powershell -NoProfile -ExecutionPolicy Bypass -Command $native 2>&1 | Out-Host
     $ErrorActionPreference = "Stop"
-    if ($LASTEXITCODE -ne 0) { throw "Native decoder build failed." }
+    if ($LASTEXITCODE -ne 0) { throw "Native library build failed." }
     Copy-Item "bin\native\cc_vorbis.dll" (Join-Path $repo "cc_vorbis.dll") -Force
+    $runtime = Join-Path $repo "native"
+    New-Item -ItemType Directory -Force $runtime | Out-Null
+    Copy-Item "bin\native\cc_entropy.hdll" $runtime -Force
 
     # 2. Launcher, with the version baked in.
     @(

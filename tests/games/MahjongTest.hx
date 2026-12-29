@@ -822,9 +822,9 @@ class MahjongTest extends utest.Test {
 				case Discard(tile, riichi): g.discard(g.turn, tile, riichi);
 			}
 		case Claims:
-			var s = g.undecided()[0];
-			if (s == null) g.closeClaims();
-			else g.decide(s, MahjongAi.claim(g.view(s)));
+			var waiting = g.undecided();
+			if (waiting.length == 0) g.closeClaims();
+			else g.decide(waiting[0], MahjongAi.claim(g.view(waiting[0])));
 		default:
 	}
 

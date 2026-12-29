@@ -256,6 +256,7 @@ sealed class LauncherForm : Form
 
 	async System.Threading.Tasks.Task InstallUpdate(ReleaseInfo release)
 	{
+		if (updating) return;
 		if (session != null)
 		{
 			SetUpdateStatus($"Finish playing first, then install {release.Version}", () => _ = InstallUpdate(release));
@@ -287,8 +288,9 @@ sealed class LauncherForm : Form
 
 	static void OpenUrl(string url)
 	{
-		if (url.StartsWith("https://github.com/", StringComparison.Ordinal))
-			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+		if (!url.StartsWith("https://github.com/", StringComparison.Ordinal)) return;
+		try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+		catch (Exception e) { Log.Write("Couldn't open release page: " + e.Message); }
 	}
 
 	/** Controller in the launcher: A or Start plays, LB/RB switch tabs, Y toggles the music. **/
@@ -353,7 +355,14 @@ sealed class LauncherForm : Form
 		var manor = new ToolStripMenuItem("Dodriec Manor (the game's map)") { Checked = settings.Map.Length == 0 };
 		manor.Click += (_, _) => Choose("");
 		menu.Items.Add(manor);
-		var custom = maps.List();
+		List<string> custom;
+		try { custom = maps.List(); }
+		catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+		{
+			Log.Write("Couldn't list maps: " + e.Message);
+			menu.Items.Add(new ToolStripMenuItem("Can't read the maps folder") { Enabled = false });
+			custom = [];
+		}
 		if (custom.Count > 0)
 			menu.Items.Add(new ToolStripSeparator());
 		foreach (var name in custom)
@@ -373,8 +382,15 @@ sealed class LauncherForm : Form
 		var folder = new ToolStripMenuItem("Open the maps folder");
 		folder.Click += (_, _) =>
 		{
-			System.IO.Directory.CreateDirectory(maps.Folder);
-			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(maps.Folder) { UseShellExecute = true });
+			try
+			{
+				System.IO.Directory.CreateDirectory(maps.Folder);
+				System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(maps.Folder) { UseShellExecute = true })?.Dispose();
+			}
+			catch (Exception e)
+			{
+				MessageBox.Show(this, $"Couldn't open the maps folder.\n\n{e.Message}", "Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			}
 		};
 		menu.Items.Add(folder);
 		menu.Show(mapButton, new Point(0, mapButton.Height));
@@ -383,7 +399,7 @@ sealed class LauncherForm : Form
 	void UpdateMapButton()
 	{
 		// A chosen map that's since been deleted falls back to the manor.
-		if (settings.Map.Length > 0 && maps.Read(settings.Map) == null)
+		if (settings.Map.Length > 0 && !maps.Exists(settings.Map))
 		{
 			settings.Map = "";
 			settings.Save();
@@ -433,7 +449,7 @@ sealed class LauncherForm : Form
 	/** Haxen's "Play test": start the game on that map (on the UI thread). **/
 	string? StartPlaytest(string name)
 	{
-		if (session != null)
+		if (session != null || updating)
 			return "busy";
 		DetectGame();
 		if (plan == null)
@@ -444,6 +460,7 @@ sealed class LauncherForm : Form
 
 	void Play(string? mapOverride = null, bool walkthrough = false)
 	{
+		if (updating) return;
 		DetectGame();
 		UpdateMapButton();
 		if (plan == null || session != null)
@@ -464,7 +481,11 @@ sealed class LauncherForm : Form
 			return;
 		}
 		var started = session;
-		session.Ended += status => BeginInvoke(new Action(() => OnSessionEnded(status, started, mapOverride, walkthrough)));
+		session.Ended += status =>
+		{
+			try { BeginInvoke(new Action(() => OnSessionEnded(status, started, mapOverride, walkthrough))); }
+			catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated) { }
+		};
 		// The native window has no browser console; its log opens beside it (§13.12).
 		if (plan.Kind == GameKind.Native && settings.ShowGameLog)
 			GameLogWindow.ShowLive(session.Recorder, activate: false);
@@ -509,8 +530,7 @@ sealed class LauncherForm : Form
 		session = null;
 		minimizePending = false;
 		// A multiplayer session belongs to the game that started it.
-		server.Net?.Dispose();
-		server.Net = null;
+		server.EndMultiplayer();
 		play.Text = "PLAY";
 		DetectGame();
 		UpdateMusic();
@@ -573,7 +593,6 @@ sealed class LauncherForm : Form
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
 		session?.LauncherClosing();
-		server.Net?.Dispose();
 		ticker.Stop();
 		padTimer.Stop();
 		music?.Dispose();

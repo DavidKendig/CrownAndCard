@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -41,7 +42,7 @@ static class Updater
 
 	static HttpClient CreateClient()
 	{
-		var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+		var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 		http.DefaultRequestHeaders.UserAgent.ParseAdd($"CrownAndCardLauncher/{Program.Version} (+https://github.com/{Repo})");
 		return http;
 	}
@@ -65,11 +66,7 @@ static class Updater
 		if (Parse(info.Version) == null)
 			throw new InvalidDataException($"The latest release's tag \"{tag}\" isn't a 0.YY.BBB version");
 		var assets = Json.Get(release, "assets") as object[] ?? [];
-		var setup = assets.FirstOrDefault(a =>
-		{
-			var name = Json.Str(a, "name") ?? "";
-			return name.StartsWith("CrownAndCard-Setup-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-		});
+		var setup = assets.FirstOrDefault(a => Json.Str(a, "name") == $"CrownAndCard-Setup-{info.Version}.exe");
 		if (setup != null)
 		{
 			info.SetupName = Json.Str(setup, "name") ?? "";
@@ -102,7 +99,7 @@ static class Updater
 			return null;
 		var n = new int[3];
 		for (int i = 0; i < 3; i++)
-			if (!int.TryParse(parts[i], out n[i]) || n[i] < 0)
+			if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out n[i]))
 				return null;
 		return n;
 	}
@@ -111,7 +108,7 @@ static class Updater
 	public static string? CannotUpdateReason()
 	{
 		for (var d = new DirectoryInfo(Paths.ExeDir); d != null; d = d.Parent)
-			if (Directory.Exists(Path.Combine(d.FullName, ".git")))
+			if (Directory.Exists(Path.Combine(d.FullName, ".git")) || File.Exists(Path.Combine(d.FullName, ".git")))
 				return "this is a development copy inside a git checkout (use git pull)";
 #if MACOS
 		return "releases carry a Windows installer only; update the Mac copy by hand";
@@ -120,47 +117,69 @@ static class Updater
 #endif
 	}
 
-	/**
-		Downloads and verifies the release's installer, then starts it. The caller
-		should exit straight after, so the installer can replace the launcher.
-	**/
-	public static async Task DownloadAndRunSetupAsync(ReleaseInfo release, IProgress<string> progress)
+	/** Match the artifact and tag made by tools/release.ps1 before constructing any path on disk. **/
+	internal static void ValidateInstaller(ReleaseInfo release)
 	{
-		if (release.SetupUrl.Length == 0)
-			throw new InvalidDataException($"Release {release.Version} has no installer");
-		if (release.Sha256 == null)
+		var name = $"CrownAndCard-Setup-{release.Version}.exe";
+		if (Parse(release.Version) == null || release.SetupName != name
+			|| release.SetupUrl != $"https://github.com/{Repo}/releases/download/v{release.Version}/{name}")
+			throw new InvalidDataException("The installer doesn't match this project's release.");
+		if (release.Sha256 == null || release.Sha256.Length != 64 || !release.Sha256.All(Uri.IsHexDigit))
 			throw new InvalidDataException($"Release {release.Version} has no SHA-256 digest, so it can't be verified");
-		if (!Uri.TryCreate(release.SetupUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-			|| !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
-			throw new InvalidDataException("Refusing to download from " + release.SetupUrl);
-
-		var folder = Path.Combine(Paths.DataDir, "updates");
-		Directory.CreateDirectory(folder);
-		var path = Path.Combine(folder, release.SetupName);
-		progress.Report($"Downloading {release.Version}…");
-		using (var response = await Http.GetAsync(release.SetupUrl, HttpCompletionOption.ResponseHeadersRead))
-		{
-			response.EnsureSuccessStatusCode();
-			using var file = File.Create(path);
-			await response.Content.CopyToAsync(file);
-		}
-		progress.Report("Verifying…");
-		if (release.SetupSize > 0 && new FileInfo(path).Length != release.SetupSize)
-			throw new InvalidDataException("The download is the wrong size");
-		if (Sha256Of(path) != release.Sha256)
-		{
-			File.Delete(path);
-			throw new InvalidDataException("The download doesn't match its published SHA-256 digest");
-		}
-		progress.Report($"Starting the {release.Version} installer…");
-		// The installer shows its own window, closes nothing by force, and restarts the launcher when done.
-		Process.Start(new ProcessStartInfo(path, $"/DIR=\"{Paths.ExeDir}\"") { UseShellExecute = true });
+		if (release.SetupSize <= 0 || release.SetupSize > int.MaxValue)
+			throw new InvalidDataException("Invalid installer size.");
 	}
 
-	static string Sha256Of(string path)
+	/** Downloads and verifies the installer, starts it, then the caller exits. **/
+	public static async Task DownloadAndRunSetupAsync(ReleaseInfo release, IProgress<string> progress)
+	{
+		ValidateInstaller(release);
+		if (CannotUpdateReason() is { } reason) throw new InvalidOperationException(reason);
+		var folder = Path.Combine(Paths.DataDir, "updates", Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(folder);
+		var path = Path.Combine(folder, release.SetupName);
+		try
+		{
+			progress.Report($"Downloading {release.Version}…");
+			using (var response = await Http.GetAsync(release.SetupUrl, HttpCompletionOption.ResponseHeadersRead))
+			{
+				response.EnsureSuccessStatusCode();
+				using var source = await response.Content.ReadAsStreamAsync();
+				using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+				await CopyInstallerAsync(source, file, release.SetupSize);
+			}
+			progress.Report("Verifying…");
+			// Deny writes and replacement between verifying the file and starting it.
+			using var verified = File.OpenRead(path);
+			VerifyInstaller(verified, release);
+			progress.Report($"Starting the {release.Version} installer…");
+			Process.Start(new ProcessStartInfo(path, $"/DIR=\"{Paths.ExeDir}\"") { UseShellExecute = false })?.Dispose();
+		}
+		catch
+		{
+			try { File.Delete(path); Directory.Delete(folder); }
+			catch (Exception e) { Log.Write("Update cleanup: " + e.Message); }
+			throw;
+		}
+	}
+
+	internal static async Task CopyInstallerAsync(Stream source, Stream file, long remaining)
+	{
+		var buffer = new byte[81920];
+		int read;
+		while ((read = await source.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) != 0)
+		{
+			if (read > remaining) throw new InvalidDataException("The download is too large");
+			await file.WriteAsync(buffer, 0, read).ConfigureAwait(false);
+			remaining -= read;
+		}
+		if (remaining != 0) throw new InvalidDataException("The download is incomplete");
+	}
+
+	internal static void VerifyInstaller(Stream file, ReleaseInfo release)
 	{
 		using var sha = SHA256.Create();
-		using var file = File.OpenRead(path);
-		return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+		if (file.Length != release.SetupSize || !string.Equals(BitConverter.ToString(sha.ComputeHash(file)).Replace("-", ""), release.Sha256, StringComparison.OrdinalIgnoreCase))
+			throw new InvalidDataException("The download doesn't match its published size and SHA-256 digest");
 	}
 }

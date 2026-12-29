@@ -104,7 +104,7 @@ class PokerHost {
 			case Roster(_, peers):
 				syncPeers(peers);
 			case Message(from, body):
-				if (body != null) handle(from, body);
+				if (isMessage(body)) handle(from, body);
 			case Closed(_):
 		}
 	}
@@ -335,7 +335,7 @@ class PokerHost {
 				playerLeft(seat);
 				afterSeating();
 			case "seed":
-				if (stage == Seeding && body.hand == hand && Fairness.validSeed(body.seed) && !guestSeeds.exists(seat)) {
+				if (stage == Seeding && seats[seat].stack > 0 && body.hand == hand && Fairness.validSeed(body.seed) && !guestSeeds.exists(seat)) {
 					guestSeeds.set(seat, body.seed);
 					if (seedsIn()) start();
 				}
@@ -347,9 +347,10 @@ class PokerHost {
 			case "rebuy":
 				rebuy(seat);
 			case "audit":
-				if (body.hand == hand) {
-					checks.set(seat, body.ok == true ? "ok" : Std.string(body.reason));
-					if (body.ok != true) note = '${seats[seat].name}\'s check of hand $hand FAILED: ${body.reason}';
+				if (stage == HandOver && seats[seat].dealtIn && body.hand == hand && !checks.exists(seat) && (body.ok is Bool)) {
+					var reason = (body.reason is String) ? (body.reason : String).substr(0, 240) : "No reason given";
+					checks.set(seat, body.ok ? "ok" : reason);
+					if (!body.ok) note = '${seats[seat].name}\'s check of hand $hand FAILED: $reason';
 					broadcast();
 				}
 			default:

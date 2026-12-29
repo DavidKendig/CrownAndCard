@@ -18,6 +18,17 @@ static class Program
 	[STAThread]
 	static int Main(string[] args)
 	{
+		try { return Run(args); }
+		catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
+		{
+			Log.Write("Launcher startup failed: " + e);
+			Console.Error.WriteLine("The launcher couldn't start. " + e.Message);
+			return 1;
+		}
+	}
+
+	static int Run(string[] args)
+	{
 		Paths.Ensure();
 		if (Array.IndexOf(args, "--check-audio") >= 0)
 			return CheckAudio();

@@ -16,6 +16,8 @@ class Entropy {
 	public static var isStrong(default, null) = true;
 
 	public static function bytes(count:Int):Bytes {
+		if (count == 0) return Bytes.alloc(0);
+		if (count < 0) throw "Negative random byte count";
 		#if js
 		var data = new js.lib.Uint8Array(count);
 		js.Syntax.code("globalThis.crypto.getRandomValues({0})", data);
@@ -23,9 +25,7 @@ class Entropy {
 		#elseif sys
 		var strong = fromSystem(count);
 		if (strong != null) return strong;
-		// TODO(hl): call BCryptGenRandom through a small HashLink native
-		// extension. Until then, Windows builds use this weak fallback and
-		// report isStrong = false.
+		// A standalone development runtime may be missing the Windows bridge.
 		isStrong = false;
 		return fallback(count);
 		#else
@@ -34,9 +34,20 @@ class Entropy {
 	}
 
 	#if sys
-	/** Linux and macOS hand out random bytes as a file. Windows has no such file, and HashLink no call for its own source. **/
+	#if (hl && !hlc)
+	@:hlNative("?cc_entropy", "fill") static function fill(bytes:hl.Bytes, count:Int):Int return 0;
+	#end
+
 	static function fromSystem(count:Int):Null<Bytes> {
-		if (Sys.systemName() == "Windows") return null;
+		if (Sys.systemName() == "Windows") {
+			#if (hl && !hlc)
+			if (hl.Api.isPrimLoaded(fill)) {
+				var out = Bytes.alloc(count);
+				if (fill(out.getData(), out.length) == 1) return out;
+			}
+			#end
+			return null;
+		}
 		try {
 			var file = sys.io.File.read("/dev/urandom");
 			var out = try file.read(count) catch (_:Dynamic) null;

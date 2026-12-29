@@ -236,6 +236,7 @@ sealed class LauncherWindow : Window
 
 	async System.Threading.Tasks.Task InstallUpdate(ReleaseInfo release)
 	{
+		if (updating) return;
 		if (session != null)
 		{
 			SetUpdateStatus($"Finish playing first, then install {release.Version}", () => _ = InstallUpdate(release));
@@ -331,7 +332,14 @@ sealed class LauncherWindow : Window
 			UpdateMapButton();
 		}
 		menu.Items.Add(Item("Dodriec Manor (the game's map)", settings.Map.Length == 0, () => Choose("")));
-		var custom = maps.List();
+		List<string> custom;
+		try { custom = maps.List(); }
+		catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+		{
+			Log.Write("Couldn't list maps: " + e.Message);
+			menu.Items.Add(new MenuItem { Header = "Can't read the maps folder", IsEnabled = false });
+			custom = [];
+		}
 		if (custom.Count > 0)
 			menu.Items.Add(new Separator());
 		foreach (var name in custom)
@@ -347,8 +355,15 @@ sealed class LauncherWindow : Window
 		var folder = new MenuItem { Header = "Open the maps folder" };
 		folder.Click += (_, _) =>
 		{
-			System.IO.Directory.CreateDirectory(maps.Folder);
-			MacPlatform.OpenFolder(maps.Folder);
+			try
+			{
+				System.IO.Directory.CreateDirectory(maps.Folder);
+				MacPlatform.OpenFolder(maps.Folder);
+			}
+			catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+			{
+				_ = Dialog.Show(this, $"Couldn't open the maps folder.\n\n{e.Message}", Dialog.Kind.Warning);
+			}
 		};
 		menu.Items.Add(folder);
 		menu.ShowAt(mapButton);
@@ -357,7 +372,7 @@ sealed class LauncherWindow : Window
 	void UpdateMapButton()
 	{
 		// A chosen map that's since been deleted falls back to the manor.
-		if (settings.Map.Length > 0 && maps.Read(settings.Map) == null)
+		if (settings.Map.Length > 0 && !maps.Exists(settings.Map))
 		{
 			settings.Map = "";
 			settings.Save();
@@ -406,7 +421,7 @@ sealed class LauncherWindow : Window
 	/** Haxen's "Play test": start the game on that map (on the UI thread). **/
 	string? StartPlaytest(string name)
 	{
-		if (session != null)
+		if (session != null || updating)
 			return "busy";
 		DetectGame();
 		if (plan == null)
@@ -417,6 +432,7 @@ sealed class LauncherWindow : Window
 
 	void Play(string? mapOverride = null, bool walkthrough = false)
 	{
+		if (updating) return;
 		DetectGame();
 		UpdateMapButton();
 		if (plan == null || session != null)
@@ -476,8 +492,7 @@ sealed class LauncherWindow : Window
 		session = null;
 		minimizePending = false;
 		// A multiplayer session belongs to the game that started it.
-		server.Net?.Dispose();
-		server.Net = null;
+		server.EndMultiplayer();
 		play.Content = "PLAY";
 		DetectGame();
 		UpdateMusic();
@@ -515,7 +530,6 @@ sealed class LauncherWindow : Window
 	{
 		closing = true;
 		session?.LauncherClosing();
-		server.Net?.Dispose();
 		ticker.Stop();
 		padTimer.Stop();
 		music?.Dispose();

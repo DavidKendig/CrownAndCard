@@ -879,7 +879,7 @@ interface IRng {
 
 - A small `Entropy` abstraction per target:
   - **JS:** `crypto.getRandomValues`.
-  - **HashLink native:** a tiny native extension calling `BCryptGenRandom` (Windows), `getrandom` (Linux) or `SecRandomCopyBytes` (macOS). *Not built yet for Windows: until then native Windows builds seed from the clocks, the launcher's one-time address, memory addresses and timing noise, and `Entropy.isStrong` is false. Linux and macOS builds read the system's own random bytes from `/dev/urandom` (not yet run on those systems).*
+  - **HashLink native** uses `BCryptGenRandom` through `cc_entropy.hdll` on Windows and reads `/dev/urandom` on Linux and macOS. The Windows launcher build produces the library and the package check requires it. If the system source is unavailable, the game logs a warning, sets `Entropy.isStrong` to false and falls back to clock and timing noise.
 - New profiles get a fresh 256-bit master key. Seeds are logged in debug builds for bug reproduction.
 
 ### 7.7 Outcome First, Animation Second
