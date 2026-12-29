@@ -450,7 +450,7 @@ class MapData {
 		}
 	}
 
-	/** Sums of heights without the last digits' noise. (Not `Math.round`: its whole numbers end at 2147 m in the native game.) **/
+	/** Sums of heights without the last digits' noise. (Not `Math.round`: its whole numbers end at 2147 m in the game.) **/
 	static inline function clean(z:Float):Float return Math.fround(z * 1e6) / 1e6;
 
 	/** A key no room has yet: a letter or digit if there's one left. **/

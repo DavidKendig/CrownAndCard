@@ -1,6 +1,6 @@
-# Haxen, the map editor (browser). Output goes next to web/haxen.html.
+# Haxen, the map editor. It's a web page; the game itself isn't (build-hl.hxml).
 #   haxe haxen.hxml
-# Then serve web/ and open haxen.html (the launcher's Haxen button does this for you).
+# Output goes next to web/haxen.html. The launcher's Haxen button opens it.
 -cp src
 -main haxen.Haxen
 -resource res/maps/manor.json@manor

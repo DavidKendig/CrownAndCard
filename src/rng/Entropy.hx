@@ -18,7 +18,7 @@ class Entropy {
 	public static function bytes(count:Int):Bytes {
 		if (count == 0) return Bytes.alloc(0);
 		if (count < 0) throw "Negative random byte count";
-		#if js
+		#if js // the unit tests under Node
 		var data = new js.lib.Uint8Array(count);
 		js.Syntax.code("globalThis.crypto.getRandomValues({0})", data);
 		return Bytes.ofData(data.buffer);

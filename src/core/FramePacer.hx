@@ -2,11 +2,11 @@
 package core;
 
 /**
-	Paces the native window at the display's refresh rate, in place of the
+	Paces the game at the display's refresh rate, in place of the
 	driver's vsync. OpenGL vsync can pace far below the display: on an AMD
 	Radeon 780M at 165 Hz it held the game to 1/6 of that (27 fps) while the
-	frames themselves took about 1 ms. Windowed play is composited by Windows,
-	so it doesn't tear without vsync.
+	frames themselves took about 1 ms. Borderless fullscreen is composited by
+	Windows, so it doesn't tear without vsync.
 
 	It sleeps for most of the wait and spins the last moment, since a sleep
 	usually runs half a millisecond over (measured on Windows 11). A frame

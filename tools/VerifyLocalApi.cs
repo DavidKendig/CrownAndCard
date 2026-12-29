@@ -4,56 +4,36 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Threading;
 using CrownAndCard.Launcher;
 
-/** Checks the launcher's local API: the Guest Register (saves) and custom maps (Haxen). */
+/** Checks how the launcher finds the game, and its local API: custom maps (Haxen), settings and multiplayer. */
 static class VerifyLocalApi
 {
 	static void Main(string[] args)
 	{
-		var path=Path.Combine(Path.GetFullPath(args[0]), "register-test-"+Guid.NewGuid().ToString("N")+".json");
-		var store=new GuestRegisterStore(path);
-		if(store.Read()!="null") throw new Exception("New page was not empty");
-		const string first="{\"version\":1,\"checkIns\":1,\"rooms\":[\"Entrance Hall\"]}";
-		const string second="{\"version\":1,\"checkIns\":2,\"rooms\":[\"Entrance Hall\",\"Rotunda\"],\"sovereigns\":1185,\"marker\":0}";
-		store.Write(first);
-		var reopened=new GuestRegisterStore(path);
-		if(reopened.Read()!=first) throw new Exception("Save did not survive reopening");
-		reopened.Write(second);
-		if(reopened.Read()!=second || File.ReadAllText(path+".bak")!=first) throw new Exception("Atomic replacement/backup failed");
-		foreach(var invalid in new[]{"null","{}","[]","{\"version\":2,\"checkIns\":0,\"rooms\":[]}","{\"version\":1,\"checkIns\":1,\"rooms\":[4]}","{\"version\":1,\"checkIns\":1,\"rooms\":[],\"sovereigns\":-1}"})
+		if (args.Any(a => a.StartsWith("--telemetry=")))
 		{
-			bool rejected=false;
-			try { reopened.Write(invalid); } catch(ArgumentException) { rejected=true; }
-			if(!rejected || reopened.Read()!=second) throw new Exception("Invalid save replaced good checkpoint");
+			// Stand in for a game that died before sending any telemetry.
+			for (var i = 0; i < 100; i++) Console.WriteLine("loading " + i);
+			Console.WriteLine("12:30:00.111 ERROR [uncaught] Out of texture memory");
+			Console.Write("    at last frame");
+			Console.Error.Write("Fatal error at shutdown");
+			Environment.Exit(3);
+			return;
 		}
-		Console.WriteLine("Guest Register: persistence across instances, atomic replacement, backup and invalid-page preservation PASS");
-		// Start on two different random ports: the page must survive a launcher restart.
-		string oldOrigin;
-		using(var server=new LocalServer(reopened))
-		using(var client=new WebClient())
+		Paths.Ensure();
+		if (args[0] == "--native-reports")
 		{
-			oldOrigin=server.BaseUrl;
-			if(client.DownloadString(server.ApiUrl+"/save")!=second) throw new Exception("HTTP load failed");
-			client.Headers[HttpRequestHeader.ContentType]="application/json";
-			client.UploadString(server.ApiUrl+"/save","POST",first);
-			if(reopened.Read()!=first) throw new Exception("HTTP save acknowledged without persisting");
-			try { client.DownloadString("http://127.0.0.1:"+server.Port+"/api/save"); throw new Exception("Missing token accepted"); }
-			catch(WebException e) { if(((HttpWebResponse)e.Response!).StatusCode!=HttpStatusCode.NotFound) throw; }
+			VerifyReports(new GamePlan { Path = args[1], Bytecode = args[2], DeveloperWindow = true }, true);
+			return;
 		}
-		using(var server=new LocalServer(new GuestRegisterStore(path)))
-		using(var client=new WebClient())
-		{
-			if(server.BaseUrl==oldOrigin || client.DownloadString(server.ApiUrl+"/save")!=first) throw new Exception("Restart lost save");
-		}
-		Console.WriteLine("Local save API: GET/POST, token isolation and persistence across server restarts PASS");
 		var root = Path.Combine(Path.GetFullPath(args[0]), "run-" + Guid.NewGuid().ToString("N"));
-		Directory.CreateDirectory(root);
-		if (!GameLocator.CandidateDirs("").SequenceEqual(new[] { Paths.ExeDir, Path.Combine(Paths.ExeDir, "game") }))
-			throw new Exception("Automatic game discovery escaped the installation directory");
+		VerifyLocator(root);
 		VerifyInstaller();
-		VerifyMaps(root, path);
+		VerifyMaps(root);
 		VerifyLogLimits(root);
+		VerifyReports(new GamePlan { Path = System.Reflection.Assembly.GetExecutingAssembly().Location }, false);
 	}
 
 	static void VerifyLogLimits(string root)
@@ -124,15 +104,88 @@ static class VerifyLocalApi
 		Console.WriteLine("Installer: release identity, size limits and digest verification PASS");
 	}
 
+	/** Use the same launch, capture, list, details and saved-log paths as PLAY and Reports. **/
+	static void VerifyReports(GamePlan plan, bool realGame)
+	{
+		using var server = new LocalServer(new MapStore(Paths.MapsDir));
+		using var done = new ManualResetEventSlim();
+		var game = GameSession.Start(plan, new LauncherSettings(), server);
+		game.Ended += _ => done.Set();
+		if (!done.Wait(TimeSpan.FromSeconds(120))) throw new Exception("Session didn't end");
+		var dir = game.Recorder.Dir;
+		var row = SessionRecorder.ListAll().Single(s => s.Dir == dir);
+		var report = SessionRecorder.BuildReport(dir);
+		var saved = GameLogParser.Load(dir);
+		if (report.Contains(server.ApiUrl)) throw new Exception("Private local API address in Reports");
+		if (saved.Last().Source != LogSource.Launcher || !saved.Last().Message.Contains("Session ended"))
+			throw new Exception("The session closed before the last lines arrived");
+		if (realGame)
+		{
+			if (row.Status != "errors" || row.Errors != 1 || row.LastRoom.Length == 0 || game.Recorder.Heartbeats == 0
+				|| !report.Contains("Test error (F10") || !report.Contains("windowed") || !report.Contains("Session ended")
+				|| !saved.Any(e => e.Level == LogLevel.Error && e.Continuation)
+				|| !File.ReadAllText(Path.Combine(dir, "events.jsonl")).Contains("Test error (F10"))
+				throw new Exception("Missing or duplicate native error, state or stack in Reports:\n" + report);
+			Console.WriteLine("Native game: F10, stack, local event, heartbeat, one error in Reports PASS");
+		}
+		else
+		{
+			if (row.Status != "crashed" || row.Errors != 2 || !report.Contains("Out of texture memory")
+				|| !report.Contains("at last frame") || !report.Contains("Fatal error at shutdown") || !report.Contains("exit code 3"))
+				throw new Exception("Lost output at process exit:\n" + report);
+			Console.WriteLine("Crash: final stdout and stderr without newlines, stack, exit code and Reports PASS");
+		}
+	}
+
+	/** The game is the native one or none: pages of an older version's web build in the folder don't count. **/
+	static void VerifyLocator(string root)
+	{
+		string Put(string file)
+		{
+			var path = Path.Combine(root, file);
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+			File.WriteAllText(path, "test " + file);
+			return path;
+		}
+		Put(@"web\index.html");
+		Put(@"web\game.js");
+		if (!GameLocator.CandidateDirs("").SequenceEqual(new[] { Paths.ExeDir, Path.Combine(Paths.ExeDir, "game") }))
+			throw new Exception("Automatic game discovery escaped the installation directory");
+		if (GameLocator.Find(root) != null) throw new Exception("Took the old web build for the game");
+		var haxen = Put(@"web\haxen.html");
+		if (GameLocator.FindHaxen(root) != null) throw new Exception("Incomplete Haxen installation accepted");
+		Put(@"web\haxen.js");
+		if (GameLocator.FindHaxen(root) != Path.GetDirectoryName(haxen)) throw new Exception("Haxen not found");
+		var game = Put(@"native\game.hl");
+		var hl = Put(@"native\hl.exe");
+		if (GameLocator.Find(root) is not { } plan || plan.Path != hl || plan.Bytecode != game || plan.Describe() != game) throw new Exception("The game not found");
+		if (GameLocator.FindDeveloper(root) != null) throw new Exception("Player build used as a developer build");
+		var dev = Put(@"bin\dev\game.hl");
+		if (GameLocator.FindDeveloper(root) is not { DeveloperWindow: true } test || test.Bytecode != dev || GameLocator.Find(root)?.Bytecode != game)
+			throw new Exception("Developer and player builds mixed up");
+		Console.WriteLine("Finding the game: the native game and Haxen, not an old web build PASS");
+
+		using var server = new LocalServer(new MapStore(Path.Combine(root, "maps")));
+		using var client = new WebClient();
+		if (Status(() => client.DownloadString(server.BaseUrl + "haxen.html")) != 404) throw new Exception("Served a page before Haxen was opened");
+		server.WebRoot = Path.GetDirectoryName(haxen);
+		if (client.DownloadString(server.BaseUrl + "haxen.html") != File.ReadAllText(haxen)) throw new Exception("Haxen's page not served");
+		foreach (var gone in new[] { "", "index.html", "game.js", "api/pad", "api/save", "nothing.html" })
+			if (Status(() => client.DownloadString(server.BaseUrl + gone)) != 404) throw new Exception("Still answered: " + gone);
+		if (Status(() => client.DownloadString(server.BaseUrl + "x%2F..%2F..%2Fnative%2Fgame.hl")) != 403) throw new Exception("Served a file outside Haxen's folder");
+		if (Status(() => client.DownloadString("http://127.0.0.1:" + server.Port + "/haxen.html")) != 404) throw new Exception("Served a page without the token");
+		Console.WriteLine("Haxen's page: served once opened, with the token, nothing outside its folder PASS");
+	}
+
 	static int Status(Action call)
 	{
 		try { call(); return 200; }
 		catch (WebException e) { return (int)((HttpWebResponse)e.Response!).StatusCode; }
 	}
 
-	static void VerifyMaps(string root, string registerPath)
+	static void VerifyMaps(string root)
 	{
-		var maps = new MapStore(Path.Combine(root, "maps-" + Guid.NewGuid().ToString("N")));
+		var maps = new MapStore(Path.Combine(root, "maps"));
 		if (maps.List().Count != 0) throw new Exception("Expected a fresh maps folder");
 		File.WriteAllText(maps.Folder, "folder unavailable");
 		try
@@ -164,7 +217,7 @@ static class VerifyLocalApi
 		}
 		Console.WriteLine("Map store: round trip, every map format, name rules and rejecting non-maps PASS");
 
-		using var server = new LocalServer(new GuestRegisterStore(registerPath), maps);
+		using var server = new LocalServer(maps);
 		using var client = new WebClient();
 		string? requested = null;
 		server.PlaytestRequested = name => { requested = name; return null; };
@@ -196,47 +249,31 @@ static class VerifyLocalApi
 		Dictionary<string, object>? posted = null;
 		server.SettingsPosted = d => posted = d;
 		client.Headers[HttpRequestHeader.ContentType] = "application/json";
-		if (Status(() => client.UploadString(api + "/settings", "POST", "{\"fov\":\"100\",\"fullscreen\":\"0\",\"mouseSensitivity\":\"900\"}")) != 200 || posted == null)
+		if (Status(() => client.UploadString(api + "/settings", "POST", "{\"fov\":\"100\",\"showFps\":\"0\",\"mouseSensitivity\":\"900\"}")) != 200 || posted == null)
 			throw new Exception("Game settings not delivered");
 		var applied = new LauncherSettings();
 		applied.ReadGameOptions(posted);
 		applied.Clamp();
-		if (applied.Fov != 100 || applied.Fullscreen || applied.MouseSensitivity != 300 || applied.HeadBob != 100)
+		if (applied.Fov != 100 || applied.ShowFps || applied.MouseSensitivity != 300 || applied.HeadBob != 100)
 			throw new Exception("Game settings not applied (or not clamped)");
-		// Settings saved before the native window: what they lack keeps its default, and what they have stays.
+		// Settings of an older launcher: what they lack keeps its default, what they have stays, and the window's size is gone.
 		var older = new LauncherSettings();
-		older.ReadGameOptions(Json.Parse("{\"fullscreen\":\"0\",\"windowWidth\":\"1600\",\"windowHeight\":\"900\",\"scaling\":\"fit\",\"fov\":\"80\",\"showFps\":\"0\"}"));
+		older.ReadGameOptions(Json.Parse("{\"fullscreen\":\"0\",\"windowWidth\":\"1600\",\"windowHeight\":\"900\",\"scaling\":\"fit\",\"gameWindow\":\"browser\",\"fov\":\"80\",\"showFps\":\"0\"}"));
 		older.Clamp();
-		if (older.Fullscreen || older.WindowWidth != 1600 || older.Scaling != "fit" || older.Fov != 80 || older.ShowFps || older.RenderHeight != 480 || older.MouseSensitivity != 100 || !older.PreferNative)
+		if (older.Fov != 80 || older.ShowFps || older.RenderHeight != 480 || older.MouseSensitivity != 100)
 			throw new Exception("Settings of an older launcher misread");
+		foreach (var gone in new[] { "fullscreen", "windowWidth", "windowHeight", "scaling", "gameWindow" })
+			if (older.ToReport().ContainsKey(gone)) throw new Exception("Still passed on to the game: " + gone);
 		client.Headers[HttpRequestHeader.ContentType] = "application/json";
 		if (Status(() => client.UploadString(api + "/settings", "POST", "not json")) != 400) throw new Exception("Bad settings body not refused");
 		if (Status(() => client.DownloadString(api + "/settings")) != 405) throw new Exception("GET of settings not refused");
 		Console.WriteLine("Game settings API: menu changes reach the launcher, clamped; older settings kept; bad bodies refused PASS");
 
-		// The controller stream: an event-stream that starts with the current pad state.
-		using (var tcp = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port))
-		{
-			var net = tcp.GetStream();
-			net.ReadTimeout = 5000;
-			var request = System.Text.Encoding.ASCII.GetBytes($"GET {server.BasePath}api/pad HTTP/1.1{Crlf}Host: 127.0.0.1:{server.Port}{Crlf}{Crlf}");
-			net.Write(request, 0, request.Length);
-			var buffer = new byte[4096];
-			var text = "";
-			while (!text.Contains("data: {"))
-			{
-				int n = net.Read(buffer, 0, buffer.Length);
-				if (n <= 0) break;
-				text += System.Text.Encoding.ASCII.GetString(buffer, 0, n);
-			}
-			if (!text.Contains("text/event-stream") || !text.Contains("data: {\"c\":")) throw new Exception("Pad stream didn't start: " + text);
-			Console.WriteLine("Pad stream: event-stream of controller state (" + (text.Contains("\"c\":1") ? "controller connected" : "no controller") + ") PASS");
-		}
-		VerifyNet(registerPath, maps);
+		VerifyNet(maps);
 	}
 
 	/** Multiplayer (§13.13): join codes, the host/guest handshake, and relaying through each launcher's local API. **/
-	static void VerifyNet(string registerPath, MapStore maps)
+	static void VerifyNet(MapStore maps)
 	{
 		var address = IPAddress.Parse("192.168.1.23");
 		var code = JoinCode.Encode(address, 47724, 0xDEADBEEF);
@@ -257,9 +294,9 @@ static class VerifyLocalApi
 		if (bea.You != 1 || cy.You != 2 || host.Peers[2].Name != "Bea 2") throw new Exception("Ids or names wrong");
 		Console.WriteLine("Sessions: key and build checks, ids, unique names PASS");
 
-		using var hostServer = new LocalServer(new GuestRegisterStore(registerPath), maps) { Net = host };
-		using var beaServer = new LocalServer(new GuestRegisterStore(registerPath), maps) { Net = bea };
-		using var cyServer = new LocalServer(new GuestRegisterStore(registerPath), maps) { Net = cy };
+		using var hostServer = new LocalServer(maps) { Net = host };
+		using var beaServer = new LocalServer(maps) { Net = bea };
+		using var cyServer = new LocalServer(maps) { Net = cy };
 		using var hostEvents = new EventReader(hostServer);
 		using var beaEvents = new EventReader(beaServer);
 		using var cyEvents = new EventReader(cyServer);
@@ -308,8 +345,8 @@ static class VerifyLocalApi
 		Console.WriteLine("Simultaneous joins: valid welcome, distinct ids, full roster and player limit PASS");
 
 		// The game starts sessions itself, from the Private Party table, through the local API.
-		using var a = new LocalServer(new GuestRegisterStore(registerPath), maps) { StartHost = _ => NetSession.Host("Ada", "test-build", 0, IPAddress.Loopback) };
-		using var b = new LocalServer(new GuestRegisterStore(registerPath), maps) { StartJoin = c => NetSession.Join(c, "Bea", "test-build") };
+		using var a = new LocalServer(maps) { StartHost = _ => NetSession.Host("Ada", "test-build", 0, IPAddress.Loopback) };
+		using var b = new LocalServer(maps) { StartJoin = c => NetSession.Join(c, "Bea", "test-build") };
 		using var web = new WebClient();
 		if (!web.DownloadString(a.ApiUrl + "/net/state").Contains("\"state\":\"none\"")) throw new Exception("State before hosting");
 		if (Status(() => Post(web, a.ApiUrl + "/net/host", "{\"address\":\"not an address\"}")) != 400) throw new Exception("Bad address not refused");

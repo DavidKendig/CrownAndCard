@@ -34,14 +34,7 @@ class SessionControl {
 			if (status >= 200 && status < 300) done(null, data);
 			else done(data != null && data.error != null ? Std.string(data.error) : status == 0 ? "The launcher didn't answer." : 'The launcher refused ($status).', data);
 		};
-		#if js
-		var init:Dynamic = {method: method, keepalive: action == "leave"};
-		if (body != null) {
-			init.body = haxe.Json.stringify(body);
-			init.headers = {"Content-Type": "application/json"};
-		}
-		js.Syntax.code("fetch({0}, {1}).then(function(r) { return r.text().then(function(t) { {2}(r.status, t); }); }).catch(function() { {2}(0, ''); })", url, init, finish);
-		#elseif sys
+		#if sys
 		core.LocalHttp.request(method, url, body == null ? null : haxe.Json.stringify(body), finish);
 		#else
 		done("Multiplayer isn't available on this platform.", null);

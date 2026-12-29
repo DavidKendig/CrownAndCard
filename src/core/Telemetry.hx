@@ -85,65 +85,25 @@ class Telemetry {
 	function post(path:String, data:Dynamic, finalMessage = false):Void {
 		var body = Json.stringify(data);
 		var url = endpoint + path;
-		#if js
-		if (finalMessage) {
-			// sendBeacon still delivers while the page is closing.
-			js.Syntax.code("navigator.sendBeacon({0}, {1})", url, body);
-		} else {
-			js.Syntax.code("fetch({0}, {method: 'POST', body: {1}, keepalive: true, headers: {'Content-Type': 'application/json'}}).catch(function() {})", url, body);
-		}
-		#elseif sys
-		// Native builds post from a worker thread so a slow launcher never stalls a frame;
+		// Posted from a worker thread, so a slow launcher never stalls a frame;
 		// the last word waits, so it lands before the process exits.
 		if (finalMessage) LocalHttp.requestNow("POST", url, body);
 		else LocalHttp.request("POST", url, body);
-		#end
 	}
 
 	function installErrorHooks():Void {
-		// Errors the game logs, and on native builds uncaught ones (GameLog traps them).
+		// Errors the game logs, and uncaught ones (GameLog traps them).
 		GameLog.onError = (message, stack) -> event("error", message, stack);
-		#if js
-		var window = js.Browser.window;
-		window.addEventListener("error", (e:Dynamic) -> {
-			var stack:String = e.error != null ? Std.string(e.error.stack) : null;
-			event("error", Std.string(e.message), stack, {source: e.filename, line: e.lineno, column: e.colno});
-		});
-		window.addEventListener("unhandledrejection", (e:Dynamic) -> {
-			var reason:Dynamic = e.reason;
-			var stack:String = reason != null && reason.stack != null ? Std.string(reason.stack) : null;
-			event("error", "Unhandled promise rejection: " + Std.string(reason), stack);
-		});
-		window.addEventListener("pagehide", (_) -> event("quit", "Page closed"));
-		#end
 	}
 
 	static function platform():Dynamic {
-		#if js
-		return {
-			target: "web",
-			userAgent: js.Browser.navigator.userAgent,
-			devicePixelRatio: js.Browser.window.devicePixelRatio,
-			screen: '${js.Browser.window.screen.width}x${js.Browser.window.screen.height}',
-			gpu: js.Syntax.code("(function() {
-				try {
-					var gl = document.createElement('canvas').getContext('webgl');
-					var ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
-					return ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) + ' / ' + gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
-				} catch (e) { return 'unknown'; }
-			})()"),
-		};
-		#elseif sys
 		var engine = h3d.Engine.getCurrent();
 		var window = hxd.Window.getInstance();
 		return {
-			target: #if hl "native (HashLink)" #else "native" #end,
+			target: "native (HashLink)",
 			system: Sys.systemName(),
 			gpu: engine == null ? "unknown" : engine.driver.getDriverName(true),
 			window: '${window.width}x${window.height}',
 		};
-		#else
-		return {target: "unknown"};
-		#end
 	}
 }

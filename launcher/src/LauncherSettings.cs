@@ -12,10 +12,6 @@ namespace CrownAndCard.Launcher;
 sealed class LauncherSettings
 {
 	// Graphics
-	public bool Fullscreen = true;
-	public int WindowWidth = 1280;
-	public int WindowHeight = 720;
-	public string Scaling = "integer"; // integer | fit
 	public int RenderHeight = 480; // lines everything renders at: 480 | 720 (the game's render.Resolution)
 	public int Fov = 90; // horizontal degrees at 16:9
 	public int HeadBob = 100; // percent
@@ -38,22 +34,13 @@ sealed class LauncherSettings
 	public string GamePath = ""; // optional override; empty = auto-detect
 	public string Map = ""; // a custom Haxen map; empty = Dodriec Manor
 	public string PlayerName = DefaultName(); // shown at multiplayer tables
-	public string GameWindow = "native"; // native (its own window, SDL controllers) | browser (the web build)
 	public bool ShowGameLog = true; // open the game log window beside the game
-
-	public bool PreferNative => GameWindow != "browser";
-
-	public static readonly (int W, int H)[] WindowSizes = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440)];
 
 	/** The options handed to the game, in the game's own key names. **/
 	public List<KeyValuePair<string, string>> GameOptions()
 	{
 		List<KeyValuePair<string, string>> options =
 		[
-		new("fullscreen", Bool(Fullscreen)),
-		new("windowWidth", WindowWidth.ToString()),
-		new("windowHeight", WindowHeight.ToString()),
-		new("scaling", Scaling),
 		new("renderHeight", RenderHeight.ToString()),
 		new("fov", Fov.ToString()),
 		new("headBob", HeadBob.ToString()),
@@ -95,7 +82,6 @@ sealed class LauncherSettings
 			s.GamePath = Json.Str(d, "gamePath") ?? s.GamePath;
 			s.Map = Json.Str(d, "map") ?? s.Map;
 			s.PlayerName = Json.Str(d, "playerName") ?? s.PlayerName;
-			s.GameWindow = Json.Str(d, "gameWindow") ?? s.GameWindow;
 			s.ShowGameLog = ReadBool(d, "showGameLog", s.ShowGameLog);
 		}
 		catch (Exception e)
@@ -113,10 +99,6 @@ sealed class LauncherSettings
 	**/
 	public void ReadGameOptions(object? d)
 	{
-		Fullscreen = ReadBool(d, "fullscreen", Fullscreen);
-		WindowWidth = Json.Int(d, WindowWidth, "windowWidth");
-		WindowHeight = Json.Int(d, WindowHeight, "windowHeight");
-		Scaling = Json.Str(d, "scaling") ?? Scaling;
 		RenderHeight = Json.Int(d, RenderHeight, "renderHeight");
 		Fov = Json.Int(d, Fov, "fov");
 		HeadBob = Json.Int(d, HeadBob, "headBob");
@@ -141,7 +123,6 @@ sealed class LauncherSettings
 		d["gamePath"] = GamePath;
 		d["map"] = Map;
 		d["playerName"] = PlayerName;
-		d["gameWindow"] = GameWindow;
 		d["showGameLog"] = Bool(ShowGameLog);
 		try
 		{
@@ -156,9 +137,6 @@ sealed class LauncherSettings
 	/** Keeps every value inside the range the game accepts. **/
 	public void Clamp()
 	{
-		WindowWidth = Clamp(WindowWidth, 640, 7680);
-		WindowHeight = Clamp(WindowHeight, 360, 4320);
-		Scaling = Scaling == "fit" ? "fit" : "integer";
 		RenderHeight = RenderHeight >= 720 ? 720 : 480; // an old 360 becomes 480
 		Fov = Clamp(Fov, 70, 110);
 		HeadBob = Clamp(HeadBob, 0, 100);
@@ -170,7 +148,6 @@ sealed class LauncherSettings
 		VoiceVolume = Clamp(VoiceVolume, 0, 100);
 		if (string.IsNullOrWhiteSpace(NewsCategory))
 			NewsCategory = "all";
-		GameWindow = GameWindow == "browser" ? "browser" : "native";
 		if (!MapStore.ValidName(Map))
 			Map = "";
 		PlayerName = (PlayerName ?? "").Trim();

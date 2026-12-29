@@ -1,0 +1,14 @@
+# The game with checks in it that play it (tests/game). Not for release.
+#   python tests/game/game_checks.py
+# builds this and runs it.
+-cp src
+-cp tests/game
+-lib heaps
+-lib hlsdl
+-lib hlopenal
+-main GameChecks
+-D analyzer-optimize
+-D windowTitle=Crown & Card checks
+-D windowSize=1280x720
+-D devtools
+-hl bin/game-checks.hl

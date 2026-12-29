@@ -9,25 +9,15 @@ using System.Threading;
 namespace CrownAndCard.Launcher;
 
 /**
-	Starts the game with the player's settings, then watches it until it ends.
-
-	- Native builds get `--key=value` arguments and are tracked by process; their
-	  output (the game's log, GameLog.hx) is recorded line by line.
-	- The web build is served by LocalServer and opened as a Chrome app window,
-	  or Edge's without Chrome, in guest mode with its own data folder: guest
-	  windows can't sign in to an account or sync browsing data, and the
-	  separate folder makes the window its own process. Without either it opens
-	  in the default browser, and the session ends when the heartbeats stop.
+	Starts the game with the player's settings as `--key=value` arguments, then
+	watches its process until it ends. What it prints (the game's log,
+	GameLog.hx) is recorded line by line.
 **/
 sealed class GameSession
 {
 	const int HangSeconds = 20;
-	const int LostSeconds = 30;
-	const int NeverStartedSeconds = 60;
 
-	/** How long the game may load once its page has reported in: a slow PC needs a minute or two. **/
-	const int LoadingSeconds = 300;
-
+	/** How long the game may take to end after saying it's leaving. **/
 	const int QuitGraceSeconds = 8;
 
 	public SessionRecorder Recorder { get; }
@@ -62,48 +52,50 @@ sealed class GameSession
 	string? finalStatus;
 
 	readonly LocalServer server;
-	readonly GameKind kind;
 
 	/** A map to play instead of the one chosen in the launcher (Haxen's play test). **/
 	readonly string? mapOverride;
 	readonly bool walkthrough;
 
-	/** The process being watched. For the web build this can change once, when the browser hands off. **/
-	volatile Process? process;
+	/** Kept for as long as the session, so that its end isn't missed. **/
+	readonly Process process;
 	int endedFlag;
 	bool hangNoted;
 
-	/** The exit code of a native game that can't start on this PC (CANT_START in Main.hx). **/
+	/** The exit code of a game that can't start on this PC (CANT_START in Main.hx). **/
 	const int CantStart = 3;
 
 	int? endCode;
 
-	/** The native game ended before it was up and running, and nobody asked it to. **/
-	public bool NativeNeverStarted => kind == GameKind.Native && Recorder.QuitAt == null && (Recorder.Heartbeats == 0 || endCode == CantStart);
-
-	/** False when there's no process to watch, so the session is tracked by heartbeat alone. **/
-	volatile bool processTracked;
+	/** What to tell the player about a session that went wrong, with how it ended ("Crashed"). **/
+	public string Problem(string status)
+	{
+		const string report = "A report was saved; see the Reports tab.";
+		// Did it end before it was up and running, without being asked to?
+		if (Recorder.QuitAt != null || (Recorder.Heartbeats > 0 && endCode != CantStart))
+			return $"The last session ended with a problem ({status.ToLowerInvariant()}). {report}";
+		return "The game couldn't start on this PC." + (Recorder.LastLogError is { } why ? "\n\n" + why : "")
+			+ "\n\nUpdating the graphics driver often helps. " + report;
+	}
 
 	GameSession(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride, bool walkthrough)
 	{
 		this.server = server;
 		this.mapOverride = mapOverride;
 		this.walkthrough = walkthrough;
-		kind = plan.Kind;
 		// Start recording before the game starts, so its first reports aren't missed.
 		Recorder = SessionRecorder.Begin(plan, settings);
 		server.Posted += Recorder.OnPost;
-		Process? started;
 		try
 		{
 			// Windows only lets a new window take the front when the app in front
 			// (the launcher, just clicked) allows it. Without this the game window
-			// can open behind everything, playing its music unseen. The browser
-			// often relaunches itself, so the permission can't name one process.
+			// can open behind everything, playing its music unseen. The game's
+			// process doesn't exist yet, so the permission can't name it.
 #if !MACOS
 			AllowSetForegroundWindow(AnyProcess);
 #endif
-			started = plan.Kind == GameKind.Web ? StartWeb(plan, settings) : StartNative(plan, settings);
+			process = StartGame(plan, settings);
 		}
 		catch
 		{
@@ -111,38 +103,30 @@ sealed class GameSession
 			Recorder.End(null, "failed to start");
 			throw;
 		}
-		if (started != null)
-			Watch(started);
+		// Exited can fire before the async stdout/stderr readers deliver the final
+		// exception or even the first startup error. The untimed WaitForExit also
+		// waits for both readers, including a final line without a newline.
+		new Thread(WaitForGame) { IsBackground = true, Name = "Game output" }.Start();
 	}
 
-	void Watch(Process p)
+	void WaitForGame()
 	{
-		process = p;
-		processTracked = true;
-		p.EnableRaisingEvents = true;
-		p.Exited += (_, _) => OnProcessExited(p);
-		if (p.HasExited)
-			OnProcessExited(p);
-	}
-
-	void OnProcessExited(Process p)
-	{
-		if (p != process)
-			return;
-		var code = SafeExitCode(p);
-		// A browser whose page has been loading for a while didn't hand over: the player closed it.
-		var wasLoading = Recorder.LoadingAt is { } since && (DateTime.Now - since).TotalSeconds > 2;
-		if (kind == GameKind.Web && code == 0 && !wasLoading && (DateTime.Now - Recorder.StartedAt).TotalSeconds < 10)
+		int? code;
+		try
 		{
-			// Edge and Chrome often relaunch themselves: the process we started quits straight
-			// away and another one opens the window. Follow the game's heartbeats from here on.
-			// (The launcher deliberately doesn't scan or control other processes; antivirus
-			// behavior monitors treat that as suspicious.)
-			processTracked = false;
-			Recorder.Note("The browser relaunched itself; tracking the session by heartbeat.");
-			return;
+			process.WaitForExit();
+			code = process.ExitCode;
 		}
-		Finish(code, "game process exited");
+		catch (Exception e)
+		{
+			Recorder.Note("Could not read the game's exit code: " + e.Message, LogLevel.Warn);
+			code = null;
+		}
+		finally
+		{
+			process.Dispose();
+		}
+		Finish(code, code == null ? "lost contact with game process" : "game process exited");
 	}
 
 	public static GameSession Start(GamePlan plan, LauncherSettings settings, LocalServer server, string? mapOverride = null, bool walkthrough = false) =>
@@ -169,38 +153,11 @@ sealed class GameSession
 		return options;
 	}
 
-	Process? StartWeb(GamePlan plan, LauncherSettings s)
-	{
-		server.WebRoot = plan.Path;
-		var query = string.Join("&", Options(s).Select(kv => kv.Key + "=" + Uri.EscapeDataString(kv.Value)));
-		var url = $"{server.BaseUrl}index.html?{query}&telemetry={Uri.EscapeDataString(server.ApiUrl)}";
-		var browser = GameLocator.FindBrowser();
-		if (browser == null)
-		{
-			Recorder.SetLaunchCommand("default browser: " + url);
-			Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-			Recorder.Note("No Chrome or Edge found; opened the default browser. The session ends when heartbeats stop.");
-			return null;
-		}
-		var profile = Paths.BrowserProfileDir(browser);
-		Directory.CreateDirectory(profile);
-		var args = string.Join(" ",
-			$"--app=\"{url}\"",
-			$"--user-data-dir=\"{profile}\"",
-			"--guest",
-			$"--window-size={s.WindowWidth},{s.WindowHeight}",
-			"--no-first-run",
-			"--no-default-browser-check",
-			"--disable-background-mode",
-			"--autoplay-policy=no-user-gesture-required",
-			s.Fullscreen ? "--start-fullscreen" : "");
-		Recorder.SetLaunchCommand($"\"{browser}\" {args}");
-		return Process.Start(new ProcessStartInfo(browser, args) { UseShellExecute = false });
-	}
-
-	Process StartNative(GamePlan plan, LauncherSettings s)
+	Process StartGame(GamePlan plan, LauncherSettings s)
 	{
 		var options = Options(s).Select(kv => Quote($"--{kv.Key}={kv.Value}")).ToList();
+		if (plan.DeveloperWindow)
+			options.Add("--dev-windowed");
 		options.Add(Quote("--telemetry=" + server.ApiUrl));
 		if (plan.Bytecode != null)
 			options.Insert(0, Quote(plan.Bytecode));
@@ -222,7 +179,7 @@ sealed class GameSession
 		// ~/Library/Application Support/CrownAndCard.
 		psi.Environment["LOCALAPPDATA"] = Path.GetDirectoryName(Paths.DataDir);
 #endif
-		Recorder.SetLaunchCommand($"\"{psi.FileName}\" {psi.Arguments}");
+		Recorder.SetLaunchCommand($"\"{psi.FileName}\" " + psi.Arguments.Replace(server.ApiUrl, "[local launcher]"));
 		var p = Process.Start(psi) ?? throw new InvalidOperationException("The game didn't start");
 		p.OutputDataReceived += (_, e) => Recorder.OnOutput(e.Data);
 		p.ErrorDataReceived += (_, e) => Recorder.OnOutput(e.Data, stderr: true);
@@ -231,28 +188,21 @@ sealed class GameSession
 		return p;
 	}
 
-	/** Called about once a second on the UI thread: watches for hangs, lost contact and closed windows. **/
+	/** Called about once a second on the UI thread: watches for hangs. **/
 	public void Tick()
 	{
 		if (Recorder.Ended)
 			return;
 		var now = DateTime.Now;
-		var quitAt = Recorder.QuitAt;
-		if (quitAt != null && (now - quitAt.Value).TotalSeconds > QuitGraceSeconds && Recorder.LastContact <= quitAt.Value)
+		if (hangNoted)
+			return;
+		if (Recorder.QuitAt is { } quitAt && (now - quitAt).TotalSeconds > QuitGraceSeconds)
 		{
-			// The game page closed and nothing came back (a reload would have sent "start").
-			Finish(null, "game window closed");
+			hangNoted = true;
+			Recorder.Note("The game is taking longer than expected to close", LogLevel.Warn);
 			return;
 		}
-		if (!processTracked)
-		{
-			if (Recorder.Heartbeats > 0 && (now - Recorder.LastContact).TotalSeconds > LostSeconds)
-				Finish(null, $"lost contact (no heartbeat for {LostSeconds} s)");
-			else if (Recorder.Heartbeats == 0 && (now - Recorder.StartedAt).TotalSeconds > (Recorder.LoadingAt != null ? LoadingSeconds : NeverStartedSeconds))
-				Finish(null, Recorder.LoadingAt != null ? "lost contact (the game didn't finish loading)" : "lost contact (the game never reported in)");
-			return;
-		}
-		if (!hangNoted && Recorder.Heartbeats > 0 && (now - Recorder.LastContact).TotalSeconds > HangSeconds)
+		if (Recorder.Heartbeats > 0 && (now - Recorder.LastContact).TotalSeconds > HangSeconds)
 		{
 			hangNoted = true;
 			Recorder.Note($"No heartbeat for {HangSeconds} s while the game is still running (possible hang)", LogLevel.Warn);
@@ -276,18 +226,6 @@ sealed class GameSession
 			handlers = endedHandlers;
 		}
 		handlers?.Invoke(status);
-	}
-
-	static int? SafeExitCode(Process p)
-	{
-		try
-		{
-			return p.ExitCode;
-		}
-		catch
-		{
-			return null;
-		}
 	}
 
 	static string Quote(string arg) => "\"" + arg.Replace("\"", "\\\"") + "\"";

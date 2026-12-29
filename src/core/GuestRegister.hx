@@ -11,23 +11,17 @@ typedef Checkpoint = {
 	@:optional var marker:Int;
 }
 
-/** Explicit check-ins only. Launcher storage survives its random per-run web origin. */
+/** Explicit check-ins only, kept in %LOCALAPPDATA%\CrownAndCard\saves with the page before as a backup. */
 class GuestRegister {
 	public var checkpoint(default,null):Checkpoint = {version:1,checkIns:0,rooms:[]};
 	public var ready(default,null) = false;
 	public var busy(default,null) = false;
-	/** The last page couldn't be read and this is the one saved before it (native builds). **/
+	/** The last page couldn't be read and this is the one saved before it. **/
 	public var restored(default,null) = false;
 	/** Why the register couldn't be opened, said again at the desk. **/
 	var trouble:Null<String> = null;
-	final endpoint:Null<String>;
-	static inline var KEY = "crown-and-card.guest-register.v1";
-	static inline var NOT_SAVED = "Check-in failed. Your previous saved page has been kept.";
 
-	public function new(api:Null<String>) {
-		endpoint = api != null && (StringTools.startsWith(api,"http://127.0.0.1:") || StringTools.startsWith(api,"http://localhost:"))
-			? (StringTools.endsWith(api,"/") ? api : api+"/")+"save" : null;
-	}
+	public function new() {}
 
 	public static function decode(raw:String):Checkpoint {
 		var value:Dynamic = haxe.Json.parse(raw);
@@ -67,17 +61,7 @@ class GuestRegister {
 	}
 
 	function read(done:(Null<String>,Null<String>)->Void):Void {
-		#if js
-		if (endpoint != null) {
-			js.Browser.window.fetch(endpoint).then(r -> {
-				if (!r.ok) throw "load";
-				return r.text();
-			}).then(raw -> done(raw == "null" ? null : raw,null), _ -> done(null,"Cannot open the Guest Register. Please restart from the launcher."));
-		} else {
-			try { done(js.Browser.getLocalStorage().getItem(KEY),null); }
-			catch (_:Dynamic) { done(null,"Browser storage is unavailable."); }
-		}
-		#else
+		#if sys
 		var raw:Null<String>=null, error:Null<String>=null;
 		try {
 			var path=savePath();
@@ -91,19 +75,13 @@ class GuestRegister {
 			}
 		} catch (_:Dynamic) error="Cannot read the Guest Register.";
 		done(raw,error);
+		#else
+		done(null,"There's nowhere to keep the Guest Register here.");
 		#end
 	}
 
 	function write(raw:String,done:Null<String>->Void):Void {
-		#if js
-		if (endpoint != null) {
-			js.Browser.window.fetch(endpoint,{method:"POST",body:raw,headers:{"Content-Type":"application/json"}})
-				.then(r -> done(r.ok ? null : NOT_SAVED), _ -> done(NOT_SAVED));
-		} else {
-			try { js.Browser.getLocalStorage().setItem(KEY,raw); done(null); }
-			catch (_:Dynamic) { done("Check-in failed. Browser storage is unavailable."); }
-		}
-		#else
+		#if sys
 		try {
 			var path=savePath(); sys.FileSystem.createDirectory(haxe.io.Path.directory(path));
 			if (haxe.io.Bytes.ofString(raw).length > LocalJson.MAX_BYTES || !readable(raw)) throw "Invalid page";
@@ -121,6 +99,8 @@ class GuestRegister {
 			}
 		} catch (_:Dynamic) { done("Check-in failed. Please check that saves are writable."); return; }
 		done(null);
+		#else
+		done("There's nowhere to keep the Guest Register here.");
 		#end
 	}
 

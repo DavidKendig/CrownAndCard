@@ -363,14 +363,15 @@ class CanastaTableUI extends h2d.Object {
 			panelTitle.text = title;
 			panelBody.text = body;
 			panelBody.textAlign = Center;
-			// Empty centered text has no width in the browser build (NaN, not 0), and a panel made from that never comes back.
-			var pw = Math.max(186, Math.max(panelTitle.textWidth, body == "" ? 0 : panelBody.textWidth) + 32);
+			// Empty centered text has no proper width (NaN, not 0), and a panel made from that never comes back.
+			panelBody.maxWidth = null;
+			var pw = Math.min(cx * 2 - 24, Math.max(186, Math.max(panelTitle.textWidth, body == "" ? 0 : panelBody.textWidth) + 32));
+			panelBody.maxWidth = pw - 24;
 			var ph = 26 + (body == "" ? 0 : panelBody.textHeight + 2);
 			top = 96;
 			TableKit.panel(panel, cx - pw / 2, top, pw, ph, .92);
 			panelTitle.x = Math.round(cx - panelTitle.textWidth / 2);
 			panelTitle.y = top + 6;
-			panelBody.maxWidth = pw - 24;
 			panelBody.x = Math.round(cx - panelBody.maxWidth / 2);
 			panelBody.y = top + 22;
 			top += ph;

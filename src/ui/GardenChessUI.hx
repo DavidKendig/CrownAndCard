@@ -711,7 +711,7 @@ class GardenChessUI {
 	}
 
 	#if devtools
-	/** For checks from outside (crownDebug.chess): what's going on, and where on the 640-wide layout grid a square is seen. **/
+	/** For checks from outside (tests/game): what's going on, and where on the layout grid, `w` wide, a square is seen. **/
 	public function report():Dynamic {
 		if (match == null) return {page: Std.string(page)};
 		var g = board().game;

@@ -6,11 +6,10 @@ import sys.net.Host;
 import sys.net.Socket;
 import sys.thread.Deque;
 import sys.thread.Thread;
-#end
 
 /**
-	The native build's side of the launcher's local API (what `fetch` and
-	`EventSource` do in the browser): plain HTTP/1.1 to 127.0.0.1, nothing else.
+	The game's side of the launcher's local API: plain HTTP/1.1 to 127.0.0.1,
+	nothing else.
 
 	- `request` queues a call on one worker thread, so calls arrive in the
 	  order they were made (multiplayer moves depend on it) and a slow launcher
@@ -19,11 +18,9 @@ import sys.thread.Thread;
 	- `stream` reads server-sent events on a thread of its own.
 **/
 class LocalHttp {
-	#if sys
 	static inline var TIMEOUT = 5.0;
 
 	static var queue:Null<Deque<Void->Void>>;
-	#end
 
 	/** Splits a local URL into host, port and path, or null for anything that isn't this computer. **/
 	public static function parse(url:Null<String>):Null<{host:String, port:Int, path:String}> {
@@ -46,7 +43,6 @@ class LocalHttp {
 		return {host: "127.0.0.1", port: port, path: rest == "" ? "/" : rest};
 	}
 
-	#if sys
 	public static function request(method:String, url:String, ?body:String, ?done:(status:Int, text:String) -> Void):Void {
 		if (queue == null) {
 			var q = new Deque<Void->Void>();
@@ -187,10 +183,8 @@ class LocalHttp {
 		});
 		return s;
 	}
-	#end
 }
 
-#if sys
 class EventStream {
 	/** Set by close(), or once the stream has ended and onEnd has run. **/
 	public var closed = false;

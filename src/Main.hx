@@ -71,14 +71,7 @@ class Main extends hxd.App {
 
 	final chessArt:Array<world.GardenChessArt> = [];
 
-	/**
-		The controller as the launcher reads it (XInput, web build only), and the
-		platform's own when it has one: the browser's Gamepad API on the web
-		build, SDL's game controllers in the native window.
-	**/
-	var bridge:core.PadBridge;
-	var browserPad:hxd.Pad = hxd.Pad.createDummy();
-	var browserPadActivity = -1.0;
+	/** The controllers that are plugged in, in the order they came. The last one drives the player (`takePad`). **/
 	final connectedPads:Array<hxd.Pad> = [];
 
 	/** Logs the window, controllers and hitches (GameLog). **/
@@ -86,26 +79,33 @@ class Main extends hxd.App {
 
 	var keyTaps:core.KeyTaps;
 
-	#if hl
-	/** Frame pacing for the native window, rechecked now and then in case it moves to another display. **/
+	/** Frame pacing, rechecked now and then in case the game moves to another display. **/
 	var pacer:core.FramePacer;
 	var refreshCheckedAt = 0.0;
 
-	/**
-		The native window, set up before anything loads so it's already
-		fullscreen (the default) while the manor is built.
-	**/
+	/** Set the display before building the manor. Only the separate developer build accepts a window. **/
 	function setUpWindow():Void {
 		var window = hxd.Window.getInstance();
 		window.title = "Crown & Card";
+		#if devtools
+		if (LaunchOptions.read().get("dev-windowed") == "1") {
+			window.title = "Crown & Card - Developer";
+			window.displayMode = Windowed;
+		} else
+		#end
+		{
+			// SDL 3 returns an opaque display ID. Heaps 2.1 uses it as an array index
+			// unless given one explicitly. SDL lists the primary display first.
+			window.monitor = 0;
+			window.displayMode = Borderless;
+			if (window.displayMode != Borderless) throw "Could not enter borderless fullscreen";
+		}
 		// The game paces itself at the display's refresh rate instead of the driver's vsync (see FramePacer).
 		window.vsync = false;
 		pacer = new core.FramePacer(displayRefreshRate());
 		core.GameLog.info("window", 'Pacing frames at ${pacer.targetFps} fps (the display\'s refresh rate)');
-		window.resize(settings.windowWidth, settings.windowHeight);
-		window.displayMode = settings.fullscreen ? Borderless : Windowed;
 		window.onClose = () -> {
-			// The window's close button; the launcher learns the visit ended on purpose.
+			// Alt+F4, or closed from the taskbar; the launcher learns the visit ended on purpose.
 			core.GameLog.flush();
 			core.GameLog.info("window", "Closed by the player");
 			if (pauseMenu != null) pauseMenu.saveChanges(true);
@@ -118,7 +118,6 @@ class Main extends hxd.App {
 	static function displayRefreshRate():Int {
 		return try sdl.Sdl.getFramerate(@:privateAccess hxd.Window.getInstance().window.win) catch (_:Dynamic) 0;
 	}
-	#end
 
 	/** Walking the building to judge its size (§4.8). **/
 	var walkthrough:ui.WalkthroughUI;
@@ -145,6 +144,7 @@ class Main extends hxd.App {
 	var storm:world.FoyerStorm;
 	#if devtools
 	var showDebug = false;
+	var console:dev.GameConsole;
 	#end
 
 	/** Graphics and audio options passed in by the launcher. **/
@@ -157,33 +157,28 @@ class Main extends hxd.App {
 	var loading:ui.LoadingScreen;
 
 	static function main() {
-		#if hl
 		// Without this the player gets Heaps' own message box, and the launcher no reason.
 		var standard = sdl.Sdl.onGlContextError, underLauncher = LaunchOptions.read().get("telemetry") != null;
+		core.GameLog.init(underLauncher);
 		sdl.Sdl.onGlContextError = () -> {
-			core.GameLog.error("window", 'The graphics driver offers no OpenGL ${sdl.Sdl.requiredGLMajor}.${sdl.Sdl.requiredGLMinor}, which the game\'s own window needs');
+			core.GameLog.error("window", 'The graphics driver offers no OpenGL ${sdl.Sdl.requiredGLMajor}.${sdl.Sdl.requiredGLMinor}, which the game needs');
 			if (!underLauncher) standard();
 			Sys.exit(CANT_START);
 		};
-		#end
 		new Main();
 	}
 
-	#if hl
-	/** Exit code when the native game can't start on this PC; the launcher then offers the browser window. **/
+	/** Exit code when the game can't start on this PC; the launcher then says so, and why. **/
 	static inline var CANT_START = 3;
-	#end
 
 	override function init() {
 		var options = LaunchOptions.read();
-		core.GameLog.init(options.get("telemetry") != null);
 		// Every play at the tables, the player's and the house players', goes into the log (§13.12).
 		games.PlayLog.sink = (table, text) -> core.GameLog.info("play", '$table · $text');
 		settings = Settings.fromOptions(options);
 		// Before any art is made: the frame and all art that follows are drawn at this resolution.
 		Resolution.set(settings.renderHeight);
 		telemetry = new Telemetry(options.get("telemetry"));
-		#if hl
 		// An error before the first picture would leave a black window behind: say what it was, and end.
 		var report = hxd.System.reportError;
 		hxd.System.reportError = e -> {
@@ -193,13 +188,14 @@ class Main extends hxd.App {
 		// Heaps stops a program that is busy for 30 seconds. A slow PC needs longer to build the manor.
 		hxd.System.allowTimeout = false;
 		setUpWindow();
-		#end
 		loading = new ui.LoadingScreen(engine);
 
 		hxd.Res.initEmbed();
-		core.MapSource.load(options.get("map"), options.get("telemetry"), (data, notice) -> {
+		core.MapSource.load(options.get("map"), (data, notice) -> {
 			buildWorld(options, data);
 			built = true;
+			telemetry.stateProvider = gameState;
+			telemetry.start(settings);
 			loading.built();
 			if (notice != null) {
 				telemetry.event("map", notice);
@@ -373,7 +369,7 @@ class Main extends hxd.App {
 		player.mouseScale = settings.mouseSensitivity / 100;
 		player.perspectiveLook = settings.lookStyle == Perspective;
 		#if devtools
-		// A set view for repeatable visual checks, also in the native window: view=x,y,yawDegrees,pitchDegrees,feetHeight (all but x and y optional).
+		// A set view for repeatable visual checks: view=x,y,yawDegrees,pitchDegrees,feetHeight (all but x and y optional).
 		if (options.exists("view")) {
 			var at = [for (n in options.get("view").split(",")) Std.parseFloat(n)];
 			if (at.length > 1) player.place(at[0], at[1], at.length > 4 ? at[4] : null);
@@ -385,8 +381,6 @@ class Main extends hxd.App {
 		windowWatch = new core.WindowWatch();
 
 		view = new LowResView(s2d);
-		view.integerScaling = settings.scaling == Integer;
-		view.resize(s2d.width, s2d.height);
 		hands = new ui.PlayerHand(palette, view.hud);
 		rangeUI = new ui.RangeUI(view.hud, s3d, level, player, settings);
 		crosshair = new h2d.Bitmap(h2d.Tile.fromColor(0xE8E0C8, 2, 2), view.hud);
@@ -400,7 +394,7 @@ class Main extends hxd.App {
 		entrance.onLeave = quitGame;
 		entrance.onPrompt = interact;
 		entrance.onStay = () -> { firstDragFrame=true; };
-		register = new core.GuestRegister(options.get("telemetry"));
+		register = new core.GuestRegister();
 		// Outcome streams fork from one master key per visit (§7.3). Saving it in the register comes later.
 		var chances = rng.ChaChaRng.fromEntropy();
 		table = new ui.CardTableUI(view.hud, palette, wallet, chances);
@@ -421,26 +415,18 @@ class Main extends hxd.App {
 		pauseMenu.onClose = () -> mouseFree = false; // back to looking around
 		pauseMenu.onSave = closing -> core.GameLog.info("settings", core.SettingsSync.save(options.get("telemetry"), settings, closing)
 			? "Sent to the launcher to keep for next time" : "Changed for this visit (no launcher to keep them)");
-		#if js
-		js.Browser.window.addEventListener("pagehide", _ -> pauseMenu.saveChanges(true));
-		// Tab opens the floor plan; the browser would also take the keyboard away from the game with it.
-		js.Browser.window.addEventListener("keydown", (e:js.html.KeyboardEvent) -> if (e.keyCode == hxd.Key.TAB) e.preventDefault());
-		// A browser may refuse to capture the mouse, as it does for a second after Esc. Heaps would go on as if it had it, and
-		// looking would be dead until the next click. The refusal comes twice, as an event and as a promise nobody waits for.
-		js.Syntax.code("(c => { const ask = c.requestPointerLock; c.requestPointerLock = () => Promise.resolve(ask.call(c)).catch(() => {}); })({0})",
-			js.Browser.document.getElementById("webgl"));
-		js.Browser.document.addEventListener("pointerlockerror", _ -> hxd.Window.getInstance().mouseMode = Absolute);
-		#end
 		pauseMenu.onQuit = () -> {
 			quitReason = "Quit from the game menu";
-			pauseMenu.close();
-			entrance.depart();
+			quitGame();
 		};
 		lookMode = Relative(e -> if (!busy()) player.look(e.relX, e.relY), true);
 		keyTaps = new core.KeyTaps();
+		#if devtools
+		console = new dev.GameConsole(this);
+		#end
 		hxd.Window.getInstance().addEventTarget(e -> switch (e.kind) {
 			case EPush if (e.button == 0): clickFrame = hxd.Key.getFrame();
-			// A browser doesn't say which keys are let go in another window. Without this they'd stay down here.
+			// Nobody says which keys are let go in another program. Without this they'd stay down here.
 			case EFocusLost: @:privateAccess hxd.Key.keyPressed = [];
 			default:
 		});
@@ -458,130 +444,51 @@ class Main extends hxd.App {
 			}
 		});
 
-		// Controllers: use the first one to connect; fall back to keyboard and mouse if it goes away.
+		// Controllers: the last one to connect drives; back to one that's still plugged in, or to keyboard and mouse, if it goes away.
 		InputMode.listen();
-		bridge = new core.PadBridge(options.get("telemetry"));
 		hxd.Pad.wait(p -> {
-			core.WindowWatch.padConnected(p);
+			// Heaps closes the SDL handle before it calls onDisconnect.
+			var name = p.name, index = p.index;
+			core.WindowWatch.padConnected(name, index);
 			connectedPads.push(p);
-			browserPad = p;
+			takePad();
 			InputMode.usingPad = true;
 			p.onDisconnect = () -> {
-				core.WindowWatch.padDisconnected(p);
 				connectedPads.remove(p);
-				// Carry on with another controller that's still plugged in, if there is one.
-				if (browserPad == p) browserPad = connectedPads.length > 0 ? connectedPads[connectedPads.length - 1] : hxd.Pad.createDummy();
+				takePad();
+				core.WindowWatch.padDisconnected(name, index);
 			};
 		});
-		#if hl
 		// Heaps looks for controllers by number, but SDL 3 knows them by id: without this, one that
 		// was plugged in before the game started stays unseen until it's plugged in again.
 		for (id in sdl.Sdl.getJoysticks()) @:privateAccess hxd.Pad.initPad(id);
-		#end
 
 		FoyerArt.release();
-
-		telemetry.stateProvider = gameState;
-		telemetry.start(settings);
-
-		#if (js && devtools)
-		// Dev-only console hooks: crownDebug.teleport(x, y, yawDegrees, pitchDegrees, feetHeight?), crownDebug.state()
-		js.Syntax.code("window.crownDebug = {0}", {
-			teleport: (x:Float, y:Float, yawDeg:Float, pitchDeg:Float, ?z:Float) -> {
-				player.place(x, y, z);
-				player.yaw = yawDeg * Math.PI / 180;
-				player.pitch = pitchDeg * Math.PI / 180;
-			},
-			state: () -> {x: player.x, y: player.y, z: player.feetZ, room: {var r = roomHere(); r == null ? null : r.name;}, walk: walkthrough.status(), seat: table.status, yawDeg: player.yaw * 180 / Math.PI, pitchDeg: player.pitch * 180 / Math.PI,
-				menu: pauseMenu.open, mouse: hxd.Window.getInstance().mouseMode != Absolute,
-				pad: {connected: player.pad.connected, x: player.pad.xAxis, y: player.pad.yAxis, bridge: bridge.pad.connected}},
-			padPrompts: (on:Bool) -> InputMode.forcePad = on,
-			// Sits down at a game by its name in ui.CardTableUI, wherever the player is.
-			sit: (game:String) -> table.showGame(game),
-			// What the player has and owes. With a number, the purse holds that much and nothing is owed; not while seated, when the table has the purse.
-			purse: (?sovereigns:Int) -> {
-				if (sovereigns != null) {
-					wallet.sovereigns = sovereigns;
-					wallet.marker = 0;
-				}
-				return {sovereigns: wallet.sovereigns, marker: wallet.marker};
-			},
-			// Every line of text that's showing, with its place on the layout grid.
-			words: () -> wordsIn(view.hud, []),
-			chess: {
-				state: chess.report,
-				pending: chess.pending,
-				legal: chess.legal,
-				where: (square:String) -> chess.whereIs(square, view.width),
-				at: (x:Float, y:Float) -> chess.whatIsAt(x, y, view.width),
-				set: chess.set,
-				move: chess.move,
-				men: (board:Int) -> [for (m in level.chessboards[board].men) {side: m.side, type: m.type, shape: m.shape, square: m.square, spot: m.spot, x: m.x, y: m.y, z: m.z}],
-				blocked: (x:Float, y:Float, z:Float) -> map.blocked(x, y, PlayerController.RADIUS, z),
-			},
-			range: () -> {rack: rangeUI.atRack(), open: rangeUI.open, equipped: rangeUI.range.equipped, weapon: rangeUI.range.equipped ? rangeUI.range.weapon.name : null, ready: rangeUI.ready, ammo: rangeUI.range.ammo,
-				score: rangeUI.range.score, result: rangeUI.range.result, zoom: player.zoom, drink: hands.visible},
-			// The drink in the player's hand: pours in (or, below 0, takes out) part of a full glass. Returns how full it is, how it leans and what it stands at.
-			drink: (?part:Float) -> {
-				if (part != null) if (part < 0) hands.drink.sip(-part) else hands.drink.fill(part);
-				return {full: hands.drink.fullness(), right: hands.drink.tiltX, away: hands.drink.tiltY, level: hands.drink.level / hands.drink.depth};
-			},
-			// Where the strolling guests are, which way they face and which step of the walk shows.
-			walkers: () -> [for (w in walkers) {x: w.path.x, y: w.path.y, z: w.z, facing: w.path.facing * 180 / Math.PI, step: w.path.phase}],
-			// The guests on their rounds: where they are, their pose (0 standing, 1 walking, 2 seated), the row of its sheet, and the stop they're at. `skip` lets that many seconds go by for them first.
-			rounds: (skip = 0.) -> [for (r in rounds) {
-				for (_ in 0...Math.round(skip * 20)) r.path.update(.05, 0, 0, false);
-				{name: r.name, x: r.path.x, y: r.path.y, facing: r.path.facing * 180 / Math.PI, pose: r.path.pose, row: r.path.row, stop: r.path.stop, greeted: r.path.greeted};
-			}],
-			// A strike on demand: kind 0-3 (near, middle, crawler, sheet), direction in degrees, and an age in seconds to freeze it at.
-			strike: (kind:world.Lightning.StrikeKind, azimuthDeg:Float, ?age:Float) -> if (storm != null) storm.summon(kind, azimuthDeg * Math.PI / 180, age),
-		});
-		#end
 	}
-
-	#if (js && devtools)
-	function wordsIn(o:h2d.Object, found:Array<{text:String, x:Float, y:Float, w:Float, h:Float}>):Array<{text:String, x:Float, y:Float, w:Float, h:Float}> {
-		if (!o.visible) return found;
-		var t = Std.downcast(o, h2d.Text);
-		if (t != null && t.text != "") {
-			var b = t.getBounds(view.hud);
-			found.push({text: t.text, x: b.x, y: b.y, w: b.width, h: b.height});
-		}
-		for (c in o) wordsIn(c, found);
-		return found;
-	}
-	#end
 
 	/** Something in front of the world has the controls: the way out, a table, the rack, the floor plan or the game menu. **/
 	function busy():Bool
-		return entrance.open || table.open || privateTable.open || chess.open || rangeUI.open || dumbwaiterUI.open || walkthrough.planOpen || pauseMenu.open;
+		return #if devtools (console != null && console.visible) || #end
+			entrance.open || table.open || privateTable.open || chess.open || rangeUI.open || dumbwaiterUI.open || walkthrough.planOpen || pauseMenu.open;
 
 	/**
 		Mouse look (§11.4): while the player walks the manor the mouse is
-		captured and turns the camera, like any first-person game. Esc (or M)
-		frees it to reach other windows; a click takes it back. Menus, tables
+		captured and turns the camera, like any first-person game. M frees it,
+		for another screen; M or a click takes it back. The game menu, tables
 		and the floor plan free it on their own and it comes back when they close.
 
-		The native window captures it straight away and again whenever it
-		regains focus. A browser only grants pointer lock on a click (and ends
-		it itself on Esc), so there it starts on the first click. While the
-		mouse is free, dragging with the left button still looks.
+		It's captured straight away, and again whenever the game regains focus.
+		While the mouse is free, dragging with the left button still looks.
 	**/
 	function updateMouseLook():Void {
 		var window = hxd.Window.getInstance();
 		var captured = window.mouseMode != Absolute;
 		// Key.isPressed misses a click that's pressed and released within one frame; the push event doesn't.
 		var click = clickFrame >= hxd.Key.getFrame() - 1;
-		if (captured && (hxd.Key.isPressed(hxd.Key.ESCAPE) || hxd.Key.isPressed(hxd.Key.M))) mouseFree = true;
+		if (captured && hxd.Key.isPressed(hxd.Key.M)) mouseFree = true;
 		else if (!captured && (click || hxd.Key.isPressed(hxd.Key.M))) mouseFree = false;
-		#if js
-		var want = !mouseFree && (click || hxd.Key.isPressed(hxd.Key.M));
-		if (!captured && want) window.mouseMode = lookMode;
-		else if (captured && mouseFree) window.mouseMode = Absolute;
-		#else
 		var want = !mouseFree && window.isFocused;
 		if (want != captured) window.mouseMode = want ? lookMode : Absolute;
-		#end
 		var nowCaptured = window.mouseMode != Absolute;
 		if (nowCaptured != captured)
 			core.GameLog.info("input", nowCaptured ? "Mouse captured for looking" : mouseFree ? "Mouse freed (click the game to look again)" : "Mouse released");
@@ -596,67 +503,17 @@ class Main extends hxd.App {
 		}
 	}
 
-	/**
-		The launcher's XInput stream whenever it's there; the browser's gamepad
-		without the launcher, or while it's the only one being touched (a pad
-		XInput can't see). They're usually the same controller. A browser pad
-		that always looks touched (a stuck axis on Steam's virtual device) mustn't
-		outvote the launcher's, so the stream only yields while it sits idle.
-		A dummy when there's neither.
-	**/
-	function choosePad():Void {
-		bridge.update();
-		var now = haxe.Timer.stamp();
-		if (core.PadBridge.active(browserPad)) browserPadActivity = now;
-		var bridgeIdle = bridge.lastActivity < 0 || now - bridge.lastActivity > 1;
-		var browserBusy = browserPadActivity >= 0 && now - browserPadActivity < .25;
-		var useBridge = bridge.pad.connected && !(browserPad.connected && browserBusy && bridgeIdle);
-		var pad = useBridge ? bridge.pad : browserPad;
-		if (pad != player.pad) {
-			core.PadBridge.carryOver(player.pad, pad);
-			player.pad = pad;
-		}
-	}
-
-	/**
-		Windowed play shows a 16:9 frame; fullscreen fills the screen (§5.2).
-		Alt+Enter toggles fullscreen; F11 (the browser's own) and the launcher's
-		Fullscreen setting are detected too.
-	**/
-	function updateFullscreen():Void {
-		var toggle = hxd.Key.isDown(hxd.Key.ALT) && hxd.Key.isPressed(hxd.Key.ENTER);
-		#if js
-		var doc:Dynamic = js.Browser.document;
-		var win = js.Browser.window;
-		if (toggle) setFullscreen(doc.fullscreenElement == null);
-		var full = doc.fullscreenElement != null || (win.innerWidth >= win.screen.width - 2 && win.innerHeight >= win.screen.height - 2);
-		#else
-		// No browser to handle F11 in the native window; it toggles like Alt+Enter.
-		if (hxd.Key.isPressed(hxd.Key.F11)) toggle = true;
-		var window = hxd.Window.getInstance();
-		if (toggle) window.displayMode = window.displayMode == Windowed ? Borderless : Windowed;
-		var full = window.displayMode != Windowed;
-		#end
-		// The game menu shows (and saves) what's really on screen: a browser can refuse or delay leaving fullscreen.
-		settings.fullscreen = full;
-		if (full != view.fillScreen) {
-			view.fillScreen = full;
-			view.resize(s2d.width, s2d.height);
-		}
-	}
+	/** Hands the player the controller that came last, or a dummy when none is plugged in. **/
+	function takePad():Void
+		player.pad = connectedPads.length > 0 ? connectedPads[connectedPads.length - 1] : hxd.Pad.createDummy();
 
 	var lastMouseX = 0.0;
 	var lastMouseY = 0.0;
 	var firstDragFrame = true;
 
-	/**
-		The game menu: Esc in fullscreen opens it. In a window Esc first frees
-		the mouse (updateMouseLook) and opens the menu once it's free. Start on
-		a controller opens it either way. Returns true when it opened.
-	**/
+	/** The game menu: Esc or Start on a controller opens it. Returns true when it opened. **/
 	function openMenuIfAsked():Bool {
-		var window = hxd.Window.getInstance();
-		var esc = hxd.Key.isPressed(hxd.Key.ESCAPE) && (view.fillScreen || window.mouseMode == Absolute);
+		var esc = hxd.Key.isPressed(hxd.Key.ESCAPE);
 		var start = player.pad.connected && player.pad.isPressed(player.pad.config.start);
 		if (!esc && !start) return false;
 		pauseMenu.show(player.pad);
@@ -667,10 +524,6 @@ class Main extends hxd.App {
 	/** Applies a setting changed in the game menu. Frame rate and volumes are read every frame, so they need nothing. **/
 	function applySetting(key:String):Void {
 		switch (key) {
-			case "fullscreen": setFullscreen(settings.fullscreen);
-			case "scaling":
-				view.integerScaling = settings.scaling == Integer;
-				view.resize(s2d.width, s2d.height);
 			case "renderHeight":
 				// Redrawing every piece of art takes a few seconds: say so first, and change over once that's on screen.
 				pendingLines = settings.renderHeight;
@@ -685,21 +538,10 @@ class Main extends hxd.App {
 		core.GameLog.info("settings", '$key = ${settings.toOptions().get(key)}');
 	}
 
-	function setFullscreen(on:Bool):Void {
-		#if js
-		var doc:Dynamic = js.Browser.document;
-		// A browser may refuse; it's no error, and updateFullscreen sees what came of it.
-		if (on && doc.fullscreenElement == null && doc.documentElement.requestFullscreen != null) js.Syntax.code("Promise.resolve({0}).catch(() => {})", doc.documentElement.requestFullscreen());
-		else if (!on && doc.fullscreenElement != null) js.Syntax.code("Promise.resolve({0}).catch(() => {})", doc.exitFullscreen());
-		#else
-		hxd.Window.getInstance().displayMode = on ? Borderless : Windowed;
-		#end
-	}
-
-	/** Set by Esc or M: the player freed the mouse; a click captures it again. **/
+	/** Set by M: the player freed the mouse; M or a click captures it again. **/
 	var mouseFree = false;
 
-	/** The game menu (Esc in fullscreen, Start on a controller). **/
+	/** The game menu (Esc, or Start on a controller). **/
 	var pauseMenu:ui.PauseMenu;
 
 	/** A render resolution chosen in the game menu, applied a couple of frames later (after its notice shows), or 0. **/
@@ -719,7 +561,7 @@ class Main extends hxd.App {
 	/** What the launcher is told when the game quits. **/
 	var quitReason = "Left through the manor's front doors";
 
-	/** hxd.Key's frame of the last left click in the window. **/
+	/** hxd.Key's frame of the last left click in the game. **/
 	var clickFrame = -10;
 
 	/**
@@ -855,13 +697,7 @@ class Main extends hxd.App {
 		hxd.Window.getInstance().mouseMode=Absolute;
 		core.GameLog.flush();
 		telemetry.event("quit",quitReason);
-		hands.visible=crosshair.visible=info.visible=false;
-		#if js
-		js.Browser.document.title="Crown & Card — Visit ended";
-		js.Browser.window.close();
-		#elseif sys
 		Sys.exit(0);
-		#end
 	}
 
 	/** What the launcher records with every heartbeat and error report. **/
@@ -875,6 +711,7 @@ class Main extends hxd.App {
 			room: sector == null ? "outside the map" : sector.name,
 			x: Math.round(player.x * 100) / 100,
 			y: Math.round(player.y * 100) / 100,
+			z: Math.round(player.feetZ * 100) / 100,
 			yawDeg: ((Math.round(player.yaw * 180 / Math.PI) % 360) + 360) % 360,
 			pitchDeg: Math.round(player.pitch * 180 / Math.PI),
 			fps: fps > 1000 ? null : Math.round(fps),
@@ -888,15 +725,12 @@ class Main extends hxd.App {
 
 	/** Which controller drives the player and what its left stick reads, for the launcher's session records. **/
 	function controllerState():String {
-		if (bridge == null) return "starting";
+		if (player == null) return "starting";
 		var p = player.pad;
-		var own = #if js "browser" #else "SDL" #end;
-		var source = !p.connected ? "none" : p == bridge.pad ? "launcher" : '$own (${browserPad.name})';
-		var others = [];
-		if (bridge.pad.connected && p != bridge.pad) others.push("launcher");
-		if (browserPad.connected && p != browserPad) others.push('$own (${browserPad.name})');
-		var stick = p.connected ? ' stick ${Math.round(p.xAxis * 100) / 100},${Math.round(p.yAxis * 100) / 100}' : "";
-		return source + stick + (others.length > 0 ? '; also ${others.join(", ")}' : "");
+		if (!p.connected) return "none";
+		var stick = ' stick ${Math.round(p.xAxis * 100) / 100},${Math.round(p.yAxis * 100) / 100}';
+		var others = [for (o in connectedPads) if (o != p) o.name];
+		return p.name + stick + (others.length > 0 ? '; also ${others.join(", ")}' : "");
 	}
 
 	/** Lights a sprite for where it stands: its room's shade, less any baked lights near its middle. **/
@@ -922,7 +756,6 @@ class Main extends hxd.App {
 
 	override function update(dt:Float) {
 		if (!built) return;
-		#if hl
 		pacer.wait();
 		if (time - refreshCheckedAt > 2) {
 			refreshCheckedAt = time;
@@ -932,17 +765,17 @@ class Main extends hxd.App {
 				core.GameLog.info("window", 'Pacing frames at ${pacer.targetFps} fps (the display\'s refresh rate)');
 			}
 		}
-		#end
 		windowWatch.update();
 		keyTaps.update();
 		if (pendingLines != 0 && --pendingFrames <= 0) applyResolution();
-		updateFullscreen();
 		dt=Math.min(dt,.1);
-		if (entrance.departed) { entrance.update(view.width,dt,player.pad,""); return; }
 		time += dt;
 		// The launcher takes the first heartbeat as a sign that the game runs.
 		if (loading.finished) telemetry.update(dt);
-		choosePad();
+		#if devtools
+		if (hxd.Key.isPressed(hxd.Key.F12)) screenshotWanted = true;
+		if (console.update(view.width, !busy() && !spritePreview.visible)) return;
+		#end
 		InputMode.update(player.pad);
 		// Whatever has the controls keeps them for the whole frame, so the key that closes it does nothing else.
 		var wasBusy = busy();
@@ -1032,20 +865,17 @@ class Main extends hxd.App {
 		crosshair.x = Std.int(view.width / 2) - 1;
 		crosshair.y = Std.int(LowResView.HEIGHT / 2) - 1;
 
+		#if devtools
 		var spinner = spinners.length > 0 ? spinners[0] : null;
 		var angleNames = ["front", "front 3/4", "side", "back 3/4", "back", "back 3/4 (mirrored)", "side (mirrored)", "front 3/4 (mirrored)"];
 		info.text = 'CROWN & CARD  ${Version.CURRENT}  render spike  ${view.renderWidth}x${view.renderHeight}\n'
 			+ (player.pad.connected
 				? 'Controller: left stick move  |  right stick look  |  LB run  |  R3 re-center\n'
-				: 'WASD move  |  Q/E turn  |  mouse or arrows look  |  F use  |  Shift run  |  Esc game menu (in a window it frees the mouse first)\n')
-			+ (settings.showFps ? 'FPS ${Math.round(hxd.Timer.fps())}  |  ' : '') + 'F2 sprite preview'
+				: 'WASD move  |  Q/E turn  |  mouse or arrows look  |  F use  |  Shift run  |  Esc game menu\n')
+			+ (settings.showFps ? 'FPS ${Math.round(hxd.Timer.fps())}  |  ' : '') + 'F2 sprite preview  |  F8 console'
 			+ (spinner != null ? '   spinning guest angle: ${angleNames[spinner.angleIndex]}' : '');
-		#if devtools
 		// F10 throws a test error, to check the game log and the launcher's error reports end to end.
 		if(hxd.Key.isPressed(hxd.Key.F10)) throw "Test error (F10, devtools build)";
-		#if sys
-		if(hxd.Key.isPressed(hxd.Key.F12)) screenshotWanted = true;
-		#end
 		if(hxd.Key.isPressed(hxd.Key.F3)) showDebug=!showDebug;
 		if(!showDebug)
 		#end
@@ -1085,10 +915,10 @@ class Main extends hxd.App {
 			return;
 		}
 		// Everything is drawn into the frame at the render resolution; the screen only shows the frame.
-		view.renderFrame(e, s3d, !entrance.departed);
+		view.renderFrame(e, s3d);
 		s2d.render(e);
 		loading.drawn();
-		#if (devtools && sys)
+		#if devtools
 		if (screenshotWanted) {
 			screenshotWanted = false;
 			saveScreenshot(e);
@@ -1096,7 +926,7 @@ class Main extends hxd.App {
 		#end
 	}
 
-	#if (devtools && sys)
+	#if devtools
 	var screenshotWanted = false;
 
 	/**

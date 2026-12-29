@@ -4,7 +4,6 @@ package ui;
 /** Translucent departure confirmation, drawn over the paused world. */
 class EntranceUI {
 	public var open(default,null)=false;
-	public var departed(default,null)=false;
 	public var onLeave:Void->Void=()->{};
 	public var onStay:Void->Void=()->{};
 	/** Clicking the on-screen prompt does the same as pressing F / A. **/
@@ -57,10 +56,8 @@ class EntranceUI {
 
 	public function notify(value:String,seconds:Float=5):Void { message=value; messageSeconds=seconds; }
 	public function show():Void { open=asked=true; root.visible=true; selected=0; }
-	function cancel():Void { if (!open || departed) return; open=false; root.visible=false; onStay(); }
-	function confirm():Void { if (!open || departed) return; departed=true; onLeave(); }
-	/** Leaves without asking (the game menu has already asked): the same goodbye as the front doors. **/
-	public function depart():Void { if (departed) return; open=true; root.visible=true; departed=true; onLeave(); }
+	function cancel():Void { if (!open) return; open=false; root.visible=false; onStay(); }
+	function confirm():Void { if (open) onLeave(); }
 
 	/** `actionable` prompts get the F key or the controller's A button in front of them. **/
 	public function update(w:Int,dt:Float,pad:hxd.Pad,prompt:String,actionable:Bool=false):Void {
@@ -81,23 +78,20 @@ class EntranceUI {
 		TableKit.fitStrip(hintBack,hint,w/2,showGlyph?glyph.tile.width+5:0);
 		if (!open) return;
 		blocker.width=w;
-		if (!departed) {
-			if (asked) input.open(pad); else input.update(pad);
-			asked=false;
-			if (input.back) cancel();
-			if (input.left || input.right || hxd.Key.isPressed(hxd.Key.TAB)) selected=1-selected;
-			if (input.confirm) {
-				if(selected==0) cancel(); else confirm();
-			}
+		if (asked) input.open(pad); else input.update(pad);
+		asked=false;
+		if (input.back) cancel();
+		if (input.left || input.right || hxd.Key.isPressed(hxd.Key.TAB)) selected=1-selected;
+		if (input.confirm) {
+			if(selected==0) cancel(); else confirm();
 		}
 		shade.clear(); shade.beginFill(0x080B16,.56); shade.drawRect(0,0,w,360); shade.endFill();
 		var pw=Math.min(440,w-24), left=(w-pw)/2;
 		panel.clear(); panel.beginFill(0x101524,.78); panel.lineStyle(1,0xC8A35E,.9); panel.drawRect(left,98,pw,160); panel.endFill();
-		heading.text=departed?"UNTIL YOUR NEXT VISIT":"LEAVE DODRIEC MANOR?";
+		heading.text="LEAVE DODRIEC MANOR?";
 		heading.maxWidth=pw-24; heading.textAlign=Center; heading.x=left+12; heading.y=115;
-		detail.text=departed?"Your visit has ended. You may close this tab.\nReturn through the launcher when you are ready.":"Leave the manor and quit the game?\nOnly your last check-in with Mr. Quill is saved.";
+		detail.text="Leave the manor and quit the game?\nOnly your last check-in with Mr. Quill is saved.";
 		detail.maxWidth=pw-32; detail.textAlign=Center; detail.x=left+16; detail.y=148;
-		stay.visible=leave.visible=stayHit.visible=leaveHit.visible=!departed;
 		stay.text=(selected==0?"> ":"")+"STAY"; leave.text=(selected==1?"> ":"")+"LEAVE";
 		stay.x=w/2-115; leave.x=w/2+32; stay.y=leave.y=210;
 		stayHit.setPosition(w/2-130,203); leaveHit.setPosition(w/2+16,203);

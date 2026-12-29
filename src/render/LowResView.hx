@@ -12,19 +12,16 @@ package render;
 	  and `hud` is measured in those units. The frame draws them at the render
 	  resolution, so the layout never changes with it; only the pixels get
 	  finer.
-	- **Windowed:** a fixed 16:9 widescreen frame (640 × 360 grid units),
-	  scaled to fit the window and letterboxed or pillarboxed when the window
-	  is another shape.
-	- **Fullscreen:** the frame fills the whole screen. It stays 360 grid
-	  units tall and its width follows the screen's aspect ratio (16:10, 21:9
-	  and so on), with no bars. Only a screen narrower than 4:3 gets bars, above
-	  and below (`FrameFit`).
+	- **The whole screen:** the frame fills it. It stays 360 grid units tall
+	  and its width follows the screen's aspect ratio (16:10, 21:9 and so on),
+	  with no bars. Only a screen narrower than 4:3 gets bars, above and below
+	  (`FrameFit`).
 **/
 class LowResView {
 	/** Height of the layout grid. **/
 	public static inline var HEIGHT = Resolution.GRID;
 
-	/** The widescreen frame's width in windowed mode (16:9 at 360). **/
+	/** The frame's width on a widescreen (16:9) display. **/
 	public static inline var WIDE = 640;
 
 	/** The frame's width in grid units. **/
@@ -32,12 +29,6 @@ class LowResView {
 
 	/** Screen pixels per grid unit. **/
 	public var scale(default, null):Float = 1;
-
-	/** Whole-number scaling (with borders) when there's room for 2× or more, in windowed mode. Call `resize` after changing. **/
-	public var integerScaling = true;
-
-	/** Fill the whole screen (fullscreen) instead of the windowed 16:9 frame. Call `resize` after changing. **/
-	public var fillScreen = false;
 
 	/** The frame's size in pixels: `width` grid units across, the render resolution's lines down. **/
 	public var renderWidth(default, null):Int = WIDE;
@@ -71,16 +62,18 @@ class LowResView {
 	}
 
 	public function resize(screenW:Int, screenH:Int):Void {
-		if (fillScreen) {
-			var fit = FrameFit.whole(screenW, screenH);
-			scale = fit.scale;
-			width = fit.width;
-		} else {
-			// Fit the 16:9 frame inside the window; whole-number scaling when there's room for 2× (§5.2).
-			var fit = Math.min(Math.max(1, screenW) / WIDE, Math.max(1, screenH) / HEIGHT);
-			scale = integerScaling && fit >= 2 ? Math.floor(fit) : fit;
-			width = WIDE;
+		// HashLink 1.16's Windows SDL backend extends the borderless window
+		// two rows below the display to keep OpenGL composited. Fit the image
+		// to the visible pixels and leave the extra rows outside the HUD.
+		#if hlsdl
+		if (Sys.systemName() == "Windows" && hxd.Window.getInstance().displayMode == Borderless) {
+			var primary = sdl.Sdl.getDisplays()[0];
+			if (primary != null && screenH == primary.bottom - primary.top + 2) screenH -= 2;
 		}
+		#end
+		var fit = FrameFit.whole(screenW, screenH);
+		scale = fit.scale;
+		width = fit.width;
 		var lines = Resolution.lines;
 		renderWidth = Math.round(width * Resolution.density);
 		if (frame == null || frame.width != renderWidth || frame.height != lines) {
@@ -110,18 +103,15 @@ class LowResView {
 	}
 
 	/**
-		Draws the frame: the world (when `showWorld`) into its target, then the
-		world and every 2D layer into the frame at the render resolution. Call
-		before the 2D scene renders.
+		Draws the frame: the world into its target, then the world and every 2D
+		layer into the frame at the render resolution. Call before the 2D scene
+		renders.
 	**/
-	public function renderFrame(engine:h3d.Engine, s3d:h3d.scene.Scene, showWorld:Bool):Void {
-		world.visible = showWorld;
-		if (showWorld) {
-			engine.pushTarget(worldTarget);
-			engine.clear(0xFF020308, 1);
-			s3d.render(engine);
-			engine.popTarget();
-		}
+	public function renderFrame(engine:h3d.Engine, s3d:h3d.scene.Scene):Void {
+		engine.pushTarget(worldTarget);
+		engine.clear(0xFF020308, 1);
+		s3d.render(engine);
+		engine.popTarget();
 		engine.pushTarget(frame);
 		engine.clear(0xFF000000);
 		engine.popTarget();

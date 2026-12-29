@@ -68,37 +68,24 @@ class PrivateTableUI {
 		hints = new HintBar(menu);
 		root.visible = false;
 		// Typing a code: characters from the keyboard, or a whole code pasted with Ctrl+V.
-		#if js
-		js.Browser.window.addEventListener("keydown", (e:js.html.KeyboardEvent) -> {
-			if (!typing() || e.key == null || e.altKey) return; // Alt+Enter is the fullscreen toggle
-			if (e.key.length > 1 || !e.ctrlKey && !e.metaKey) typed.key(e.key, e.repeat);
-		});
-		js.Browser.window.addEventListener("paste", (e:Dynamic) -> {
-			if (typing() && e.clipboardData != null) typed.paste(e.clipboardData.getData("text"));
-		});
-		// Closing the window ends the session (the table itself says goodbye first).
-		js.Browser.window.addEventListener("pagehide", _ -> if (table != null && control != null) control.leave());
-		#else
 		hxd.Window.getInstance().addEventTarget(onWindowEvent);
-		#end
 	}
 
 	inline function typing():Bool return open && stage.match(Typing(_));
 
-	#if !js
 	/** The keys that are down, by code, and whether the last one pressed was already. **/
 	final held = new Map<Int, Bool>();
 
 	var repeating = false;
 
-	/** The native window sends a key, then the character it types. It repeats both while the key is held, without saying so. **/
+	/** The window sends a key, then the character it types. It repeats both while the key is held, without saying so. **/
 	function onWindowEvent(e:hxd.Event):Void {
 		var K = hxd.Key;
 		switch e.kind {
 			case EKeyDown:
 				repeating = held.exists(e.keyCode);
 				held.set(e.keyCode, true);
-				if (!typing() || K.isDown(K.ALT)) return; // Alt+Enter is the fullscreen toggle
+				if (!typing() || K.isDown(K.ALT)) return; // a shortcut of the system's
 				if (e.keyCode == K.ENTER || e.keyCode == K.NUMPAD_ENTER) typed.key("Enter", repeating);
 				else if (e.keyCode == K.ESCAPE) typed.key("Escape", repeating);
 				else if (e.keyCode == K.BACKSPACE) typed.key("Backspace", repeating);
@@ -112,7 +99,6 @@ class PrivateTableUI {
 			default:
 		}
 	}
-	#end
 
 	function get_status():String {
 		if (!open) return "";
@@ -195,7 +181,7 @@ class PrivateTableUI {
 		stage = Typing(forHost);
 	}
 
-	// A session left over from an earlier page (a reload) is ended first: this game can only be at one table.
+	// Leave any previous session first. This game can only be at one table.
 	function host(address:String):Void {
 		stage = Busy("Opening the table...");
 		control.leave(() -> control.host(address, (error, state) -> {

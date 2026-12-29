@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,16 +15,12 @@ namespace CrownAndCard.Launcher.UI;
 **/
 sealed class SettingsView : UserControl
 {
-	/** Raised with the name of what changed: "gamePath" (also the game window choice), "newsCategory", "playerName" or "game". **/
+	/** Raised with the name of what changed: "gamePath", "newsCategory", "playerName" or "game". **/
 	public event Action<string>? Changed;
 
 	readonly LauncherSettings s;
 	bool loading;
 
-	readonly Choice gameWindow = new(("native", "Its own window (best for controllers)"), ("browser", "A browser window (web build)"));
-	readonly Choice displayMode = new(("windowed", "Windowed"), ("fullscreen", "Fullscreen"));
-	readonly Choice windowSize = new(LauncherSettings.WindowSizes.Select(w => ($"{w.W}x{w.H}", $"{w.W} × {w.H}")).ToArray());
-	readonly Choice scaling = new(("integer", "Whole-number (sharpest pixels)"), ("fit", "Fill the window"));
 	readonly Choice renderHeight = new(("480", "480 lines"), ("720", "720 lines (sharpest)"));
 	readonly GoldSlider fov = new() { Minimum = 70, Maximum = 110, Suffix = "°" };
 	readonly GoldSlider headBob = new();
@@ -54,10 +49,6 @@ sealed class SettingsView : UserControl
 		var pathRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { gamePath, browse } };
 
 		var graphics = Group("GRAPHICS",
-			("Run the game in", gameWindow),
-			("Display", displayMode),
-			("Window size", windowSize),
-			("Pixel scaling", scaling),
 			("Render resolution", renderHeight),
 			("Field of view", fov),
 			("Head bob and sway", headBob),
@@ -80,7 +71,7 @@ sealed class SettingsView : UserControl
 			("", autoUpdate),
 			("Game folder", pathRow),
 			("Name at multiplayer tables", playerName));
-		var pathHint = UiTheme.Label("Leave empty to find the game next to the launcher (native/mac/game, or web/index.html).", UiTheme.Small, UiTheme.Muted);
+		var pathHint = UiTheme.Label("Leave empty to find the game next to the launcher (native/mac/game).", UiTheme.Small, UiTheme.Muted);
 		pathHint.MaxWidth = 440;
 		pathHint.Margin = new Thickness(3, 0, 3, 0);
 
@@ -103,13 +94,12 @@ sealed class SettingsView : UserControl
 		Content = new ScrollViewer { Content = layout, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
 
 		LoadValues();
-		foreach (var choice in new[] { displayMode, windowSize, scaling, renderHeight, lookStyle })
+		foreach (var choice in new[] { renderHeight, lookStyle })
 			choice.SelectionChanged += (_, _) => Apply("game");
 		foreach (var slider in new[] { fov, headBob, mouseSensitivity, master, music, effects, voices })
 			slider.ValueChanged += (_, _) => Apply("game");
 		foreach (var box in new[] { showFps, muteInBackground, minimize, showGameLog, autoUpdate })
 			box.CheckedChanged += (_, _) => Apply("game");
-		gameWindow.SelectionChanged += (_, _) => Apply("gamePath");
 		newsCategory.SelectionChanged += (_, _) => Apply("newsCategory");
 		gamePath.LostFocus += (_, _) => Apply("gamePath");
 		gamePath.KeyDown += (_, e) =>
@@ -132,10 +122,6 @@ sealed class SettingsView : UserControl
 	void LoadValues()
 	{
 		loading = true;
-		gameWindow.Value = s.GameWindow;
-		displayMode.Value = s.Fullscreen ? "fullscreen" : "windowed";
-		windowSize.Value = $"{s.WindowWidth}x{s.WindowHeight}";
-		scaling.Value = s.Scaling;
 		renderHeight.Value = s.RenderHeight.ToString();
 		fov.Value = s.Fov;
 		headBob.Value = s.HeadBob;
@@ -160,15 +146,6 @@ sealed class SettingsView : UserControl
 	{
 		if (loading)
 			return;
-		s.GameWindow = gameWindow.Value;
-		s.Fullscreen = displayMode.Value == "fullscreen";
-		var size = windowSize.Value.Split('x');
-		if (size.Length == 2 && int.TryParse(size[0], out var w) && int.TryParse(size[1], out var h))
-		{
-			s.WindowWidth = w;
-			s.WindowHeight = h;
-		}
-		s.Scaling = scaling.Value;
 		s.RenderHeight = renderHeight.Value == "720" ? 720 : 480;
 		s.Fov = fov.Value;
 		s.HeadBob = headBob.Value;
@@ -195,10 +172,6 @@ sealed class SettingsView : UserControl
 	void ResetGraphicsAndAudio()
 	{
 		var d = new LauncherSettings();
-		s.Fullscreen = d.Fullscreen;
-		s.WindowWidth = d.WindowWidth;
-		s.WindowHeight = d.WindowHeight;
-		s.Scaling = d.Scaling;
 		s.RenderHeight = d.RenderHeight;
 		s.Fov = d.Fov;
 		s.HeadBob = d.HeadBob;
@@ -222,7 +195,7 @@ sealed class SettingsView : UserControl
 			return;
 		var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
 		{
-			Title = "Choose the folder that contains the game (native/mac/game, or web/index.html)",
+			Title = "Choose the folder that contains the game (native/mac/game)",
 			AllowMultiple = false,
 		});
 		var path = picked.Count > 0 ? picked[0].TryGetLocalPath() : null;

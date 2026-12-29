@@ -306,11 +306,11 @@ sealed class LauncherWindow : Window
 
 	void DetectGame()
 	{
-		plan = GameLocator.Find(settings.GamePath, settings.PreferNative);
+		plan = GameLocator.Find(settings.GamePath);
 		gameLabel.Text = plan == null
 			? "Game not found. Build it (sh tools/build_mac.sh) or set the game folder in Settings."
 			: "Ready  ·  " + plan.Describe();
-		gameLabel.Foreground = UiTheme.Brush(plan == null || plan.Fallback != null ? UiTheme.Amber : UiTheme.Cream);
+		gameLabel.Foreground = UiTheme.Brush(plan == null ? UiTheme.Amber : UiTheme.Cream);
 		ToolTip.SetTip(gameLabel, gameLabel.Text);
 		play.IsEnabled = plan != null && session == null && !updating;
 	}
@@ -447,9 +447,9 @@ sealed class LauncherWindow : Window
 			_ = Dialog.Show(this, $"The game couldn't be started:\n\n{e.Message}", Dialog.Kind.Error);
 			return;
 		}
-		session.Ended += status => Dispatcher.UIThread.Post(() => OnSessionEnded(status));
-		// The native window has no browser console; its log opens beside it (§13.12).
-		if (plan.Kind == GameKind.Native && settings.ShowGameLog)
+		var started = session;
+		session.Ended += status => Dispatcher.UIThread.Post(() => OnSessionEnded(status, started));
+		if (settings.ShowGameLog)
 			GameLogWindow.ShowLive(session.Recorder, activate: false);
 		play.Content = "PLAYING…";
 		play.IsEnabled = false;
@@ -485,7 +485,7 @@ sealed class LauncherWindow : Window
 		sessionLabel.Text = $"Playing  ·  {room}  ·  {contact}" + (r.Errors > 0 ? $"  ·  {r.Errors} error(s) recorded" : "");
 	}
 
-	async void OnSessionEnded(string status)
+	async void OnSessionEnded(string status, GameSession ended)
 	{
 		if (closing)
 			return;
@@ -502,10 +502,10 @@ sealed class LauncherWindow : Window
 			WindowState = WindowState.Normal;
 		Activate();
 		ShowLastSession();
-		if (status is "crashed" or "errors" or "lost-contact")
+		if (status is "crashed" or "errors")
 		{
 			ShowView(reports);
-			await Dialog.Show(this, $"The last session ended with a problem ({UiTheme.StatusText(status).ToLowerInvariant()}). A report was saved; see the Reports tab.", Dialog.Kind.Warning);
+			await Dialog.Show(this, ended.Problem(UiTheme.StatusText(status)), Dialog.Kind.Warning);
 		}
 		else if (content.Content == reports)
 			reports.Reload();

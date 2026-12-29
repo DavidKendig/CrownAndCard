@@ -21,21 +21,18 @@ class WeaponArt {
 
 	public final weapon:Weapon;
 	/** At rest, then four frames of a shot: flash, action open, action closing and settling. The last frame, if any, is the empty weapon. **/
-	public var held(default, null):Null<Array<h2d.Tile>>;
+	public final held:Array<h2d.Tile>;
 	/** A whole reload, spread over Weapon.reload. **/
-	public var reload(default, null):Null<Array<h2d.Tile>>;
+	public final reload:Array<h2d.Tile>;
 	/** The held frames again, seen over the sights. The rifle has an optic instead. **/
-	public var aimed(default, null):Null<Array<h2d.Tile>>;
+	public final aimed:Null<Array<h2d.Tile>>;
 	public final scope:Null<h2d.Tile>;
 	public final flash:h2d.Tile;
 	public final muzzle:Array<Int>;
 	/** Seconds each frame of a shot shows. Automatic fire shows two for every round. **/
 	public final pace:Float;
-	public var ready(get, never):Bool;
-	inline function get_ready():Bool return held != null && reload != null && (aimed != null || scope != null);
 
 	final textures:Array<h3d.mat.Texture> = [];
-	var dropped = false;
 
 	static function heldName(w:Weapon):String return w == Weapon.M16A4 ? "m16a4_v2" : w.id;
 	static function reloadName(w:Weapon):String return w == Weapon.M16A4 ? "m16a4_reload_v2" : w.id + "_reload";
@@ -55,47 +52,26 @@ class WeaponArt {
 		flash = hxd.Res.load('sprites/${weapon.id}_flash.png').toTile();
 		var rifle = weapon == Weapon.M16A4;
 		scope = rifle ? hxd.Res.load('sprites/${sightName(weapon)}.png').toTile() : null;
-		sheet(heldName(weapon), HELD, t -> held = t);
-		sheet(reloadName(weapon), WIDE, t -> reload = t);
-		if (!rifle) sheet(sightName(weapon), WIDE, t -> aimed = t);
+		held = sheet(heldName(weapon), HELD);
+		reload = sheet(reloadName(weapon), WIDE);
+		aimed = rifle ? null : sheet(sightName(weapon), WIDE);
 	}
 
 	/** The rack menu's side view. **/
 	public static function profile(weapon:Weapon):h2d.Tile return hxd.Res.load('sprites/${weapon.id}_profile.png').toTile();
 
-	function sheet(name:String, width:Int, then:Array<h2d.Tile>->Void):Void {
-		var image = hxd.Res.load('sprites/$name.png').toImage();
-		#if js
-		// Haxe's own decoder would hold the game up for a second. The browser's works in the background.
-		image.entry.loadBitmap(loaded -> if (!dropped) {
-			var bitmap = loaded.toBitmap(), texture = new h3d.mat.Texture(bitmap.width, bitmap.height);
-			texture.uploadBitmap(bitmap);
-			bitmap.dispose();
-			texture.realloc = () -> image.entry.loadBitmap(again -> {
-				texture.alloc();
-				texture.uploadBitmap(again.toBitmap());
-			});
-			then(cut(texture, width));
-		});
-		#else
+	/** A sheet's frames, row by row. **/
+	function sheet(name:String, width:Int):Array<h2d.Tile> {
 		// Heaps keeps the texture. After a drop it would only load again when it's first drawn: a reload, in the middle of it.
-		var texture = image.toTexture();
+		var texture = hxd.Res.load('sprites/$name.png').toTexture();
 		@:privateAccess texture.checkAlloc();
-		then(cut(texture, width));
-		#end
-	}
-
-	function cut(texture:h3d.mat.Texture, width:Int):Array<h2d.Tile> {
 		texture.filter = Nearest;
 		textures.push(texture);
 		var all = h2d.Tile.fromTexture(texture);
 		return [for (y in 0...Std.int(texture.height / FRAME_H)) for (x in 0...Std.int(texture.width / width)) all.sub(x * width, y * FRAME_H, width, FRAME_H)];
 	}
 
-	public function drop():Void {
-		dropped = true;
-		for (t in textures) t.dispose();
-	}
+	public function drop():Void for (t in textures) t.dispose();
 
 	/** Which held or aimed frame shows, this long after a shot. **/
 	public function frame(since:Float, empty:Bool):Int {

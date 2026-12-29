@@ -1,0 +1,4 @@
+# Kept outside native/ so the installer and portable game never include it.
+game.hxml
+-D devtools
+-hl bin/dev/game.hl

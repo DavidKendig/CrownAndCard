@@ -12,13 +12,12 @@ using System.Windows.Forms;
 namespace CrownAndCard.Launcher.UI;
 
 /**
-	The game log window (§13.12): what the native game window is doing, live.
-	The browser build had its developer console; this is the native window's.
+	The game log window (§13.12): what the game is doing, live.
 
 	One timeline from three sources: the game's own log (GameLog.hx: traces,
 	window and controller changes, hitches, uncaught errors with their stack),
 	the events it reports (start, room changes, quit) and the launcher's notes
-	(hangs, lost contact, how the session ended). Filter by level and source,
+	(hangs, how the session ended). Filter by level and source,
 	search, copy lines, or follow along as they arrive.
 
 	It follows the running session, or shows a saved one from Reports. It isn't
@@ -88,8 +87,8 @@ sealed class GameLogWindow : Form
 		{
 			// Keep the default icon.
 		}
-		// Bottom right of the screen, out of the way of a centered game window.
-		var area = Screen.PrimaryScreen.WorkingArea;
+		// Keep the live log visible alongside the fullscreen game when there's a second display.
+		var area = (Array.Find(Screen.AllScreens, screen => !screen.Primary) ?? Screen.PrimaryScreen).WorkingArea;
 		Location = new Point(Math.Max(area.Left, area.Right - Width - 12), Math.Max(area.Top, area.Bottom - Height - 12));
 
 		foreach (var (name, width) in new[] { ("Time", 96), ("Level", 58), ("Source", 150), ("Message", 500) })

@@ -1,6 +1,6 @@
 # Audio
 
-All audio ships as **Ogg Vorbis** (`.ogg`): an open, royalty-free format. Heaps decodes it itself on HashLink builds, and on the web `core.OggSound` hands it to the browser.
+All audio ships as **Ogg Vorbis** (`.ogg`): an open, royalty-free format. Heaps decodes it itself.
 
 | File | What it is | Source | License |
 |---|---|---|---|

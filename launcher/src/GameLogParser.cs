@@ -43,9 +43,9 @@ sealed class LogEntry
 	public string SourceName => Source switch { LogSource.Game => "game", LogSource.Event => "event", _ => "launcher" };
 
 	/** The session.log line; GameLogParser.ParseSessionLine reads it back. **/
-	public string ToLine() => Continuation
+	public string ToLine(bool includeContext = false) => Continuation && !includeContext
 		? "    " + Message
-		: $"{Time.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)} {LevelName,-5} [{SourceName}{(Tag.Length > 0 ? ":" + Tag : "")}] {Message}";
+		: $"{Time.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)} {LevelName,-5} [{SourceName}{(Tag.Length > 0 ? ":" + Tag : "")}] {(Continuation ? "    " : "")}{Message}";
 }
 
 /**
@@ -61,11 +61,12 @@ sealed class GameLogParser
 	static readonly Regex SessionLine = new(Timestamp + @"(INFO|WARN|ERROR)\s+\[(game|event|launcher)(?::([^\]]*))?\] ?(.*)$", RegexOptions.CultureInvariant);
 	static readonly Regex LooksLikeError = new(@"error|exception|fatal|crash|access violation|failed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-	LogEntry? previous;
+	LogEntry? previousOutput, previousError;
 
 	/** One line of the game's output, as it arrives. **/
 	public LogEntry Parse(string line, bool stderr, DateTime now)
 	{
+		var previous = stderr ? previousError : previousOutput;
 		if (line.Length > 0 && char.IsWhiteSpace(line[0]) && previous != null)
 			return Follow(previous, line.Trim());
 		var m = GameLine.Match(line);
@@ -88,7 +89,8 @@ sealed class GameLogParser
 				Tag = stderr ? "stderr" : "output",
 				Message = line,
 			};
-		previous = entry;
+		if (stderr) previousError = entry;
+		else previousOutput = entry;
 		return entry;
 	}
 
@@ -145,7 +147,8 @@ sealed class GameLogParser
 					Level = ParseLevel(m.Groups[5].Value),
 					Source = m.Groups[6].Value switch { "game" => LogSource.Game, "event" => LogSource.Event, _ => LogSource.Launcher },
 					Tag = m.Groups[7].Value,
-					Message = m.Groups[8].Value,
+					Continuation = m.Groups[8].Value.StartsWith("    "),
+					Message = m.Groups[8].Value.TrimStart(),
 				};
 				list.Add(head);
 			}

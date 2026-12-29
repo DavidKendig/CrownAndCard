@@ -57,6 +57,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\CrownAndCard\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; Remove the legacy browser game on upgrade. Haxen keeps its own editor files.
+[InstallDelete]
+Type: files; Name: "{app}\web\index.html"
+Type: files; Name: "{app}\web\game.js"
+Type: files; Name: "{app}\web\game.js.map"
+
 [Icons]
 Name: "{autoprograms}\Crown & Card"; Filename: "{app}\CrownAndCardLauncher.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Crown & Card"; Filename: "{app}\CrownAndCardLauncher.exe"; WorkingDir: "{app}"; Tasks: desktopicon

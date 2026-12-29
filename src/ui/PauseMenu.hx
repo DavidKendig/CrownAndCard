@@ -15,8 +15,7 @@ private enum Page {
 private typedef Item = {label:String, key:String, value:Void->String, step:Int->Void};
 
 /**
-	The game menu (§11.4), over the paused world: Esc in fullscreen (in a
-	window, Esc first frees the mouse, then opens it), or Start on a controller.
+	The game menu (§11.4), over the paused world: Esc, or Start on a controller.
 
 	- Resume, Settings, or Quit the game (after a confirmation).
 	- Settings take effect at once (Main applies each through `onChange`) and
@@ -75,9 +74,6 @@ class PauseMenu {
 		this.settings = settings;
 		var s = settings;
 		items = [
-			flip("Display", "fullscreen", () -> s.fullscreen ? "Fullscreen" : "Windowed", () -> s.fullscreen = !s.fullscreen),
-			flip("Pixel scaling (in a window)", "scaling", () -> s.scaling == Integer ? "Whole-number" : "Fill the window",
-				() -> s.scaling = s.scaling == Integer ? Fit : Integer),
 			flip("Render resolution", "renderHeight", () -> s.renderHeight == 720 ? "720 lines" : "480 lines",
 				() -> s.renderHeight = s.renderHeight == 720 ? 480 : 720),
 			range("Field of view", "fov", () -> '${s.fov} degrees', d -> s.fov = clamp(s.fov + d * 5, 70, 110)),

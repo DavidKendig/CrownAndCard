@@ -6,10 +6,10 @@ using System.IO;
 namespace CrownAndCard.Launcher;
 
 /**
-	Opens Haxen, the map editor, the same way as the web game: served by the
-	launcher's LocalServer and shown as a Chrome/Edge app window with its own
-	data folder, so it can sit beside the game window. Haxen saves maps and asks
-	for play tests through the launcher's local API.
+	Opens Haxen, the map editor, which is a web page: served by the launcher's
+	LocalServer and shown as a Chrome/Edge app window with its own data folder,
+	apart from the player's own browser windows. Haxen saves maps and asks for
+	play tests through the launcher's local API.
 **/
 static class HaxenWindow
 {

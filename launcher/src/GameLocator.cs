@@ -8,60 +8,45 @@ using Microsoft.Win32;
 
 namespace CrownAndCard.Launcher;
 
-enum GameKind
-{
-	/** A native desktop build (CrownAndCard.exe, or hl.exe + game.hl). **/
-	Native,
-
-	/** The WebGL build (index.html + game.js), served by the launcher. **/
-	Web,
-}
-
+/** The game as it was found: its own program, or HashLink with the game's bytecode. **/
 sealed class GamePlan
 {
-	public GameKind Kind;
-
-	/** The executable for native builds, or the folder to serve for the web build. **/
+	/** The program to start. **/
 	public string Path = "";
 
 	/** HashLink bytecode file, when running through hl.exe. **/
 	public string? Bytecode;
+	public bool DeveloperWindow;
 
-	/** Why this isn't the kind of build the player asked for, or null. **/
-	public string? Fallback;
-
-	public string Describe() => Kind switch
-	{
-		GameKind.Native when Bytecode != null => $"Native window (HashLink): {Bytecode}",
-		GameKind.Native => $"Native window: {Path}",
-		_ => $"Browser window: {Path}",
-	} + (Fallback != null ? $"  ({Fallback})" : "");
+	public string Describe() => Bytecode ?? Path;
 }
 
-/** Finds the game next to the launcher (or in the folder set in Settings) and a browser for the web build. **/
+/** Finds the game and Haxen next to the launcher (or in the folder set in Settings), and a browser to show Haxen in. **/
 static class GameLocator
 {
-	/**
-		The native build when `preferNative` and there is one, otherwise the web
-		build, otherwise whichever exists. Native: CrownAndCard.exe, or HashLink
-		bytecode (game.hl) with hl.exe beside it, in the folder or its native\
-		subfolder; a developer's hl.exe on PATH also runs a bare native\game.hl.
-	**/
-	public static GamePlan? Find(string overridePath, bool preferNative)
+#if !MACOS
+	/** Explicit opt-in only. Never substitute the packaged game when the developer build is missing. **/
+	public static GamePlan? FindDeveloper(string root)
 	{
-		GamePlan? native = null, web = null;
+		var hl = Path.Combine(root, "native", "hl.exe");
+		var game = Path.Combine(root, "bin", "dev", "game.hl");
+		return File.Exists(hl) && File.Exists(game) ? new GamePlan { Path = hl, Bytecode = game, DeveloperWindow = true } : null;
+	}
+#endif
+	/**
+		The game: CrownAndCard.exe, or HashLink bytecode (game.hl) with hl.exe
+		beside it, in the folder or its native\ subfolder; a developer's hl.exe on
+		PATH also runs a bare native\game.hl. Null when there's none.
+	**/
+	public static GamePlan? Find(string overridePath)
+	{
 		foreach (var dir in CandidateDirs(overridePath))
-		{
-			native ??= FindNative(dir);
-			web ??= FindWeb(dir);
-		}
-		var plan = preferNative ? native ?? web : web ?? native;
-		if (plan != null && plan.Kind != (preferNative ? GameKind.Native : GameKind.Web))
-			plan.Fallback = preferNative ? "no native build found" : "no web build found";
-		return plan;
+			if (FindIn(dir) is { } plan)
+				return plan;
+		return null;
 	}
 
-	static GamePlan? FindNative(string dir)
+	static GamePlan? FindIn(string dir)
 	{
 #if MACOS
 		// The HL/C build for Apple Silicon (tools/build_mac.sh): native/mac/game, with libhl beside it.
@@ -69,13 +54,13 @@ static class GameLocator
 		{
 			var game = Path.Combine(d, "game");
 			if (File.Exists(game) && File.Exists(Path.Combine(d, "libhl.dylib")))
-				return new GamePlan { Kind = GameKind.Native, Path = Path.GetFullPath(game) };
+				return new GamePlan { Path = Path.GetFullPath(game) };
 		}
 		return null;
 #else
 		var exe = Path.Combine(dir, "CrownAndCard.exe");
 		if (File.Exists(exe))
-			return new GamePlan { Kind = GameKind.Native, Path = exe };
+			return new GamePlan { Path = exe };
 		foreach (var d in new[] { dir, Path.Combine(dir, "native") })
 		{
 			var bytecode = Path.Combine(d, "game.hl");
@@ -85,18 +70,10 @@ static class GameLocator
 			if (!File.Exists(hl))
 				hl = OnPath("hl.exe") ?? "";
 			if (hl.Length > 0)
-				return new GamePlan { Kind = GameKind.Native, Path = Path.GetFullPath(hl), Bytecode = Path.GetFullPath(bytecode) };
+				return new GamePlan { Path = Path.GetFullPath(hl), Bytecode = Path.GetFullPath(bytecode) };
 		}
 		return null;
 #endif
-	}
-
-	static GamePlan? FindWeb(string dir)
-	{
-		foreach (var web in new[] { Path.Combine(dir, "web"), dir })
-			if (File.Exists(Path.Combine(web, "index.html")) && File.Exists(Path.Combine(web, "game.js")))
-				return new GamePlan { Kind = GameKind.Web, Path = Path.GetFullPath(web) };
-		return null;
 	}
 
 	static string? OnPath(string exe)
@@ -121,7 +98,7 @@ static class GameLocator
 		return null;
 	}
 
-	/** The web folder holding Haxen, the map editor (it ships beside the web build). **/
+	/** The web folder holding Haxen, the map editor. **/
 	public static string? FindHaxen(string overridePath)
 	{
 		foreach (var dir in CandidateDirs(overridePath))
@@ -158,9 +135,7 @@ static class GameLocator
 
 	/**
 		Chrome if it's installed, otherwise Edge (on every Windows 10/11 PC), to
-		open the web build as an app window. Chrome comes first because Edge's
-		"browsing controls" turn the controller into a pointer and keep it from
-		the game until the player picks "Use game controls" (§13.12).
+		show Haxen in a window of its own.
 	**/
 	public static string? FindBrowser() => FindChrome() ?? FindEdge();
 

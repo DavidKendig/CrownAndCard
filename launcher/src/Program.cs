@@ -51,7 +51,7 @@ static class Program
 		Application.ThreadException += (_, e) => ReportFatal(e.Exception);
 		AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportFatal(e.ExceptionObject as Exception);
 		SessionRecorder.RecoverAbandoned();
-		var form = new LauncherForm();
+		var form = new LauncherForm(Array.IndexOf(args, "--dev-windowed") >= 0);
 		var registration = ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) =>
 		{
 			try { form.BeginInvoke(new Action(form.ShowFromAnotherLaunch)); }

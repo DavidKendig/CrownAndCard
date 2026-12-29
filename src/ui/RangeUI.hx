@@ -22,9 +22,6 @@ class RangeUI extends h2d.Object {
 	public final range:TargetRange;
 	public var open(get, never):Bool;
 	inline function get_open():Bool return menu.visible;
-	/** The weapon's sheets are decoded. Until then it stays below the view. **/
-	public var ready(get, never):Bool;
-	inline function get_ready():Bool return art != null && art.ready;
 
 	final player:PlayerController;
 	final settings:core.Settings;
@@ -206,7 +203,7 @@ class RangeUI extends h2d.Object {
 		click = false;
 		if (fire && !atRack() && range.fire(player.x, player.y, player.eyeZ(), player.yaw + drift(), player.pitch + recoil())) {
 			var gain = settings.masterVolume * settings.effectsVolume / 10000;
-			if (gain > 0 && (!settings.muteInBackground || hxd.Window.getInstance().isFocused) && OggSound.audible()) {
+			if (gain > 0 && (!settings.muteInBackground || hxd.Window.getInstance().isFocused)) {
 				if (voices.length >= VOICES) voices.shift().stop();
 				voices.push(sound(weapon).play(false, gain));
 			}
@@ -218,8 +215,8 @@ class RangeUI extends h2d.Object {
 		phase += dt * 6.2;
 		sway += ((player.isMoving ? 1 : 0) - sway) * (1 - Math.exp(-12 * dt));
 		var motion = sway * player.bobAmount, changing = range.reloading > 0;
-		lift = art.ready ? Math.max(0, lift - dt * 3.2) : 1;
-		gun.visible = art.ready && (!aiming || art.scope == null);
+		lift = Math.max(0, lift - dt * 3.2);
+		gun.visible = !aiming || art.scope == null;
 		var done = 1 - range.reloading / range.weapon.reload, frame = 0, wide = changing || aiming;
 		if (gun.visible) {
 			frame = art.frame(range.since, range.ammo == 0);

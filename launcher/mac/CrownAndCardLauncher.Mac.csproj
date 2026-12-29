@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   The launcher for macOS (Apple Silicon): the Windows launcher's own code in
-  ../src (server, sessions, saves, maps, multiplayer, settings, news, updates),
+  ../src (server, sessions, maps, multiplayer, settings, news, updates),
   built with MACOS defined, plus a Mac UI in Avalonia and Mac versions of the
   few Windows-only parts (JSON, menu music output, controller).
   Build the app bundle with launcher/mac/build.sh.

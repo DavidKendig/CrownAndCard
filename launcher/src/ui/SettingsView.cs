@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.Drawing;
-using System.Linq;
 using System.Windows.Forms;
 
 namespace CrownAndCard.Launcher.UI;
@@ -12,16 +11,12 @@ namespace CrownAndCard.Launcher.UI;
 **/
 sealed class SettingsView : UserControl
 {
-	/** Raised with the name of what changed: "gamePath" (also the game window choice), "newsCategory" or "game". **/
+	/** Raised with the name of what changed: "gamePath", "newsCategory" or "game". **/
 	public event Action<string>? Changed;
 
 	readonly LauncherSettings s;
 	bool loading;
 
-	readonly Choice gameWindow = new(("native", "Its own window (best for controllers)"), ("browser", "A browser window (web build)"));
-	readonly Choice displayMode = new(("windowed", "Windowed"), ("fullscreen", "Fullscreen"));
-	readonly Choice windowSize = new(LauncherSettings.WindowSizes.Select(w => ($"{w.W}x{w.H}", $"{w.W} × {w.H}")).ToArray());
-	readonly Choice scaling = new(("integer", "Whole-number (sharpest pixels)"), ("fit", "Fill the window"));
 	readonly Choice renderHeight = new(("480", "480 lines"), ("720", "720 lines (sharpest)"));
 	readonly Slider fov = new() { Minimum = 70, Maximum = 110, Suffix = "°" };
 	readonly Slider headBob = new();
@@ -56,10 +51,6 @@ sealed class SettingsView : UserControl
 		pathRow.Controls.AddRange([gamePath, browse]);
 
 		var graphics = Group("GRAPHICS",
-			("Run the game in", gameWindow),
-			("Display", displayMode),
-			("Window size", windowSize),
-			("Pixel scaling", scaling),
 			("Render resolution", renderHeight),
 			("Field of view", fov),
 			("Head bob and sway", headBob),
@@ -105,13 +96,12 @@ sealed class SettingsView : UserControl
 		Controls.Add(layout);
 
 		LoadValues();
-		foreach (var choice in new[] { displayMode, windowSize, scaling, renderHeight, lookStyle })
+		foreach (var choice in new[] { renderHeight, lookStyle })
 			choice.SelectedIndexChanged += (_, _) => Apply("game");
 		foreach (var slider in new[] { fov, headBob, mouseSensitivity, master, music, effects, voices })
 			slider.ValueChanged += (_, _) => Apply("game");
 		foreach (var box in new[] { showFps, muteInBackground, minimize, showGameLog, autoUpdate })
 			box.CheckedChanged += (_, _) => Apply("game");
-		gameWindow.SelectedIndexChanged += (_, _) => Apply("gamePath");
 		newsCategory.SelectedIndexChanged += (_, _) => Apply("newsCategory");
 		gamePath.Leave += (_, _) => Apply("gamePath");
 		gamePath.KeyDown += (_, e) =>
@@ -134,10 +124,6 @@ sealed class SettingsView : UserControl
 	void LoadValues()
 	{
 		loading = true;
-		gameWindow.Value = s.GameWindow;
-		displayMode.Value = s.Fullscreen ? "fullscreen" : "windowed";
-		windowSize.Value = $"{s.WindowWidth}x{s.WindowHeight}";
-		scaling.Value = s.Scaling;
 		renderHeight.Value = s.RenderHeight.ToString();
 		fov.Value = s.Fov;
 		headBob.Value = s.HeadBob;
@@ -162,15 +148,6 @@ sealed class SettingsView : UserControl
 	{
 		if (loading)
 			return;
-		s.GameWindow = gameWindow.Value;
-		s.Fullscreen = displayMode.Value == "fullscreen";
-		var size = windowSize.Value.Split('x');
-		if (size.Length == 2 && int.TryParse(size[0], out var w) && int.TryParse(size[1], out var h))
-		{
-			s.WindowWidth = w;
-			s.WindowHeight = h;
-		}
-		s.Scaling = scaling.Value;
 		s.RenderHeight = renderHeight.Value == "720" ? 720 : 480;
 		s.Fov = fov.Value;
 		s.HeadBob = headBob.Value;
@@ -197,10 +174,6 @@ sealed class SettingsView : UserControl
 	void ResetGraphicsAndAudio()
 	{
 		var d = new LauncherSettings();
-		s.Fullscreen = d.Fullscreen;
-		s.WindowWidth = d.WindowWidth;
-		s.WindowHeight = d.WindowHeight;
-		s.Scaling = d.Scaling;
 		s.RenderHeight = d.RenderHeight;
 		s.Fov = d.Fov;
 		s.HeadBob = d.HeadBob;
@@ -219,7 +192,7 @@ sealed class SettingsView : UserControl
 
 	void Browse()
 	{
-		using var dialog = new FolderBrowserDialog { Description = "Choose the folder that contains the game (native\\game.hl with hl.exe, CrownAndCard.exe, or web\\index.html)." };
+		using var dialog = new FolderBrowserDialog { Description = "Choose the folder that contains the game (native\\game.hl with hl.exe, or CrownAndCard.exe)." };
 		if (dialog.ShowDialog(this) == DialogResult.OK)
 		{
 			gamePath.Text = dialog.SelectedPath;

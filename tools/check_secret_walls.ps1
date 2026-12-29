@@ -11,5 +11,5 @@
 $ErrorActionPreference = "Stop"
 $map = Join-Path (Split-Path $PSScriptRoot -Parent) "res\maps\manor.json"
 if ((Get-Content $map -Raw) -match '"secretWalls"\s*:\s*"clear"') {
-    throw "The secret rooms still have glass walls, so players would see them. Set SECRET_WALLS = `"solid`" in tools\manor\build_manor.py, run it, and build the games again. For a package with the glass, meant for testing, use -GlassWalls."
+    throw "The secret rooms still have glass walls, so players would see them. Set SECRET_WALLS = `"solid`" in tools\manor\build_manor.py, run it, and rebuild the game. For a package with the glass, meant for testing, use -GlassWalls."
 }

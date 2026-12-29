@@ -32,7 +32,7 @@ class WordsTest extends utest.Test {
 		}
 		for (path in files) for (line in code(path)) {
 			read++;
-			if (line.indexOf("GameLog.") >= 0 || line.indexOf("document.title") >= 0) continue;
+			if (line.indexOf("GameLog.") >= 0) continue;
 			for (i in 0...line.length) if (line.charCodeAt(i) > 126 && KNOWN.indexOf(line.charAt(i)) < 0) {
 				Assert.fail('$path: "${line.charAt(i)}" in ${StringTools.trim(line)}');
 				break;

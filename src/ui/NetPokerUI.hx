@@ -36,10 +36,6 @@ class NetPokerUI extends CardGameScreen {
 	var decisionKey = "";
 
 	final link:NetLink;
-	#if js
-	final onPageHide:js.html.Event->Void;
-	var timer:Null<Int> = null;
-	#end
 
 	public function new(parent:h2d.Object, faces:CardFaces, link:NetLink, isHost:Bool, hostName:String) {
 		super(parent, faces, "holdem");
@@ -51,25 +47,12 @@ class NetPokerUI extends CardGameScreen {
 			guest = new PokerGuest(link);
 			host = null;
 		}
-		#if js
-		// Closing the window gets up from the table (and a host's closes it for everyone).
-		onPageHide = _ -> goodbye();
-		js.Browser.window.addEventListener("pagehide", onPageHide);
-		// Browsers stop drawing hidden, minimized or covered windows, but the host's
-		// table has to keep dealing for everyone: a timer runs it whenever frames stop.
-		if (host != null) timer = js.Browser.window.setInterval(() -> if (haxe.Timer.stamp() - lastRun > .4) runHost(), 500);
-		#end
 	}
 
 	/** Gets up (telling the others), stops listening, and removes the screen. **/
 	public function dispose():Void {
 		goodbye();
 		link.close();
-		#if js
-		js.Browser.window.removeEventListener("pagehide", onPageHide);
-		if (timer != null) js.Browser.window.clearInterval(timer);
-		timer = null;
-		#end
 		remove();
 	}
 
@@ -94,7 +77,7 @@ class NetPokerUI extends CardGameScreen {
 	function view():Dynamic return host != null ? host.viewFor(0) : guest.view;
 
 	override public function status():String {
-		var v:Dynamic = view(); // typed by its first use otherwise, and the native game then takes the hand's number for text
+		var v:Dynamic = view(); // typed by its first use otherwise, and HashLink then takes the hand's number for text
 		return v == null ? "multiplayer: connecting" : 'multiplayer ${host != null ? "host" : "guest"} hand ${v.hand} ${v.stage}';
 	}
 

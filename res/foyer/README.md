@@ -6,9 +6,9 @@ Generated with the built-in image_gen tool for Crown & Card. Sources are saved i
 
 The foyer has a desk-facing spawn, a hooded Mr. Quill, explicit Guest Register saves, a three-tier **3D** fountain, and a 20-tread staircase with separate removable velvet rope barriers. The fountain uses `world/Fountain.hx` revolved geometry with dedicated marble/water PNG materials, translucent rippling pools, gravity-shaped streams and ballistic splash droplets. See `../materials/README.md` for the new fountain and pillar art. `foyer/fountain.png` is the original visual reference, no longer rendered as a billboard. Doors and desk are fixed planes on solid geometry. Save data currently records check-ins and explored rooms; campaign systems are not yet implemented.
 
-Controls: F / controller A or click the desk prompt to save. Approach the south doors for the translucent Stay/Leave menu. Escape / B cancels; arrows or d-pad select, Enter / A activates. Stay is the default. Web builds attempt to close their tab and otherwise stop at a departure screen. Loading restores the saved page and spawns at the desk.
+Controls: F / controller A or click the desk prompt to save. Approach the south doors for the translucent Stay/Leave menu. Escape / B cancels; arrows or d-pad select, Enter / A activates. Stay is the default. Loading restores the saved page and spawns at the desk.
 
-Launcher saves: `%LOCALAPPDATA%/CrownAndCard/saves/guest-register.json`, token-protected local API with atomic replacement and a `.bak` page. Standalone web preview uses localStorage. Native builds use the same data directory on Windows. No auto-save on departure.
+Saves: `%LOCALAPPDATA%/CrownAndCard/saves/guest-register.json`, replaced in one step, with the page before it kept as `.bak`. No auto-save on departure.
 
 ## Entrance windows and nighttime courtyard
 
@@ -16,7 +16,7 @@ The front facade has four true wall openings with transparent glass, deep ivory 
 
 `world/FoyerStorm.hx` builds a real 3D courtyard with wet slate paths, hedges, iron railings and layered evergreen trees. All surfaces use the game's indexed palette and nearest sampling. Rain falls in depth layers outside, with branching lightning (`world/Lightning.hx`, `art/LightningArt.hx`) that lights the clouds, the grounds and the rooms behind their windows (`world/StormLight.hx`), followed by thunder at the speed of sound. Weather uses an independent cosmetic RNG, leaving game outcomes untouched. Rain and thunder (`world/StormAudio.hx`) change with the room the player is in, follow Master/Effects volume and background muting, and stop on departure. They are public-domain field recordings, credited in `../audio/weather/README.md`.
 
-In a development build, `crownDebug.teleport(53, 17, -90, 2)` in the browser's console faces the front windows.
+In a development build, starting the game with `--view=53,17,-90,2` faces the front windows.
 
 ## Source prompts (built-in imagegen)
 

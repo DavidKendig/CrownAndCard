@@ -21,7 +21,7 @@ class GuestRegisterTest extends utest.Test {
 	}
 
 	#if sys
-	/** Runs `test` with the native build's saves in a folder of their own. **/
+	/** Runs `test` with the saves in a folder of their own. **/
 	static function withSaves(test:(page:String)->Void) {
 		var home=Sys.getEnv("LOCALAPPDATA"), root=haxe.io.Path.join([Sys.getCwd(),"bin","test-saves"]), folder=root+"/CrownAndCard/saves", page=folder+"/guest-register.json";
 		function clean() for (end in ["",".bak",".tmp"]) if (sys.FileSystem.exists(page+end)) sys.FileSystem.deleteFile(page+end);
@@ -37,7 +37,7 @@ class GuestRegisterTest extends utest.Test {
 	}
 
 	static function open():{register:GuestRegister, error:Null<String>, calls:Int} {
-		var out={register:new GuestRegister(null),error:null,calls:0};
+		var out={register:new GuestRegister(),error:null,calls:0};
 		out.register.load(e->{out.error=e; out.calls++;});
 		return out;
 	}

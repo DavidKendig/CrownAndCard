@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package core;
 
-enum abstract Scaling(String) to String {
-	/** Whole-number upscaling with letterboxing (§5.2). **/
-	var Integer = "integer";
-
-	/** Fill the window height, even at fractional scales. **/
-	var Fit = "fit";
-}
-
 enum abstract LookStyle(String) to String {
 	/** Build-style y-shearing: the image slides, walls stay vertical (§5.5). **/
 	var Shear = "shear";
@@ -19,18 +11,14 @@ enum abstract LookStyle(String) to String {
 
 /**
 	Player-facing graphics and audio options. The launcher passes them in as
-	`--key=value` arguments (native) or URL parameters (web); see LaunchOptions.
-	Every value is clamped, so a bad option can never break the game.
+	`--key=value` arguments; see LaunchOptions. Every value is clamped and
+	options it doesn't know are ignored, so a bad one can never break the game.
+	There's none for the display: the game always fills the screen (§5.2).
 	Changed in the game menu, they go back to the launcher (`toOptions`,
 	SettingsSync) to be passed in again next time.
 **/
 class Settings {
 	// Graphics
-	public var fullscreen = true; // the game opens fullscreen; Alt+Enter, F11 or the launcher's Display setting for a window
-	public var windowWidth = 1280;
-	public var windowHeight = 720;
-	public var scaling:Scaling = Integer;
-
 	/** Lines everything renders at: 480, or 720 (render.Resolution). Screens keep their 360-line layout. **/
 	public var renderHeight = 480;
 
@@ -57,10 +45,6 @@ class Settings {
 
 	public static function fromOptions(options:Map<String, String>):Settings {
 		var s = new Settings();
-		s.fullscreen = bool(options, "fullscreen", s.fullscreen);
-		s.windowWidth = int(options, "windowWidth", s.windowWidth, 640, 7680);
-		s.windowHeight = int(options, "windowHeight", s.windowHeight, 360, 4320);
-		s.scaling = options.get("scaling") == "fit" ? Fit : Integer;
 		var lines = options.exists("renderHeight") ? Std.parseInt(options.get("renderHeight")) : null;
 		s.renderHeight = render.Resolution.supported(lines == null ? s.renderHeight : lines);
 		s.fov = int(options, "fov", s.fov, 70, 110);
@@ -85,10 +69,6 @@ class Settings {
 	/** Plain object for telemetry reports. **/
 	public function toReport():Dynamic {
 		return {
-			fullscreen: fullscreen,
-			windowWidth: windowWidth,
-			windowHeight: windowHeight,
-			scaling: (scaling : String),
 			renderHeight: renderHeight,
 			fov: fov,
 			headBob: headBob,
@@ -107,10 +87,6 @@ class Settings {
 	public function toOptions():haxe.DynamicAccess<String> {
 		inline function b(v:Bool) return v ? "1" : "0";
 		return {
-			fullscreen: b(fullscreen),
-			windowWidth: Std.string(windowWidth),
-			windowHeight: Std.string(windowHeight),
-			scaling: (scaling : String),
 			renderHeight: Std.string(renderHeight),
 			fov: Std.string(fov),
 			headBob: Std.string(headBob),

@@ -18,7 +18,7 @@ using Avalonia.Threading;
 namespace CrownAndCard.Launcher.UI;
 
 /**
-	The game log window (§13.12): what the native game window is doing, live.
+	The game log window (§13.12): what the game is doing, live.
 	One timeline from the game's own log, the events it reports and the
 	launcher's notes. Filter by level and source, search, copy lines, or follow
 	along as they arrive. It follows the running session, or shows a saved one
@@ -152,8 +152,8 @@ sealed class GameLogWindow : Window
 		if (instance == null)
 		{
 			instance = new GameLogWindow { ShowActivated = activate };
-			// Bottom right of the screen, out of the way of a centered game window.
-			if (instance.Screens.Primary is { } screen)
+			// Keep the live log off the game's display where possible.
+			if ((instance.Screens.All.FirstOrDefault(s => !s.IsPrimary) ?? instance.Screens.Primary) is { } screen)
 			{
 				var area = screen.WorkingArea;
 				double scale = screen.Scaling;

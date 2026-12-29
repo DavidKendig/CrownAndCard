@@ -57,7 +57,7 @@ class StormAudio {
 			t.wait -= dt;
 			if (t.wait > 0) continue;
 			coming.remove(t);
-			if (gain <= 0 || !OggSound.audible()) continue;
+			if (gain <= 0) continue;
 			var muffle = new LowPass(), channel = t.sound.play(false, 0);
 			channel.addEffect(muffle);
 			rolling.push({channel: channel, muffle: muffle, volume: t.volume, dulled: t.dulled});

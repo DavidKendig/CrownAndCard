@@ -89,11 +89,6 @@ class InputMode {
 	/** haxe.Timer.stamp() of the last controller input. **/
 	public static var lastPadInput = -100.0;
 
-	#if devtools
-	/** Dev-only: show controller prompts without a controller (crownDebug.padPrompts). **/
-	public static var forcePad = false;
-	#end
-
 	/**
 		True just after the controller was used. Mouse input then is most likely
 		the controller itself (Steam's desktop layout turns sticks and triggers
@@ -114,12 +109,6 @@ class InputMode {
 
 	/** Call every frame: any button or a pushed stick switches the prompts to the controller. **/
 	public static function update(pad:hxd.Pad):Void {
-		#if devtools
-		if (forcePad) {
-			usingPad = true;
-			return;
-		}
-		#end
 		if (!pad.connected) {
 			usingPad = false;
 			return;
@@ -164,7 +153,7 @@ class MenuInput {
 		down = K.isPressed(K.DOWN) || K.isPressed(K.S) || (p && pad.isPressed(pad.config.dpadDown)) || (sy == 1 && stickY != 1);
 		left = K.isPressed(K.LEFT) || K.isPressed(K.A) || (p && pad.isPressed(pad.config.dpadLeft)) || (sx == -1 && stickX != -1);
 		right = K.isPressed(K.RIGHT) || K.isPressed(K.D) || (p && pad.isPressed(pad.config.dpadRight)) || (sx == 1 && stickX != 1);
-		// Alt+Enter is the fullscreen toggle, not a menu choice.
+		// With Alt it's a shortcut of the system's or another program's, not a menu choice.
 		confirm = K.isPressed(K.F) || (K.isPressed(K.ENTER) && !K.isDown(K.ALT)) || (p && pad.isPressed(pad.config.A));
 		alt = K.isPressed(K.SPACE) || (p && pad.isPressed(pad.config.X));
 		back = K.isPressed(K.ESCAPE) || K.isPressed(K.BACKSPACE) || (p && pad.isPressed(pad.config.B));

@@ -1,17 +1,24 @@
 @echo off
-rem Rebuilds everything the launcher runs after a git pull: the native game,
-rem the web game, Haxen and CrownAndCardLauncher.exe (close the launcher first).
+rem Rebuild both native builds, Haxen and the launcher. Close the launcher first.
 rem   rebuild.bat          build, then wait for a key
 rem   rebuild.bat /nopause build and exit (for scripts)
 setlocal
 cd /d "%~dp0"
+rem A workspace can keep a portable compiler here instead of installing it system-wide.
+where haxe >nul 2>nul
+if errorlevel 1 if exist "bin\toolchain\haxe\haxe.exe" (
+    set "HAXEPATH=%CD%\bin\toolchain\haxe"
+    set "HAXE_STD_PATH=%CD%\bin\toolchain\haxe\std"
+    set "NEKOPATH=%CD%\bin\toolchain\neko"
+    set "PATH=%CD%\bin\toolchain\haxe;%CD%\bin\toolchain\neko;%PATH%"
+)
 
-echo [1/4] Game, native window (native\game.hl)
+echo [1/4] Game (native\game.hl)
 call haxe build-hl.hxml || goto :failed
 if not exist native\hl.exe echo   HashLink isn't in native\ yet; run: powershell -File tools\fetch_hashlink.ps1
 
-echo [2/4] Game, web build (web\game.js)
-call haxe build-js.hxml || goto :failed
+echo [2/4] Developer game (bin\dev\game.hl)
+call haxe build-dev.hxml || goto :failed
 
 echo [3/4] Haxen (web\haxen.js)
 call haxe haxen.hxml || goto :failed

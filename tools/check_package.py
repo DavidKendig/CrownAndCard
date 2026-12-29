@@ -6,11 +6,11 @@
 launcher/build.ps1 -Package runs it before it makes the zip and the installer.
 Only what comes with Windows 10 and 11 may be missing from the package:
 
-- every file of the launcher, both builds of the game, Haxen and the licenses is there;
-- both builds are of the version in version.json (a forgotten rebuild ships an old game);
-- every library the native build loads is there, with every DLL those need in turn.
+- every file of the launcher, the game, Haxen and the licenses is there;
+- the game is of the version in version.json (a forgotten rebuild ships an old game);
+- every library the game loads is there, with every DLL those need in turn.
   A PC with developer tools hides a missing Visual C++ runtime, a player's doesn't;
-- the web pages load nothing the package lacks.
+- Haxen's page loads nothing the package lacks.
 """
 import json
 import os
@@ -19,7 +19,7 @@ import struct
 import sys
 
 FILES = """CrownAndCardLauncher.exe CrownAndCardLauncher.exe.config cc_vorbis.dll music/menu-loop-dark.ogg version.json
-LICENSE LICENSE-ASSETS web/index.html web/game.js web/haxen.html web/haxen.js native/hl.exe native/libhl.dll native/game.hl native/cc_entropy.hdll""".split()
+LICENSE LICENSE-ASSETS web/haxen.html web/haxen.js native/hl.exe native/libhl.dll native/game.hl native/cc_entropy.hdll""".split()
 
 # In System32 on many PCs, but put there by other programs' installers.
 NOT_WINDOWS = re.compile(r"(msvcp|vcruntime|msvcr|concrt|vcomp|vccorlib|mfc)\d", re.I)
@@ -128,13 +128,18 @@ def imports(path):
 def main():
     root = sys.argv[1]
     problems = [f"{f} is missing." for f in FILES if not os.path.isfile(os.path.join(root, f))]
+    for obsolete in ("web/index.html", "web/game.js", "web/game.js.map", "bin/dev/game.hl"):
+        if os.path.exists(os.path.join(root, obsolete)):
+            problems.append(f"{obsolete} should not ship.")
     if not problems:
         with open(os.path.join(root, "version.json"), encoding="utf-8") as f:
             version = json.load(f)["version"]
-        for f in ("web/game.js", "native/game.hl"):
-            with open(os.path.join(root, f), "rb") as game:
-                if version.encode() not in game.read():
-                    problems.append(f"{f} isn't version {version}: build it again.")
+        with open(os.path.join(root, "native/game.hl"), "rb") as game:
+            bytecode = game.read()
+            if version.encode() not in bytecode:
+                problems.append(f"native/game.hl isn't version {version}: build it again.")
+            if b"dev-windowed" in bytecode or b"Test error (F10" in bytecode:
+                problems.append("Developer tools in native/game.hl. Rebuild with haxe build-hl.hxml.")
 
         native = os.path.join(root, "native")
         there = {f.lower(): f for f in os.listdir(native)}
@@ -154,11 +159,10 @@ def main():
             if NOT_WINDOWS.match(needed):
                 problems.append(f"cc_vorbis.dll needs {needed}, which isn't part of Windows.")
 
-        for page in ("index.html", "haxen.html"):
-            with open(os.path.join(root, "web", page), encoding="utf-8") as f:
-                for link in re.findall(r"""<(?:script|link|img)\b[^>]*?(?:src|href)\s*=\s*["']([^"']+)""", f.read()):
-                    if not link.startswith("data:") and not os.path.isfile(os.path.join(root, "web", link)):
-                        problems.append(f"web/{page} loads {link}, which isn't in the package.")
+        with open(os.path.join(root, "web/haxen.html"), encoding="utf-8") as f:
+            for link in re.findall(r"""<(?:script|link|img)\b[^>]*?(?:src|href)\s*=\s*["']([^"']+)""", f.read()):
+                if not link.startswith("data:") and not os.path.isfile(os.path.join(root, "web", link)):
+                    problems.append(f"web/haxen.html loads {link}, which isn't in the package.")
     if problems:
         sys.exit("The package isn't complete:\n  " + "\n  ".join(problems))
     count = sum(len(files) for _, _, files in os.walk(root))

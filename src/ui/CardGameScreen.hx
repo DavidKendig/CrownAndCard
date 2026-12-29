@@ -222,7 +222,7 @@ class CardGameScreen extends h2d.Object {
 			panelBody.text = body;
 			panelBody.textAlign = Center;
 			panelBody.maxWidth = null;
-			var pw = Math.min(screenW - 24, Math.max(260, Math.max(panelTitle.textWidth, body == "" ? 0 : panelBody.textWidth) + 32)); // empty centered text measures NaN in the browser
+			var pw = Math.min(screenW - 24, Math.max(260, Math.max(panelTitle.textWidth, body == "" ? 0 : panelBody.textWidth) + 32)); // empty centered text measures NaN
 			panelBody.maxWidth = pw - 24;
 			var ph = 30 + (body == "" ? 0 : panelBody.textHeight) + (options.length > 0 ? 30 : 8);
 			var top = Math.round(Math.max(24, 150 - ph / 2));

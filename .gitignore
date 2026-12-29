@@ -2,8 +2,6 @@
 .haxelsp/recording/
 dump/
 bin/
-web/game.js
-web/game.js.map
 /native/
 launcher/bin/
 dist/
@@ -15,6 +13,7 @@ web/haxen.js.map
 /Crown & Card.app/
 launcher/mac/bin/
 launcher/mac/obj/
+/tests/game/__pycache__/
 
 # Binary files stay out of this repository from now on: pictures, sounds, video,
 # models, fonts, archives and built programs. The ones already here stay tracked.

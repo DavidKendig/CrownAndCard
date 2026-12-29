@@ -2,8 +2,7 @@
 package core;
 
 /**
-	The game's log (§13.12). The browser build had the developer console; the
-	native window has none, so everything worth knowing comes through here:
+	The game's log (§13.12). Everything worth knowing comes through here:
 	`trace`, window and controller changes (WindowWatch), and uncaught errors
 	with their stack.
 
@@ -14,7 +13,6 @@ package core;
 	  with the session and shows live in its game log window.
 	- Run on its own, it also goes to %LOCALAPPDATA%\CrownAndCard\logs\game.log
 	  (the previous run's is kept as game.prev.log).
-	- In the browser it goes to the console.
 	- Errors are handed to `onError` (Telemetry). An error that repeats every
 	  frame is logged at most every few seconds, with a count.
 **/
@@ -32,7 +30,7 @@ class GameLog {
 	static var file:Null<sys.io.FileOutput>;
 	#end
 
-	/** Hooks `trace` and, on native builds, uncaught errors. Call first thing. **/
+	/** Hooks `trace` and uncaught errors. Call first thing. **/
 	public static function init(underLauncher:Bool):Void {
 		#if sys
 		if (!underLauncher) openFile();
@@ -95,13 +93,7 @@ class GameLog {
 		var line = '${clock()} ${StringTools.rpad(level, " ", 5)} [$tag] ' + message.split("\r").join("").split("\n").join("\n    ");
 		if (stack != null && StringTools.trim(stack) != "")
 			for (frame in StringTools.trim(stack).split("\n")) line += "\n    " + StringTools.trim(frame);
-		#if js
-		switch (level) {
-			case "ERROR": js.Browser.console.error(line);
-			case "WARN": js.Browser.console.warn(line);
-			default: js.Browser.console.log(line);
-		}
-		#elseif sys
+		#if sys
 		try {
 			var out = Sys.stdout();
 			out.writeString(line + "\n", UTF8);
@@ -123,7 +115,7 @@ class GameLog {
 	}
 
 	static function target():String
-		return #if hl "native (HashLink)" #elseif js "web" #else "unknown" #end;
+		return #if hl "native (HashLink)" #else "unknown" #end;
 
 	#if sys
 	static function openFile():Void {

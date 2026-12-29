@@ -43,9 +43,7 @@ class LauncherLink implements NetLink {
 	public var onEvent:NetEvent->Void = _ -> {};
 
 	final api:String;
-	#if js
-	var events:Null<js.html.EventSource>;
-	#elseif sys
+	#if sys
 	var events:Null<core.LocalHttp.EventStream>;
 
 	/** The launcher said the session ended. **/
@@ -54,14 +52,7 @@ class LauncherLink implements NetLink {
 
 	public function new(api:String) {
 		this.api = StringTools.endsWith(api, "/") ? api.substr(0, api.length - 1) : api;
-		#if js
-		if (!isLocal(this.api)) throw 'Multiplayer needs the launcher (got "$api")';
-		events = new js.html.EventSource(this.api + "/net/events");
-		events.onmessage = (e:js.html.MessageEvent) -> {
-			var data:Dynamic = try haxe.Json.parse(e.data) catch (_:Dynamic) null;
-			if (data != null) dispatch(data);
-		};
-		#elseif sys
+		#if sys
 		if (!isLocal(this.api)) throw 'Multiplayer needs the launcher (got "$api")';
 		events = core.LocalHttp.stream(this.api + "/net/events", text -> {
 			var data:Dynamic = try haxe.Json.parse(text) catch (_:Dynamic) null;
@@ -95,10 +86,7 @@ class LauncherLink implements NetLink {
 
 	public function send(to:Int, body:Dynamic):Void {
 		var json = haxe.Json.stringify({to: to, body: body});
-		#if js
-		// keepalive: a goodbye sent as the page closes still arrives.
-		js.Syntax.code("fetch({0}, {method: 'POST', body: {1}, keepalive: true, headers: {'Content-Type': 'application/json'}}).catch(function() {})", api + "/net/send", json);
-		#elseif sys
+		#if sys
 		// One worker thread sends them all, so moves arrive in the order they were made.
 		core.LocalHttp.request("POST", api + "/net/send", json);
 		#end
@@ -106,17 +94,18 @@ class LauncherLink implements NetLink {
 
 	public function close():Void {
 		onEvent = _ -> {};
-		#if js
-		if (events != null) events.close();
-		events = null;
-		#elseif sys
+		#if sys
 		if (events != null) events.close();
 		events = null;
 		#end
 	}
 
 	public static function isLocal(url:Null<String>):Bool
+		#if sys
 		return core.LocalHttp.parse(url) != null;
+		#else
+		return false;
+		#end
 }
 
 /**

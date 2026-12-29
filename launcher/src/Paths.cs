@@ -11,25 +11,26 @@ namespace CrownAndCard.Launcher;
 static class Paths
 {
 	public static string DataDir { get; } =
+#if VERIFY
+		Path.Combine(AppContext.BaseDirectory, "data", "reports-" + Guid.NewGuid().ToString("N"));
+#else
 		Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrownAndCard");
+#endif
 
 	public static string SettingsFile => Path.Combine(DataDir, "launcher-settings.json");
 	public static string NewsCache => Path.Combine(DataDir, "news-cache.json");
 	public static string SessionsDir => Path.Combine(DataDir, "sessions");
 
 	/**
-		Data folder for the game's guest-mode browser window, so it runs as its own
+		Data folder for Haxen's guest-mode browser window, so it runs as its own
 		process, separate from the player's normal browser. Chrome and Edge each
 		get their own: they can't share one.
 	**/
-	public static string BrowserProfileDir(string browser) => Path.Combine(DataDir, "game-window" + ProfileSuffix(browser));
-
-	/** Haxen's own app-window data folder, so it can run beside the game window. **/
-	public static string HaxenProfileDir(string browser) => Path.Combine(DataDir, "haxen-window" + ProfileSuffix(browser));
-
-	static string ProfileSuffix(string browser) =>
-		Path.GetFileName(browser).Equals("chrome.exe", StringComparison.OrdinalIgnoreCase)
-		|| Path.GetFileName(browser).Equals("Google Chrome", StringComparison.Ordinal) ? "-chrome" : "";
+	public static string HaxenProfileDir(string browser)
+	{
+		var chrome = Path.GetFileName(browser) is var name && (name.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase) || name == "Google Chrome");
+		return Path.Combine(DataDir, "haxen-window" + (chrome ? "-chrome" : ""));
+	}
 
 	/** Custom maps made in Haxen (GAME_DESIGN.md §13.6). **/
 	public static string MapsDir => Path.Combine(DataDir, "maps");

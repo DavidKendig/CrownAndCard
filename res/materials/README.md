@@ -12,7 +12,7 @@ New original PNGs generated with the built-in image_gen tool; exact prompts are 
 - `pillar-marble.png`: long grey and gold mineral veins, used by `pillarMarble` on all eight entrance-hall pillar shafts. A stretched vertical texture repeat preserves the long vein structure; other ivory details retain their original material.
 - `fountain-water.png`: blue-teal ripple and caustic artwork for translucent pool surfaces and falling water.
 
-All three are sampled at 256×256 into the master palette at runtime. Pool UVs are planar; bowl UVs follow profile distance to avoid the old pinching. Water includes small surface displacement, local impact ripples and foam, view-dependent opacity, accelerating six-sided streams that narrow with speed, and batched ballistic splash droplets. Motion uses analytic gravity (9.81 m/s²), not a full fluid solver; it does not affect gameplay collision or random outcomes. In a development build, `crownDebug.teleport(53, 17, -90, 2)` in the browser's console faces the fountain.
+All three are sampled at 256×256 into the master palette at runtime. Pool UVs are planar; bowl UVs follow profile distance to avoid the old pinching. Water includes small surface displacement, local impact ripples and foam, view-dependent opacity, accelerating six-sided streams that narrow with speed, and batched ballistic splash droplets. Motion uses analytic gravity (9.81 m/s²), not a full fluid solver; it does not affect gameplay collision or random outcomes. In a development build, starting the game with `--view=53,17,-90,2` faces the fountain.
 
 ## Stair, ceiling and courtyard materials
 

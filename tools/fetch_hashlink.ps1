@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 <#
 .SYNOPSIS
-  Puts the HashLink runtime in native\, beside the native build (native\game.hl).
+  Puts the HashLink runtime in native\, beside the game (native\game.hl).
 
 .DESCRIPTION
   Downloads the official Windows release of HashLink from the HaxeFoundation's
@@ -9,7 +9,7 @@
   publishes for the release asset), and copies the runtime into native\:
   hl.exe, libhl.dll, the .hdll libraries (sdl, openal, fmt, ui, ...) and the
   DLLs they need (SDL2, OpenAL). The launcher then finds native\hl.exe +
-  native\game.hl and runs the game in its own window.
+  native\game.hl and runs the game.
 
   The version must match the hlsdl and hlopenal haxelibs the game compiles
   against (README: Building). To move to a new HashLink, update all three and

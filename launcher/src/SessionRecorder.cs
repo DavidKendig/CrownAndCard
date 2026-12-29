@@ -28,8 +28,8 @@ sealed class SessionSummary
 	- state.json          the game's most recent state heartbeat
 	- state-history.json  the last 120 heartbeats (about 10 minutes)
 	- events.jsonl        start, error and quit events, one per line
-	- game-output.log     console output from native builds, exactly as printed
-	- notes.log           the launcher's own observations (hangs, lost contact)
+	- game-output.log     what the game printed, exactly as printed
+	- notes.log           the launcher's own observations (hangs)
 	- session.log         all of it as one timeline: the game's log lines, the
 	                      events it reported and the launcher's notes (what the
 	                      game log window shows)
@@ -46,17 +46,20 @@ sealed class SessionRecorder
 	public DateTime StartedAt { get; } = DateTime.Now;
 	public DateTime LastContact { get; private set; }
 	public int Heartbeats { get; private set; }
-	public int Errors { get; private set; }
+	// GameLog writes to stdout before it queues an event. An abrupt exit may
+	// leave only the log. Runtime errors on stderr have no corresponding event.
+	int errorEvents, runtimeErrors;
+	public int Errors => Math.Max(errorEvents, LogErrors - runtimeErrors) + runtimeErrors;
 	public string LastRoom { get; private set; } = "";
 	public DateTime? QuitAt { get; private set; }
-
-	/** When the web build's page opened and began to load the game. **/
-	public DateTime? LoadingAt { get; private set; }
 	public bool Ended { get; private set; }
 
-	/** Warnings and errors in the game's own log (native builds), counted apart from reported errors. **/
+	/** Warnings and errors in the game's own log, counted apart from reported errors. **/
 	public int LogWarnings { get; private set; }
 	public int LogErrors { get; private set; }
+
+	/** The last error in the game's own log, or null. **/
+	public string? LastLogError { get; private set; }
 
 	/** The latest heartbeat's state (room, fps, controller...), or null before the first. **/
 	public object? LastState { get; private set; }
@@ -80,12 +83,8 @@ sealed class SessionRecorder
 	readonly List<Action<LogEntry>> listeners = [];
 	readonly GameLogParser parser = new();
 
-	/** Native builds log their own errors; their reported error events would show twice. **/
-	readonly bool gameLogs;
-
 	SessionRecorder(GamePlan plan, LauncherSettings settings)
 	{
-		gameLogs = plan.Kind == GameKind.Native;
 		var id = StartedAt.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
 		Dir = Path.Combine(Paths.SessionsDir, id);
 		for (int n = 2; Directory.Exists(Dir); n++)
@@ -96,7 +95,6 @@ sealed class SessionRecorder
 		info["startedAt"] = Iso(StartedAt);
 		info["launcherVersion"] = Program.Version;
 		info["game"] = plan.Describe();
-		info["gameKind"] = plan.Kind.ToString();
 		info["system"] = new Dictionary<string, object>
 		{
 			["os"] = Environment.OSVersion.VersionString,
@@ -141,14 +139,25 @@ sealed class SessionRecorder
 	/** Records a log entry. Call with the gate held, so entries keep their order. **/
 	void Add(LogEntry entry)
 	{
+		// Events and stderr may interrupt a stdout stack between two frames.
+		// Preserve the original tag and severity when replaying that stack.
+		var previous = entries.LastOrDefault();
+		bool interrupted = entry.Continuation && (previous == null || previous.Source != entry.Source
+			|| previous.Tag != entry.Tag || previous.Level != entry.Level || previous.Time != entry.Time);
 		entries.Add(entry);
 		if (entries.Count > MaxEntries)
 			entries.RemoveRange(0, MaxEntries / 10);
-		Append("session.log", entry.ToLine());
+		Append("session.log", entry.ToLine(interrupted));
 		if (entry.Source == LogSource.Game && !entry.Continuation)
 		{
 			if (entry.Level == LogLevel.Error)
+			{
 				info["logErrors"] = ++LogErrors;
+				if (entry.Tag == "stderr") runtimeErrors++;
+				info["errors"] = Errors;
+				info["lastError"] = entry.Message;
+				LastLogError = entry.Message;
+			}
 			else if (entry.Level == LogLevel.Warn)
 				info["logWarnings"] = ++LogWarnings;
 		}
@@ -226,22 +235,17 @@ sealed class SessionRecorder
 			{
 				var kind = Json.Str(parsed, "kind") ?? "event";
 				Append("events.jsonl", Json.Write(parsed, indent: false));
-				if (kind != "error" || !gameLogs)
-					AddLines(LogSource.Event, kind == "error" ? LogLevel.Error : LogLevel.Info, kind,
-						Json.Str(parsed, "message") ?? "(no message)", kind == "error" ? Json.Str(parsed, "stack") : null);
+				// Errors are in the game's own log already.
+				if (kind != "error")
+					AddLines(LogSource.Event, LogLevel.Info, kind, Json.Str(parsed, "message") ?? "(no message)");
 				switch (kind)
 				{
-					case "loading":
-						LoadingAt ??= DateTime.Now;
-						QuitAt = null;
-						break;
 					case "start":
-						QuitAt = null; // a page reload sends quit, then start again
 						info["platform"] = Json.Get(parsed, "extra", "platform");
 						info["gameSettings"] = Json.Get(parsed, "extra", "settings");
 						break;
 					case "error":
-						Errors++;
+						errorEvents++;
 						info["errors"] = Errors;
 						info["lastError"] = Json.Str(parsed, "message");
 						break;
@@ -261,7 +265,7 @@ sealed class SessionRecorder
 		Changed?.Invoke();
 	}
 
-	/** A line the game printed (native builds). **/
+	/** A line the game printed. **/
 	public void OnOutput(string? line, bool stderr = false)
 	{
 		if (line == null)
@@ -296,10 +300,9 @@ sealed class SessionRecorder
 			if (Ended)
 				return (string)info["status"]!;
 			Ended = true;
-			status = exitCode is int code && code != 0 ? "crashed"
+			status = reason == "failed to start" || exitCode is int code && code != 0 ? "crashed"
 				: Errors > 0 ? "errors"
-				: reason.StartsWith("lost", StringComparison.Ordinal) ? "lost-contact"
-				: reason.StartsWith("the launcher closed", StringComparison.Ordinal) ? "unknown" // the game's end wasn't seen
+				: exitCode == null ? "unknown" // the game's end wasn't seen
 				: "ok";
 			info["status"] = status;
 			info["endedAt"] = Iso(DateTime.Now);
@@ -387,7 +390,28 @@ sealed class SessionRecorder
 				{
 					var lines = LocalText.ReadLog(path, out var truncated);
 					if (truncated) sb.AppendLine(LocalText.Omitted);
-					text = string.Join("\n", lines.Skip(Math.Max(0, lines.Length - tail)));
+					int start = Math.Max(0, lines.Length - tail);
+					// stderr can drain before a backlog of normal output. Include
+					// earlier errors and their stacks even when outside the tail.
+					if (file == "session.log" && start > 0)
+					{
+						var errors = new Queue<string>();
+						for (int i = 0; i < start; i++)
+						{
+							if (lines[i].StartsWith("    ") || !lines[i].Contains(" ERROR [")) continue;
+							var block = new StringBuilder(lines[i]);
+							while (i + 1 < start && lines[i + 1].StartsWith("    "))
+								block.AppendLine().Append(lines[++i]);
+							errors.Enqueue(block.ToString());
+							if (errors.Count > 5) errors.Dequeue();
+						}
+						if (errors.Count > 0)
+						{
+							sb.AppendLine(string.Join("\n", errors));
+							sb.AppendLine("... intervening log lines omitted ...");
+						}
+					}
+					text = string.Join("\n", lines.Skip(start));
 				}
 				sb.AppendLine(text.TrimEnd());
 			}

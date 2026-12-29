@@ -500,11 +500,7 @@ class FoyerStorm {
 		showLightning();
 		for(i in 0...rain.length) rain[i].uvOffset.set(-elapsed*.12+i*.19,-elapsed*(1.15+i*.025));
 		var gain=settings.masterVolume*settings.effectsVolume/10000;
-		#if js
-		if(settings.muteInBackground && !js.Browser.document.hasFocus()) gain=0;
-		#else
 		if(settings.muteInBackground && !hxd.Window.getInstance().isFocused) gain=0;
-		#end
 		mix.update(dt,map,openings,x,y,z);
 		audio.update(dt,gain,mix);
 	}
@@ -528,7 +524,7 @@ class FoyerStorm {
 		audio.stop();
 	}
 	function onWindowEvent(event:hxd.Event):Void {
-		// Stop immediately even if the browser suspends the next animation frame.
+		// At once, not with the next frame: that may take a while with another program in front.
 		if(event.kind==EFocusLost && settings.muteInBackground) audio.stop();
 	}
 

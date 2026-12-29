@@ -311,7 +311,7 @@ class FloorsTest extends utest.Test {
 		Assert.equals(1, haxen.Floors.things(data, 1).fixtures.length);
 	}
 
-	/** The same in the browser and the native game, where whole numbers end at 2,147,483,647. **/
+	/** The same in Haxen and in the game, where whole numbers end at 2,147,483,647. **/
 	function testVeryHighFloors() {
 		var m = house();
 		m.floors[1].elevation = 3000;

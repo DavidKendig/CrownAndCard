@@ -49,9 +49,12 @@ sealed class LauncherForm : Form
 	GameSession? session;
 	GamePlan? plan;
 
-	public LauncherForm()
+	readonly bool developerWindow;
+
+	public LauncherForm(bool developerWindow = false)
 	{
-		Text = "Crown & Card";
+		this.developerWindow = developerWindow;
+		Text = developerWindow ? "Crown & Card · Developer" : "Crown & Card";
 		AutoScaleDimensions = new SizeF(96f, 96f);
 		AutoScaleMode = AutoScaleMode.Dpi;
 		ClientSize = new Size(1180, 760);
@@ -334,11 +337,11 @@ sealed class LauncherForm : Form
 
 	void DetectGame()
 	{
-		plan = GameLocator.Find(settings.GamePath, settings.PreferNative);
+		plan = developerWindow ? GameLocator.FindDeveloper(Paths.ExeDir) : GameLocator.Find(settings.GamePath);
 		gameLabel.Text = plan == null
-			? "Game not found. Set the game folder in Settings."
-			: "Ready  ·  " + plan.Describe();
-		gameLabel.ForeColor = plan == null ? Theme.Amber : plan.Fallback != null ? Theme.Amber : Theme.Cream;
+			? (developerWindow ? "Build with haxe build-dev.hxml and install HashLink." : "Game not found. Set the game folder in Settings.")
+			: (developerWindow ? "Developer  ·  Windowed" : "Ready  ·  " + plan.Describe());
+		gameLabel.ForeColor = plan == null ? Theme.Amber : Theme.Cream;
 		play.Enabled = plan != null && session == null && !updating;
 	}
 
@@ -472,22 +475,16 @@ sealed class LauncherForm : Form
 		catch (Exception e)
 		{
 			Log.Write("Launch failed: " + e);
-			if (plan.Kind == GameKind.Native && OfferBrowserWindow())
-			{
-				Play(mapOverride, walkthrough);
-				return;
-			}
 			MessageBox.Show(this, $"The game couldn't be started:\n\n{e.Message}", "Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			return;
 		}
 		var started = session;
 		session.Ended += status =>
 		{
-			try { BeginInvoke(new Action(() => OnSessionEnded(status, started, mapOverride, walkthrough))); }
+			try { BeginInvoke(new Action(() => OnSessionEnded(status, started))); }
 			catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated) { }
 		};
-		// The native window has no browser console; its log opens beside it (§13.12).
-		if (plan.Kind == GameKind.Native && settings.ShowGameLog)
+		if (settings.ShowGameLog)
 			GameLogWindow.ShowLive(session.Recorder, activate: false);
 		play.Text = "PLAYING…";
 		play.Enabled = false;
@@ -525,7 +522,7 @@ sealed class LauncherForm : Form
 		sessionLabel.Text = $"Playing  ·  {room}  ·  {contact}" + (r.Errors > 0 ? $"  ·  {r.Errors} error(s) recorded" : "");
 	}
 
-	void OnSessionEnded(string status, GameSession ended, string? mapOverride, bool walkthrough)
+	void OnSessionEnded(string status, GameSession ended)
 	{
 		session = null;
 		minimizePending = false;
@@ -540,39 +537,14 @@ sealed class LauncherForm : Form
 			WindowState = FormWindowState.Normal;
 		Activate();
 		ShowLastSession();
-		if (status is "crashed" or "errors" or "lost-contact")
+		if (status is "crashed" or "errors")
 		{
-			if (ended.NativeNeverStarted && OfferBrowserWindow())
-			{
-				Play(mapOverride, walkthrough);
-				return;
-			}
 			ShowView(reports);
-			MessageBox.Show(this, $"The last session ended with a problem ({Theme.StatusText(status).ToLowerInvariant()}). A report was saved; see the Reports tab.",
+			MessageBox.Show(this, ended.Problem(Theme.StatusText(status)),
 				"Crown & Card", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 		}
 		else if (content.Controls.Count == 1 && content.Controls[0] == reports)
 			reports.Reload();
-	}
-
-	/**
-		The game's own window ended before the game was running (a graphics driver
-		without OpenGL 3.2, for one). The web build may still work on that PC:
-		offers it, and remembers the answer if it's yes.
-	**/
-	bool OfferBrowserWindow()
-	{
-		if (GameLocator.Find(settings.GamePath, preferNative: false) is not { Kind: GameKind.Web })
-			return false;
-		var answer = MessageBox.Show(this, "The game couldn't start in its own window on this PC.\n\nPlay in a browser window instead? "
-			+ "The launcher will remember that; you can change it back in Settings.",
-			"Crown & Card", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-		if (answer != DialogResult.Yes)
-			return false;
-		settings.GameWindow = "browser";
-		settings.Save();
-		settingsView.Reload();
-		return true;
 	}
 
 	void ShowLastSession()

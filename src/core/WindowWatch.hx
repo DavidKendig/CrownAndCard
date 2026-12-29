@@ -30,6 +30,9 @@ class WindowWatch {
 		height = w.height;
 		var engine = h3d.Engine.getCurrent();
 		GameLog.info("window", 'Opened at ${width}x$height, ${modeName(mode)}' + (engine == null ? "" : ' (drawing ${engine.width}x${engine.height})'));
+		var displays = sdl.Sdl.getDisplays();
+		for (i => d in displays) if (d.handle == w.currentMonitorIndex)
+			GameLog.info("window", 'Display ${i + 1} of ${displays.length}: ${d.right - d.left}x${d.bottom - d.top}' + (i == 0 ? " (primary)" : ""));
 		if (engine != null) GameLog.info("window", "Graphics: " + engine.driver.getDriverName(true));
 		w.addEventTarget(e -> switch (e.kind) {
 			case EFocus: GameLog.info("window", "Focused");
@@ -48,7 +51,7 @@ class WindowWatch {
 			mode = w.displayMode;
 			GameLog.info("window", "Display mode: " + modeName(mode));
 		}
-		// Dragging a window edge resizes every frame; log where it settles.
+		// Going fullscreen, or changing the display's resolution, can take a few steps; log where it settles.
 		if (resizedAt >= 0 && now - resizedAt > .5) {
 			resizedAt = -1;
 			if (w.width != width || w.height != height) {
@@ -75,11 +78,11 @@ class WindowWatch {
 		}
 	}
 
-	public static function padConnected(p:hxd.Pad):Void
-		GameLog.info("input", 'Controller connected: ${p.name} (slot ${p.index})');
+	public static function padConnected(name:String, index:Int):Void
+		GameLog.info("input", 'Controller connected: $name (slot $index)');
 
-	public static function padDisconnected(p:hxd.Pad):Void
-		GameLog.info("input", 'Controller disconnected: ${p.name} (slot ${p.index})');
+	public static function padDisconnected(name:String, index:Int):Void
+		GameLog.info("input", 'Controller disconnected: $name (slot $index)');
 
 	static function ms(seconds:Float):Int
 		return Math.round(seconds * 1000);

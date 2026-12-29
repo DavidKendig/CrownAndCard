@@ -15,17 +15,16 @@ namespace CrownAndCard.Launcher;
 /**
 	A tiny HTTP server on 127.0.0.1 (never reachable from other machines).
 
-	- Serves the web build of the game (and Haxen, the map editor) from `WebRoot`.
+	- Serves Haxen, the map editor, from `WebRoot`.
 	- Receives the game's state heartbeats and events at `api/state` and `api/event`.
-	- Keeps the Guest Register at `api/save`, and custom maps at `api/maps`.
+	- Keeps custom maps at `api/maps`.
 	- Takes the settings the player changes in the game menu at `api/settings`.
 	- Lets Haxen ask for a play test at `api/playtest?map=<name>`.
-	- Streams the controller to the game at `api/pad` (XInput works where the browser's gamepad support doesn't).
 	- Starts and ends multiplayer sessions for the game (`api/net/state`, `host`, `join`, `leave`) and
 	  carries their messages at `api/net/events` and `api/net/send` (§13.13).
 
 	Every URL sits under a random per-launch token, so other local pages can't
-	read the game files or post fake reports.
+	read the maps or post fake reports.
 **/
 sealed class LocalServer : IDisposable
 {
@@ -37,7 +36,6 @@ sealed class LocalServer : IDisposable
 	readonly TcpListener listener = new(IPAddress.Loopback, 0);
 	readonly string token = NewToken();
 	volatile bool running = true;
-	readonly GuestRegisterStore register;
 	readonly MapStore maps;
 
 	public int Port { get; }
@@ -45,7 +43,7 @@ sealed class LocalServer : IDisposable
 	public string BaseUrl => $"http://127.0.0.1:{Port}{BasePath}";
 	public string ApiUrl => BaseUrl + "api";
 
-	/** Folder served to the game window. Null serves nothing. **/
+	/** The folder with Haxen's page. Null serves nothing. **/
 	public volatile string? WebRoot;
 
 	/** Raised on a worker thread with the endpoint ("state" or "event") and the raw JSON body. **/
@@ -73,9 +71,8 @@ sealed class LocalServer : IDisposable
 	int netGeneration;
 	bool startingNet;
 
-	public LocalServer(GuestRegisterStore? register = null, MapStore? maps = null)
+	public LocalServer(MapStore? maps = null)
 	{
-		this.register = register ?? new GuestRegisterStore(Path.Combine(Paths.DataDir, "saves", "guest-register.json"));
 		this.maps = maps ?? new MapStore(Paths.MapsDir);
 		listener.Start();
 		Port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -231,7 +228,7 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 
-		// Same token-protected origin as the game; no cross-origin access headers.
+		// Same token-protected origin as Haxen; no cross-origin access headers.
 		if (sub == "api/maps" || sub.StartsWith("api/maps/", StringComparison.Ordinal))
 		{
 			try
@@ -267,12 +264,6 @@ sealed class LocalServer : IDisposable
 			catch (ArgumentException) { Respond(stream, 400); }
 			catch (InvalidDataException) { Respond(stream, 413); }
 			catch (Exception e) { Log.Write("Maps: " + e.Message); Respond(stream, 500); }
-			return;
-		}
-
-		if (sub == "api/pad" && method == "GET")
-		{
-			StreamPad(stream);
 			return;
 		}
 
@@ -326,24 +317,6 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 
-		if (sub == "api/save")
-		{
-			try
-			{
-				if (method == "GET") Respond(stream, 200, "application/json", Encoding.UTF8.GetBytes(register.Read()));
-				else if (method == "POST")
-				{
-					if (contentLength > 65536) { Respond(stream, 413); return; }
-					register.Write(payload);
-					Respond(stream, 204);
-				}
-				else Respond(stream, 405);
-			}
-			catch (ArgumentException) { Respond(stream, 400); }
-			catch (Exception e) { Log.Write("Guest Register: " + e.Message); Respond(stream, 500); }
-			return;
-		}
-
 		if (method == "POST" && (sub == "api/state" || sub == "api/event"))
 		{
 			Posted?.Invoke(sub.Substring(4), payload);
@@ -356,43 +329,6 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		Respond(stream, 405);
-	}
-
-	/**
-		Streams the controller to the game as server-sent events (text/event-stream),
-		polling XInput at about 120 Hz and sending only changes (plus a keep-alive).
-		Ends when the page goes away or the launcher closes.
-	**/
-	void StreamPad(Stream stream)
-	{
-		var head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: keep-alive\r\n\r\n");
-		try
-		{
-			stream.Write(head, 0, head.Length);
-			string last = "";
-			var lastSent = DateTime.UtcNow;
-			while (running)
-			{
-				var snap = XInputPad.Snapshot();
-				var now = DateTime.UtcNow;
-				if (snap != last || (now - lastSent).TotalSeconds > 2)
-				{
-					var bytes = Encoding.ASCII.GetBytes("data: " + snap + "\n\n");
-					stream.Write(bytes, 0, bytes.Length);
-					stream.Flush();
-					last = snap;
-					lastSent = now;
-				}
-				Thread.Sleep(8);
-			}
-		}
-		catch (IOException)
-		{
-			// The game window closed or reloaded.
-		}
-		catch (ObjectDisposedException)
-		{
-		}
 	}
 
 	/**
@@ -505,7 +441,7 @@ sealed class LocalServer : IDisposable
 		}
 		catch (IOException)
 		{
-			// The game window closed or reloaded.
+			// The game closed.
 		}
 		catch (ObjectDisposedException)
 		{
@@ -525,11 +461,15 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		var relative = Uri.UnescapeDataString(sub);
-		if (relative.Length == 0)
-			relative = "index.html";
 		if (relative.Contains("..") || relative.Contains(":") || relative.Contains("\\") || relative.StartsWith("/"))
 		{
 			Respond(stream, 403);
+			return;
+		}
+		// Older installs may still have a browser game alongside the editor.
+		if (relative is not ("haxen.html" or "haxen.js"))
+		{
+			Respond(stream, 404);
 			return;
 		}
 		var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -540,7 +480,7 @@ sealed class LocalServer : IDisposable
 			return;
 		}
 		var bytes = File.ReadAllBytes(full);
-		Respond(stream, 200, ContentType(full), headOnly ? null : bytes, bytes.Length, gamePage: relative == "index.html");
+		Respond(stream, 200, ContentType(full), headOnly ? null : bytes, bytes.Length);
 	}
 
 	/** Reads up to the blank line that ends the headers; anything after it is the start of the body. **/
@@ -587,16 +527,13 @@ sealed class LocalServer : IDisposable
 		return body;
 	}
 
-	static void Respond(Stream stream, int code, string? contentType = null, byte[]? body = null, long length = 0, bool gamePage = false)
+	static void Respond(Stream stream, int code, string? contentType = null, byte[]? body = null, long length = 0)
 	{
 		var head = new StringBuilder()
 			.Append($"HTTP/1.1 {code} {Reason(code)}\r\n")
 			.Append(contentType != null ? $"Content-Type: {contentType}\r\n" : "")
 			.Append($"Content-Length: {(body != null ? body.Length : length)}\r\n")
-			.Append("Referrer-Policy: no-referrer\r\nContent-Security-Policy: ")
-			// The web game's index.html contains its own inline loader.
-			.Append(gamePage ? "" : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; ")
-			.Append("frame-ancestors 'none'; base-uri 'none'; object-src 'none'\r\n")
+			.Append("Referrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'\r\n")
 			.Append("Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n")
 			.ToString();
 		var headBytes = Encoding.ASCII.GetBytes(head);

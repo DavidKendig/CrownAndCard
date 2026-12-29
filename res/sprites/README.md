@@ -24,7 +24,7 @@ Generated with the built-in image_gen tool on 2026-09-28. Exact prompts are in [
 
 See [CAST.md](CAST.md) for the new player, female guest, male/female staff, first-person hands and their exact generation prompts. Press F2 in-game to inspect the cast; C cycles characters and R rotates them.
 
-`art.SpriteArt` trims each equal-width source cell, uses a common scale, centers and grounds each silhouette, samples with nearest-neighbor to 48x112 per guest / 96x72 per prop, and maps RGB to the master palette while reserving zero for transparency. Alpha below 128 is discarded. The original PNG alpha is preserved on disk. Textures use the existing eight-angle billboard, shade LUT and nearest filtering. PNGs are embedded by the web build; no separate resource server is required.
+`art.SpriteArt` trims each equal-width source cell, uses a common scale, centers and grounds each silhouette, samples with nearest-neighbor to 48x112 per guest / 96x72 per prop, and maps RGB to the master palette while reserving zero for transparency. Alpha below 128 is discarded. The original PNG alpha is preserved on disk. Textures use the existing eight-angle billboard, shade LUT and nearest filtering. PNGs are embedded in the build.
 
 At a render resolution of 720 lines every sheet is imported twice as fine (`render.Resolution`). The walks and [Claude](claude/) are made in the game's pixels already (`tools/build_walk.py`, `tools/build_claude.py`), so each has a second sheet for that, named `_2x`. The player's hand comes in the frame's own pixels: `player_hands_480.png` and `player_hands_720.png`, both from `tools/build_hand.py`.
 

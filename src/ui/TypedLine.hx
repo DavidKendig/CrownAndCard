@@ -26,7 +26,7 @@ class TypedLine {
 		text = pressed = "";
 	}
 
-	/** A key by the name browsers give it: "Enter", "Escape", "Backspace", or the character it types. **/
+	/** A key by its name: "Enter", "Escape", "Backspace", or the character it types. **/
 	public function key(name:String, repeat = false):Void {
 		if (name == "Backspace") text = text.substr(0, text.length - 1);
 		else if (repeat) return;

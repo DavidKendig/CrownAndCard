@@ -6,7 +6,7 @@
 #
 #   sh launcher/mac/package.sh
 #
-# 1. The native game (tools/build_mac.sh), the web build and Haxen.
+# 1. The game (tools/build_mac.sh) and Haxen.
 # 2. The launcher app (launcher/mac/build.sh), with the game in
 #    Contents/Resources/game (native/mac and web, where the launcher looks).
 # 3. The game's Homebrew libraries (SDL3, OpenAL, libpng, libjpeg-turbo,
@@ -33,7 +33,6 @@ if [ -z "$GLASS_WALLS" ] && grep -Eq '"secretWalls"[[:space:]]*:[[:space:]]*"cle
 fi
 
 sh tools/build_mac.sh
-haxe build-js.hxml
 haxe haxen.hxml
 sh "$here/build.sh"
 
@@ -41,7 +40,7 @@ app="$repo/Crown & Card.app"
 game="$app/Contents/Resources/game"
 mkdir -p "$game/native/mac" "$game/web"
 cp native/mac/game native/mac/libhl.dylib native/mac/*.hdll "$game/native/mac/"
-cp web/index.html web/game.js web/haxen.html web/haxen.js "$game/web/"
+cp web/haxen.html web/haxen.js "$game/web/"
 cp LICENSE LICENSE-ASSETS version.json "$app/Contents/Resources/"
 
 # Copy every library the game loads from Homebrew beside it and point the

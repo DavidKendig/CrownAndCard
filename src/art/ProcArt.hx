@@ -426,7 +426,7 @@ class ProcArt {
 	}
 
 	static inline function imul(a:Int, b:Int):Int {
-		#if js
+		#if js // tools/VerifySprites under Node
 		return js.Syntax.code("Math.imul({0}, {1})", a, b);
 		#else
 		return a * b;

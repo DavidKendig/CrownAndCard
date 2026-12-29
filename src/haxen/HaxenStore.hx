@@ -7,10 +7,10 @@ import js.Browser;
 	Where Haxen keeps maps. Opened from the launcher, it talks to the
 	launcher's local API (maps are files in %LOCALAPPDATA%\CrownAndCard\maps,
 	and play testing starts a real game session). Opened any other way, maps
-	live in this browser's storage, where the web build of the game finds them.
+	live in this browser's storage. The game doesn't look there, so one has to be
+	exported to be played.
 **/
 class HaxenStore {
-	/** Same prefix the game reads (core.MapSource.STORAGE_PREFIX). **/
 	static inline var PREFIX = "crown-and-card.haxen.map.";
 
 	public final api:Null<String>;
@@ -92,15 +92,14 @@ class HaxenStore {
 		done(null);
 	}
 
-	/** Starts the game on a saved map: through the launcher (a real session), or in a new tab. **/
+	/** Has the launcher start the game on a saved map (a real session). **/
 	public function playtest(name:String, done:Null<String>->Void):Void {
-		if (api != null) {
-			Browser.window.fetch(api + "/playtest?map=" + StringTools.urlEncode(name), {method: "POST"})
-				.then(r -> done(r.ok ? null : r.status == 409 ? "the game is already running; close it first" : 'the launcher answered ${r.status}'))
-				.catchError(e -> done("the launcher didn't answer (is it still open?)"));
+		if (api == null) {
+			done("only the launcher can. Open Haxen with the launcher's Haxen button");
 			return;
 		}
-		Browser.window.open("index.html?map=" + StringTools.urlEncode(name), "_blank");
-		done(null);
+		Browser.window.fetch(api + "/playtest?map=" + StringTools.urlEncode(name), {method: "POST"})
+			.then(r -> done(r.ok ? null : r.status == 409 ? "the game is already running; close it first" : 'the launcher answered ${r.status}'))
+			.catchError(e -> done("the launcher didn't answer (is it still open?)"));
 	}
 }

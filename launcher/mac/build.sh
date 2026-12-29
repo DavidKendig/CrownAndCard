@@ -12,8 +12,8 @@
 #    (the icon and the menu loop), Info.plist with the version from version.json.
 # 3. Signs it ad hoc, so macOS runs it on this Mac.
 #
-# The bundle finds the game in the repo (native/mac/game from tools/build_mac.sh,
-# and web/ from `haxe build-js.hxml`), like the Windows launcher at the repo root.
+# The bundle finds the game in the repo (native/mac/game from tools/build_mac.sh)
+# and Haxen (web/, from `haxe haxen.hxml`), like the Windows launcher at the repo root.
 #
 # Needs the .NET 10 SDK (dotnet) and Xcode's command line tools (clang, iconutil).
 set -e

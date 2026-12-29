@@ -4,11 +4,8 @@ package ui;
 /**
 	What the player sees while the manor is built, which takes seconds on a fast
 	PC and up to a minute or more on a slow one: the title and a line that fills
-	up, so a window that is still loading never looks like one that has failed.
-
-	The native window draws it here, between the steps of the work. A browser
-	can't show anything drawn while the page is busy, so there the page itself
-	(web/index.html) shows it, and is told when the game is ready.
+	up, so a game that is still loading never looks like one that has failed.
+	It's drawn between the steps of the work.
 **/
 class LoadingScreen {
 	/** The game has drawn its first picture and goes on by itself. **/
@@ -21,12 +18,8 @@ class LoadingScreen {
 	public function drawn():Void {
 		if (finished) return;
 		finished = true;
-		#if js
-		js.Syntax.code("window.crownReady && window.crownReady()");
-		#end
 	}
 
-	#if hl
 	static inline var BAR = 160;
 
 	final engine:h3d.Engine;
@@ -74,11 +67,4 @@ class LoadingScreen {
 		scene.dispose();
 		core.GameLog.info("window", 'Ready after ${Math.round((haxe.Timer.stamp() - started) * 10) / 10} s of loading');
 	}
-	#else
-	public function new(engine:h3d.Engine) {}
-
-	public function show(part:Float):Void {}
-
-	public function built():Void {}
-	#end
 }
