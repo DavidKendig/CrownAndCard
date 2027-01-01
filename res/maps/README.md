@@ -136,6 +136,7 @@ Each has a `type` and its anchor `x`, `y`, and:
 | Type | What it is, and where its anchor is |
 |---|---|
 | `frontDoors` | The way out of the game, in a south wall. Anchor: the middle of the wall line |
+| `frontDrive` | The way to the house, outside the grid: gates, an avenue and a circular drive round a cherub fountain, with cars, limousines and a van people can walk into, 60 × 60 m in all. The front doors open onto it by themselves, and the way out of the game moves to its gates. Anchor: the same as the front doors' |
 | `frontDesk` | Checking in (saving). Anchor: its middle; the player stands south of it. Place a guest with the `hooded_keeper` art 1.1 m north of it |
 | `fountain` | Three tiers of marble. Anchor: its center |
 | `grandStairs` | Twenty steps up to a 3.6 m landing, roped off. Anchor: the middle of the bottom step; they climb north |
@@ -156,6 +157,8 @@ Each has a `type` and its anchor `x`, `y`, and:
 - **Games** (`src/world/GameTables.hx`): `blackjack`, `baccarat`, `three-card-poker`, `roulette`, `craps`, `holdem`, `stud`, `draw`, `chemin-de-fer`, `liars-dice`, `chuck-a-luck`, `big-six`, `slots`, `video-poker`, `mahjong`, `riichi`, `euchre`, `hearts`, `spades`, `bridge`, `canasta`, `gin-rummy`, `go-fish`, `slapjack`, `war`, `rat-screw`, `durak` and `solitaire`. Any other is an error. One with `play: null` there would only say that it isn't ready; there are none now.
 - **Windows** need a room at least 6 m high with solid walls, a floor no more than 1 m below the ground, and open ground behind the wall. They go in the ground floor's walls only, and can't overlap each other or the front doors. One that doesn't fit isn't shown, and the check says why.
 - Front doors in the map's southernmost wall (`y` 1, `x` on a whole meter) bring four windows of their own, 4 and 7 m to either side, where the room is high enough for them.
+
+- **The front drive** needs `frontDoors` at the same `x` and `y`, on the ground floor, in the map's southernmost wall (`y` 1, `x` on a whole meter). The 4 m of wall round them have to be `#` on every floor, with 4 m of open hall right behind them that's at ground level, at least 6.8 m high, and not glass or open. No other room within 30 m of the doors may reach the map's southern edge: leave a row of `#`. A map can have one. When it doesn't fit, it's left out, the doors stay a picture, and the check says why. In the south the drive takes the place of the ground the storm would show there: lawns, railings and trees.
 
 ## Secret rooms
 
@@ -198,7 +201,7 @@ Without `turns`, `spins`, `walkTo` or `stops`, a guest always faces `facing`.
 
 Textures are listed in `MapData.TEXTURES`. The names in `MapData.OLD_TEXTURES` are second names for other surfaces, kept so older maps load.
 
-**The storm** is there when the map has a way to see it: a window (the fixture, the ones beside the front doors, or a `window` picture), glass walls or a glass roof, or an open side. Lightning gets in by at most 12 openings (a row of windows is one); the check names the rooms left out.
+**The storm** is there when the map has a way to see it: a front drive, a window (the fixture, the ones beside the front doors, or a `window` picture), glass walls or a glass roof, or an open side. Lightning gets in by at most 12 openings (a row of windows is one); the check names the rooms left out.
 
 ## Older maps
 

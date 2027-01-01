@@ -474,6 +474,7 @@ def window(x, y, facing):
 
 fixtures += [
     dict(type="frontDoors", x=53, y=1),
+    dict(type="frontDrive", x=53, y=1),     # laid out in src/world/FrontDrive.hx
     dict(type="frontDesk", x=53, y=6.7),
     dict(type="fountain", x=53, y=12.6),
     dict(type="curvedStairs", x=53, y=11),

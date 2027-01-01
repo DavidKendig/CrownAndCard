@@ -9,6 +9,7 @@ class RainShelter {
    var roof=map.roofAt(Math.floor(x+dx),Math.floor(y+dy));
    if(roof!=null)z=Math.max(z,roof+.2);
   }
+  for(s in map.shelters) if(s.top+.05>z && GridMap.under(s,x,y)) z=s.top+.05;
   return z;
  }
 }

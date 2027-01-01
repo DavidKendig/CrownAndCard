@@ -375,14 +375,15 @@ class GameChecks extends Main {
 		must(player.y == y, "still walking after a tap");
 	}
 
-	/** The question at the front doors takes the left stick too, and isn't answered by a press that came before it. **/
+	/** The question at the way out, the gates or on older maps the front doors, takes the left stick too, and isn't answered by a press that came before it. **/
 	@:keep function check_door():Void {
-		/** Walks out to the doors, pressing F at step `at`. Returns the step the question came up at. **/
+		var x = level.frontX(), from = level.drive == null ? 7. : -51.;
+		/** Walks up to it, pressing F at step `at`. Returns the step the question came up at. **/
 		function walk(at:Int):Int {
 			key(EKeyUp, K.W);
-			stand(53, 7, 270);
+			stand(x, from, 270);
 			frame(3);
-			stand(53, 3, 270);
+			stand(x, from - 4, 270);
 			frame();
 			key(EKeyDown, K.W);
 			for (i in 0...200) {
@@ -411,6 +412,48 @@ class GameChecks extends Main {
 		frame(2);
 		must(left, "the stick can't choose Leave");
 		press(K.ESCAPE);
+	}
+
+	/** Out by the front doors, which open by themselves, up into the delivery van and back in, on foot. **/
+	@:keep function check_drive():Void {
+		var doors = level.drive.doors, van = Lambda.find(level.drive.vehicles, v -> v.type == "van");
+		/** Walks straight to a place, pressing W. **/
+		function to(x:Float, y:Float):Void {
+			player.yaw = Math.atan2(y - player.y, x - player.x);
+			key(EKeyDown, K.W);
+			for (_ in 0...600) {
+				var dx = x - player.x, dy = y - player.y;
+				if (dx * dx + dy * dy < .01) break;
+				player.yaw = Math.atan2(dy, dx);
+				frame();
+				must(!busy(), 'something opened at ${player.x}, ${player.y}');
+			}
+			key(EKeyUp, K.W);
+			frame(2);
+			var off = Math.sqrt((player.x - x) * (player.x - x) + (player.y - y) * (player.y - y));
+			must(off < .2, 'stuck at ${player.x}, ${player.y} on the way to $x, $y');
+		}
+		inline function at(forward:Float) return world.Vehicles.placed(van.x, van.y, van.angle, forward, 0);
+		stand(53, 12, 270);
+		frame(60);
+		must(doors.open == 0, "the front doors stand open");
+		stand(53, 5, 270);
+		to(53, -1.4);
+		must(doors.open == 1 && room() == "Front Drive", '${room()}, doors ${doors.open}');
+		must(level.map.sheltered(player.x, player.y, player.feetZ), "no porch overhead");
+		var step = at(-4), deep = at(.3);
+		to(step.x, step.y);
+		to(deep.x, deep.y);
+		must(Math.abs(player.feetZ - world.Vehicles.HOLD_FLOOR) < .01, 'feet at ${player.feetZ} in the van');
+		must(doors.open == 0, "the front doors stay open");
+		press(K.F4);
+		frame(2);
+		must(walkthrough.status() == "walkthrough", walkthrough.status());
+		press(K.F4);
+		to(step.x, step.y);
+		to(53, -1.4);
+		to(53, 4.5);
+		must(room() == "Entrance Hall", room());
 	}
 
 	/**

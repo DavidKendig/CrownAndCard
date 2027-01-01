@@ -171,8 +171,9 @@ class PlayerController {
 		var mx = (Math.cos(yaw) * fwd + Math.sin(yaw) * side) * step;
 		var my = (Math.sin(yaw) * fwd - Math.cos(yaw) * side) * step;
 		if (ghost) {
-			x = Math.max(-20, Math.min(map.width + 20, x + mx));
-			y = Math.max(-20, Math.min(map.height + 20, y + my));
+			var g = map.grounds, west = g == null ? -20 : Math.min(-20, g.x0), east = g == null ? map.width + 20 : Math.max(map.width + 20, g.x1);
+			x = Math.max(west, Math.min(east, x + mx));
+			y = Math.max(g == null ? -20 : g.y0, Math.min(map.height + 20, y + my));
 			return;
 		}
 		// Slides along walls, and can always step out of a wall it started inside.

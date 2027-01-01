@@ -20,6 +20,7 @@ class TestMain {
 			new render.FrameFitTest(),
 			new world.ManorTest(),
 			new world.SecretRoomsTest(),
+			new world.FrontDriveTest(),
 			new world.DumbwaiterTest(),
 			new world.ManorGuestsTest(),
 			new world.StormTest(),

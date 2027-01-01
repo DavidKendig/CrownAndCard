@@ -30,6 +30,8 @@ class StormMix {
 
 	public static function at(map:GridMap, openings:Array<StormOpening>, x:Float, y:Float, z:Float):{open:Float, glass:Float, indoors:Float, clarity:Float} {
 		var room = map.roomAt(x, y, z + .1);
+		// Under a roof out on the drive, it drums overhead.
+		if (map.sheltered(x, y, z)) return {open: .45, glass: .5, indoors: 0., clarity: .9};
 		if (room == null || room.wallTex == "open") return {open: 1., glass: 0., indoors: 0., clarity: 1.};
 		if (room.wallTex == "glass" || room.ceilTex == "glass") return {open: .16, glass: 1., indoors: 0., clarity: .9};
 		// Through walls: louder near a window, near the rooms the weather gets into, and under the roof.

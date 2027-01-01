@@ -18,6 +18,9 @@ import world.StormLight.StormOpening;
 class FoyerStorm {
 	final exterior:Array<BuildShader> = [];
 	final rain:Array<BuildShader> = [];
+
+	/** The rain outside the windows and glass walls, which someone on the drive walks through. **/
+	final beside:Array<BuildShader> = [];
 	final trees:Array<render.BuildSprite> = [];
 	final fx = new rng.Xoshiro128ss(781, 2917, 513, 9001);
 	final settings:core.Settings;
@@ -45,9 +48,9 @@ class FoyerStorm {
 	final mix = new StormMix();
 	public final frames:Array<BuildShader> = [];
 
-	/** `center` is the middle of the courtyard before the south front. **/
+	/** `center` is the middle of the courtyard before the south front. With a `drive`, that's where the drive is, and the railings and the woods stand beyond it. **/
 	public function new(map:GridMap, center:Float, textures:art.WorldTextures, lut:h3d.mat.Texture,
-		parent:h3d.scene.Object, settings:core.Settings, palette:Palette) {
+		parent:h3d.scene.Object, settings:core.Settings, palette:Palette, ?drive:FrontDrive) {
 		this.map = map;
 		this.settings = settings;
 		openings = StormLight.openings(map);
@@ -71,7 +74,9 @@ class FoyerStorm {
 		if(westward) courtWest=Math.min(courtWest,-15);
 		west=Math.min(west,courtWest-45);
 		var east=Math.max(center+75,courtEast+45);
-		var across=1+Math.max(east,map.width-west),along=map.height+126.;
+		// The railings along the front, and how much farther out than without a drive everything beyond them is.
+		var court=drive==null ? null : drive.grounds, front=court==null ? -15. : court.y0-.1, farther=-15-front;
+		var across=1+Math.max(east,map.width-west),along=map.height+126.+farther;
 		skyDistance=Math.sqrt(across*across+along*along+70*70);
 		function mesh(b:MeshBuilder, tex:h3d.mat.Texture, ?alpha:Float=1, cutout:Bool=false):h3d.scene.Mesh {
 			var mat = h3d.mat.Material.create();
@@ -154,7 +159,7 @@ class FoyerStorm {
 			spans.set(ground,earth);
 			spans.set(fence,textures.span("iron"));
 		}
-		layGround(ground,(x0,y0,x1,y1)->box(ground,x0,y0,-.3,x1,y1,GROUND,9),earth[0],earth[1],west,-70,east,map.height+45);
+		layGround(ground,(x0,y0,x1,y1)->box(ground,x0,y0,-.3,x1,y1,GROUND,9),earth[0],earth[1],west,-70-farther,east,map.height+45);
 		finish(ground,texture("gravel"),true);
 		// Wet slate paths and low hedges have real depth and parallax through every pane.
 		var path=new MeshBuilder(), hedge=new MeshBuilder(), puddles=new MeshBuilder(), planted:Array<Float>=[];
@@ -168,9 +173,21 @@ class FoyerStorm {
 			puddles.quad(new Point(x-w,y+h,-.03),new Point(x+w,y+h,-.03),new Point(x+w,y-h,-.03),new Point(x-w,y-h,-.03),
 				new UV(0,0),new UV(1,0),new UV(1,1),new UV(0,1),new Point(0,0,1),4);
 		}
-		box(path,center-2,-60,-.075,center+2,.8,-.045,5);
-		box(path,Math.min(center-45,courtWest+6),-9,-.075,Math.max(center+45,courtEast-6),-6,-.045,5);
-		for(side in [-1,1]) {
+		var walkWest=Math.min(center-45,courtWest+6), walkEast=Math.max(center+45,courtEast-6);
+		if(court==null) {
+			box(path,center-2,-60,-.075,center+2,.8,-.045,5);
+			box(path,walkWest,-9,-.075,walkEast,-6,-.045,5);
+		} else {
+			// The walk along the house stops at the drive's hedges, and lawns take the place of the gravel.
+			var lawn=new MeshBuilder(), wide=textures.span("lawn");
+			spans.set(lawn,wide);
+			for(part in [[walkWest,court.x0-1.4],[court.x1+1.4,walkEast]]) if(part[1]>part[0]) box(path,part[0],-9,-.075,part[1],-6,-.03,5);
+			for(part in [[courtWest,court.x0-1.],[court.x1+1.,courtEast]]) if(part[1]>part[0]) box(lawn,part[0],front,-.2,part[1],-1.,-.05,9);
+			finish(lawn,textures.get("lawn"),true);
+		}
+		/** Whether something at `x` would stand in the drive. **/
+		function inCourt(x:Float,reach:Float):Bool return court!=null && x>court.x0-reach && x<court.x1+reach;
+		for(side in [-1,1]) if(court==null) {
 			var x=center+side*8;
 			box(hedge,x-3,-6,.0,x+3,-3,.85,8);
 			if(painted) for(i in 0...3) puddle(x-1.8+i*1.7,-7.3-i%2*.5,i+(side>0 ? 2 : 0));
@@ -181,7 +198,7 @@ class FoyerStorm {
 			var side=w.a0<center ? -1 : 1;
 			for(i in 1...20) {
 				var x=center+side*(8+i*9);
-				if(x-3>w.a1+3 || x+3<w.a0-3 || planted.indexOf(x)>=0) continue;
+				if(x-3>w.a1+3 || x+3<w.a0-3 || planted.indexOf(x)>=0 || inCourt(x,4.6)) continue;
 				planted.push(x);
 				box(hedge,x-3,-6,0,x+3,-3,.85,8);
 				if(painted) puddle(x+side*1.4,-7.4-i%2*.5,i);
@@ -216,7 +233,7 @@ class FoyerStorm {
 					var clear=true;
 					for(c in lo...lo+to-from) {
 						var x=r.axis==0 ? c : a, y=r.axis==0 ? a : c;
-						if(!openGround(x,y) || Lambda.exists(gardens,g->x>g.x0-8 && x<g.x1+7 && y>=g.y0 && y<g.y1+24)) clear=false;
+						if(!openGround(x,y) || map.outside(x,y) || Lambda.exists(gardens,g->x>g.x0-8 && x<g.x1+7 && y>=g.y0 && y<g.y1+24)) clear=false;
 					}
 					if(!clear) continue;
 					if(r.axis==0) box(b,lo,a,z0,lo+to-from,a+1,z1,shade) else box(b,a,lo,z0,a+1,lo+to-from,z1,shade);
@@ -247,19 +264,26 @@ class FoyerStorm {
 		// Counted from the courtyard's middle, so the railings before the front doors never move.
 		for(i in -Math.floor((center-courtWest)/1.5)...Math.floor((courtEast-center)/1.5)+1) {
 			var x=center+i*1.5;
-			box(fence,x-.045,-15,0,x+.045,-14.9,2.8,3);
-			if((i+28)%5==0) box(fence,x-.2,-15.2,0,x+.2,-14.7,3.15,4);
+			if(court!=null && Math.abs(x-center)<FrontDrive.PIER) continue; // the gates
+			box(fence,x-.045,front,0,x+.045,front+.1,2.8,3);
+			if((i+28)%5==0) box(fence,x-.2,front-.2,0,x+.2,front+.3,3.15,4);
 		}
-		for(z in [.65,2.2]) box(fence,courtWest,-15,z,courtEast,-14.9,z+.07,3);
+		for(z in [.65,2.2]) {
+			if(court==null) box(fence,courtWest,front,z,courtEast,front+.1,z+.07,3);
+			else {
+				box(fence,courtWest,front,z,center-FrontDrive.PIER,front+.1,z+.07,3);
+				box(fence,center+FrontDrive.PIER,front,z,courtEast,front+.1,z+.07,3);
+			}
+		}
 		if(westward) {
 			// Along the west side too, meeting the front railings at a corner post.
 			var north=map.height+20;
-			for(i in 0...Math.floor((north+15)/1.5)+1) {
-				var y=-15+i*1.5;
+			for(i in 0...Math.floor((north-front)/1.5)+1) {
+				var y=front+i*1.5;
 				box(fence,courtWest,y-.045,0,courtWest+.1,y+.045,2.8,3);
 				if(i%5==0) box(fence,courtWest-.2,y-.2,0,courtWest+.3,y+.2,3.15,4);
 			}
-			for(z in [.65,2.2]) box(fence,courtWest,-15,z,courtWest+.1,north,z+.07,3);
+			for(z in [.65,2.2]) box(fence,courtWest,front,z,courtWest+.1,north,z+.07,3);
 		}
 		for(g in gardens) {
 			var mid=(g.x0+g.x1)/2,far=g.y1+24;
@@ -290,13 +314,29 @@ class FoyerStorm {
 		for(i in 0...CourtyardTrees.ROW_COUNT) {
 			// Staggered rows give the silhouettes real depth beyond each window.
 			var x=center-48+(i%12)*8+fx.nextFloat()*3, y=-18-Std.int(i/12)*12-fx.nextFloat()*5;
+			// The ones that would stand in the drive stand beyond its gates.
+			if(inCourt(x,4)) y-=farther;
 			own(i,x,y,12+fx.nextFloat()*7,.16);
 		}
 		for(i in 0...CourtyardTrees.ROW_COUNT) {
 			var east=i<24;
 			var x=east?map.width+4+Std.int(i/12)*10+fx.nextFloat()*3:center-30+(i-24)*7;
 			var y=east?-5+(i%12)*5:map.height+7+fx.nextFloat()*8;
+			// Beside a house narrower than its drive, on the far side of that.
+			if(east && y<=0 && inCourt(x,2)) x+=court.x1-map.width;
 			own(i+CourtyardTrees.ROW_COUNT,x,y,12+fx.nextFloat()*7,.12);
+		}
+		if(drive!=null) {
+			for(i in 0...drive.trees.length) more(i*5+1,drive.trees[i].x,drive.trees[i].y,drive.trees[i].tall,.12);
+			// Woods beyond the railings, and on the lawns to either side of the drive.
+			var wood=new rng.Xoshiro128ss(3301,87,6120,944), n=0;
+			for(row in 0...2) for(i in 0...Std.int((courtEast-courtWest+30)/7)) more(n++,courtWest-15+i*7+row*3.5+wood.nextFloat()*3,front-9-row*9-wood.nextFloat()*4,12+wood.nextFloat()*7,.14);
+			for(side in [-1,1]) for(row in 0...2) for(i in 0...7) {
+				var x=center+side*(FrontDrive.HALF+6+row*9+wood.nextFloat()*4);
+				if(x>courtWest+2 && x<courtEast-2) more(n++,x,-14-i*7-row*3-wood.nextFloat()*3,11+wood.nextFloat()*6,.14);
+			}
+			// And past the railings at both ends.
+			for(i in 0...9) for(side in [courtWest-5,courtEast+5]) more(n++,side+wood.nextFloat()*5*(side<center ? -1 : 1),front+5+i*7+wood.nextFloat()*3,12+wood.nextFloat()*7,.14);
 		}
 		for(g in gardens) for(i in 0...30) {
 			// Behind the garden fence, then down both sides of the lawns.
@@ -317,10 +357,10 @@ class FoyerStorm {
 		}
 		var dome=new MeshBuilder();
 		// A sky enclosure must not put an opaque front face across the windows.
-		panel(dome,west,east,-75,-2,65,0);
-		box(dome,west-1,-76,-2,west,map.height+50,65,0);
-		box(dome,east,-76,-2,east+1,map.height+50,65,0);
-		box(dome,west,-76,64,east,map.height+50,65,0);
+		panel(dome,west,east,-75-farther,-2,65,0);
+		box(dome,west-1,-76-farther,-2,west,map.height+50,65,0);
+		box(dome,east,-76-farther,-2,east+1,map.height+50,65,0);
+		box(dome,west,-76-farther,64,east,map.height+50,65,0);
 		panel(dome,west,east,map.height+50,-2,65,0);
 		var ramp=palette.skyRamp(), steps=hxd.Pixels.alloc(ramp.length,1,hxd.PixelFormat.RGBA);
 		for(i in 0...ramp.length) steps.setPixel(i,0,0xFF000000|ramp[i]);
@@ -349,7 +389,40 @@ class FoyerStorm {
 			}
 		}
 		var rainWest=Math.min(center-55,courtWest-20), rainEast=Math.max(center+55,courtEast+20);
-		for(i in 0...10) {
+		// Out on the drive the rain falls all round the player, but not through the roofs there.
+		function courtSheet(b:MeshBuilder,ax:Float,ay:Float,bx:Float,by:Float):Void {
+			var length=Math.sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay)), across=bx-ax, along=by-ay, step=.2, n=Math.ceil(length/step);
+			// A piece that's partly under a roof stops there.
+			function base(k:Float):Float {
+				var z=0.;
+				for(e in [-.5,0,.5]) z=Math.max(z,RainShelter.base(map,ax+across*(k+e/n),ay+along*(k+e/n)));
+				return z;
+			}
+			var from=0, low=base(.5/n);
+			for(i in 1...n+1) {
+				var next=i==n ? -1. : base((i+.5)/n);
+				if(next==low) continue;
+				var t0=from/n, t1=i/n, u0=t0*length*.2, u1=t1*length*.2, v=(24-low)*5/26;
+				b.quad(new Point(ax+across*t0,ay+along*t0,24),new Point(ax+across*t1,ay+along*t1,24),new Point(ax+across*t1,ay+along*t1,low),new Point(ax+across*t0,ay+along*t0,low),
+					new UV(u0,0),new UV(u1,0),new UV(u1,v),new UV(u0,v),new Point(along==0 ? 0 : 1,along==0 ? 1 : 0,0),2);
+				from=i;
+				low=next;
+			}
+		}
+		if(court!=null) for(i in 0...10) {
+			// Every tenth sheet shares a mesh, and so its speed.
+			var b=new MeshBuilder(), y=-.5-i*3., x=court.x0-28.5+i*3;
+			while(y>court.y0-12) { courtSheet(b,rainWest,y,rainEast,y); y-=30; }
+			while(x<court.x1+30) { courtSheet(b,x,court.y0-12,x,-.05); x+=30; }
+			if(westward) {
+				var x=-.5-i*3, y0=-32., y1=map.height+20.;
+				b.quad(new Point(x,y0,24),new Point(x,y1,24),new Point(x,y1,-2),new Point(x,y0,-2),
+					new UV(0,0),new UV((y1-y0)*.2,0),new UV((y1-y0)*.2,5),new UV(0,5),new Point(1,0,0),2);
+			}
+			var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
+			sh.rainAround=true; sh.visibility=.15; sh.shareStorm(light,WET); rain.push(sh);
+		}
+		else for(i in 0...10) {
 			var b=new MeshBuilder(); panel(b,rainWest,rainEast,-.5-i*3,-2,24,2,(rainEast-rainWest)*.2,5);
 			if(westward) {
 				var x=-.5-i*3, y0=-32., y1=map.height+20.;
@@ -383,7 +456,7 @@ class FoyerStorm {
 				shelteredSheet(b,x0-gap,y0-6,x0-gap,y1+6);
 				overhead(b,x0,x1,y0+(y1-y0)*i/6,room.top+.2);
 				var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-				sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
+				sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);beside.push(sh);
 			}
 		}
 		// And outside the windows that don't look south or west from the edge of the map.
@@ -394,7 +467,7 @@ class FoyerStorm {
 				if(r.axis==0) shelteredSheet(b,out,a0,out,a1) else shelteredSheet(b,a0,out,a1,out);
 			}
 			var sh=mesh(b,rainTex,1,true).material.mainPass.getShader(BuildShader);
-			sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);
+			sh.visibility=.1;sh.shareStorm(light,WET);rain.push(sh);beside.push(sh);
 		}
 		// Under an open roof the rain starts at the eaves, on every side that isn't house.
 		for(room in StormLight.openRooms(map)) for(i in 0...7) {
@@ -498,6 +571,8 @@ class FoyerStorm {
 		var due=frozen==null?clock.update(dt):null;
 		if(due!=null) start(new Strike(due,aim(x,y,z,yaw),fx));
 		showLightning();
+		var out=map.outside(Math.floor(x),Math.floor(y));
+		for(sh in beside) if(sh.rainAround!=out) sh.rainAround=out;
 		for(i in 0...rain.length) rain[i].uvOffset.set(-elapsed*.12+i*.19,-elapsed*(1.15+i*.025));
 		var gain=settings.masterVolume*settings.effectsVolume/10000;
 		if(settings.muteInBackground && !hxd.Window.getInstance().isFocused) gain=0;

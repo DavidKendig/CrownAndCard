@@ -30,10 +30,10 @@ LONGEST = 120  # seconds a game may take
 RUNS = [
     # What an older launcher still asks for changes nothing.
     {"checks": "screen,menu,start,mouse,pads,rack,plan,tap", "options": ["--fullscreen=0", "--windowWidth=800", "--windowHeight=600", "--scaling=integer"]},
-    {"checks": "storm,chess,door"},
+    {"checks": "storm,chess,door,drive"},
     {"checks": "sitting"},
     {"checks": "prompts,mapFiles", "map": "rope"},
-    {"checks": "rooms", "map": "first"},
+    {"checks": "rooms,door", "map": "first"},
     {"checks": "console", "options": ["--dev-windowed"]},
     {"trouble": "An error while the world is built ends the game and says why, instead of leaving a black screen"},
 ]

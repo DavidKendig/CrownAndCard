@@ -55,6 +55,38 @@ typedef Arc = {
 	@:optional var kind:String;
 }
 
+/** A solid box turned to any angle: a parked car, a door standing open. **/
+typedef Block = {
+	/** Its middle. **/
+	var x:Float;
+
+	var y:Float;
+
+	/** Where its length points, in radians counter-clockwise from east. **/
+	var angle:Float;
+
+	/** Half its length and half its width. **/
+	var long:Float;
+
+	var wide:Float;
+	var base:Float;
+	var top:Float;
+	@:optional var walkable:Bool;
+	@:optional var kind:String;
+}
+
+/**
+	The part of the grounds people can walk on, in front of the house: a rectangle of whole meters south of the grid
+	(`y1` is 0 at most). Nothing is painted there; `room` stands for all of it.
+**/
+typedef Grounds = {
+	var room:Sector;
+	var x0:Int;
+	var y0:Int;
+	var x1:Int;
+	var y1:Int;
+}
+
 /** A solid box standing on the floor: tables, desks. **/
 typedef Prop = {
 	var x0:Float;
@@ -98,6 +130,15 @@ class GridMap {
 
 	public final plants:Array<Conservatory.PlantPlacement> = [];
 	public final arcs:Array<Arc> = [];
+
+	/** Solids that stand at an angle. They may be turned and moved freely. **/
+	public final blocks:Array<Block> = [];
+
+	/** Roofs out on the grounds that keep the rain off: from `base`, the underside, to `top`. They stop nobody. **/
+	public final shelters:Array<Block> = [];
+
+	/** The grounds people can walk out on, or null when the house is all there is. **/
+	public var grounds:Null<Grounds> = null;
 
 	/** Headroom a walker needs, and the highest step they take. **/
 	public static inline var HEADROOM = 1.75;
@@ -162,13 +203,24 @@ class GridMap {
 		var found = null;
 		for (s in stackAt(Math.floor(x), Math.floor(y)))
 			if (s.floorZ <= z + STEP && s.ceilZ > z) found = s;
+		if (found == null && outside(Math.floor(x), Math.floor(y)) && grounds.room.floorZ <= z + STEP && grounds.room.ceilZ > z) return grounds.room;
 		return found;
+	}
+
+	/** Whether a cell is part of the grounds people can walk on. **/
+	public inline function outside(cx:Int, cy:Int):Bool
+		return grounds != null && cy < grounds.y1 && cy >= grounds.y0 && cx >= grounds.x0 && cx < grounds.x1;
+
+	/** Whether a point is under one of the `shelters`. **/
+	public function sheltered(x:Float, y:Float, z:Float):Bool {
+		for (s in shelters) if (z < s.top && under(s, x, y)) return true;
+		return false;
 	}
 
 	/** Whether a point is in open air inside any room. **/
 	public function openAt(x:Float, y:Float, z:Float):Bool {
 		for (s in stackAt(Math.floor(x), Math.floor(y))) if (z >= s.floorZ && z <= s.ceilZ) return true;
-		return false;
+		return outside(Math.floor(x), Math.floor(y)) && z >= grounds.room.floorZ && z <= grounds.room.ceilZ;
 	}
 
 	/** A point on a shot's path. Hidden collision boxes only stop walkers. **/
@@ -236,6 +288,7 @@ class GridMap {
 
 	/** Whether someone whose feet are at `feetZ` fits in a cell. Without a height, any first-storey room will do. **/
 	function fits(cx:Int, cy:Int, feetZ:Null<Float>):Bool {
+		if (outside(cx, cy)) return feetZ == null || grounds.room.floorZ <= feetZ + STEP && grounds.room.ceilZ >= feetZ + HEADROOM;
 		if (feetZ == null) return sectorAt(cx, cy) != null;
 		for (s in stackAt(cx, cy)) if (s.floorZ <= feetZ + STEP && s.ceilZ >= feetZ + HEADROOM) return true;
 		return false;
@@ -311,6 +364,7 @@ class GridMap {
 					if (blocksAtHeight(p,feetZ) && propOverlap(x,y,radius,p)>0)
 						return true;
 		for (a in arcs) if (arcOverlap(x, y, radius, a, feetZ) > 0) return true;
+		for (b in blocks) if (blockOverlap(x, y, radius, b, feetZ) > 0) return true;
 		return false;
 	}
 
@@ -353,6 +407,7 @@ class GridMap {
 					if (blocksAtHeight(p,feetZ))
 						deepest = Math.max(deepest, propOverlap(x,y,radius,p));
 		for (a in arcs) deepest = Math.max(deepest, arcOverlap(x, y, radius, a, feetZ));
+		for (b in blocks) deepest = Math.max(deepest, blockOverlap(x, y, radius, b, feetZ));
 		return deepest;
 	}
 
@@ -412,6 +467,28 @@ class GridMap {
 		return r - d;
 	}
 
+	/** A point as a block sees it: how far along its length, and how far to its left. **/
+	static inline function inTerms(b:Block, x:Float, y:Float):{a:Float, l:Float} {
+		var c = Math.cos(b.angle), s = Math.sin(b.angle), dx = x - b.x, dy = y - b.y;
+		return {a: dx * c + dy * s, l: dy * c - dx * s};
+	}
+
+	/** Whether a point is over or under a block. **/
+	public static function under(b:Block, x:Float, y:Float):Bool {
+		var p = inTerms(b, x, y);
+		return Math.abs(p.a) <= b.long && Math.abs(p.l) <= b.wide;
+	}
+
+	/** How deep a circle reaches into a block that's in its way at this height (0 when clear). **/
+	static function blockOverlap(x:Float, y:Float, r:Float, b:Block, feetZ:Null<Float>):Float {
+		var reach = b.long + b.wide + r;
+		if (Math.abs(x - b.x) > reach || Math.abs(y - b.y) > reach) return 0;
+		var feet = feetZ == null ? 0. : feetZ;
+		if (b.base >= feet + HEADROOM || b.top <= feet + (b.walkable == true ? STEP : .01)) return 0;
+		var p = inTerms(b, x, y), a = Math.max(0, Math.abs(p.a) - b.long), l = Math.max(0, Math.abs(p.l) - b.wide);
+		return Math.max(0, r - Math.sqrt(a * a + l * l));
+	}
+
 	/** Stair treads share their rendered heights with movement; ropes are separate. */
 	public function floorAt(x:Float, y:Float, ?feetZ:Float):Float {
 		var sector = feetZ == null ? sectorAtWorld(x, y) : roomAt(x, y, feetZ);
@@ -425,6 +502,7 @@ class GridMap {
 			var top = arcTop(a, t);
 			if (feetZ == null || top <= feetZ + STEP) z = Math.max(z, top);
 		}
+		for (b in blocks) if (b.walkable == true && (feetZ == null || b.top <= feetZ + STEP) && under(b, x, y)) z = Math.max(z, b.top);
 		for (p in propsIn(Math.floor(x), Math.floor(y)))
 			if (p.walkable == true && (feetZ==null || p.height<=feetZ+.26) && x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1)
 				z = Math.max(z, p.height);

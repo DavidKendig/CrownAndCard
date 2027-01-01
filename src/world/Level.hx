@@ -26,6 +26,9 @@ class Level {
 	/** The secret rooms' walls are glass that people walk through (`MapFile.secretWalls`). **/
 	public final secretsShow:Bool;
 
+	/** The drive in front of the house, or null when the map has none. The front doors open onto it. **/
+	public final drive:Null<FrontDrive>;
+
 	/** Window fixtures left out because another window or the front doors are in the way. **/
 	public final crowded:Array<FixtureDef> = [];
 
@@ -48,7 +51,10 @@ class Level {
 			});
 		secretsShow = data.secretWalls == SecretRooms.CLEAR;
 		var plans = [data.rows].concat(data.storeys == null ? [] : [for (s in data.storeys) s.rows]), openings = openSecretWalls(sectors, plans);
+		var driveway = FrontDrive.on(data);
+		if (driveway != null) FrontDrive.openWall(driveway, sectors, plans);
 		map = new GridMap(plans[0], sectors, plans.length > 1 ? plans.slice(1) : null);
+		drive = driveway == null ? null : new FrontDrive(map, driveway.x);
 		for (p in data.props) map.props.push(Reflect.copy(p));
 		if (data.secretRooms != null) for (i => s in data.secretRooms) if (sectors.exists(s.key) && MapData.secretStorey(data, s) >= 0) {
 			secretRooms.push(new SecretRoom(map, s, sectors.get(s.key), openings[i]));
@@ -146,7 +152,7 @@ class Level {
 	/** Whether a room is a dumbwaiter's shaft. **/
 	public function isShaft(s:Sector):Bool return Lambda.exists(dumbwaiters, d -> map.roomAt(d.x, d.y, d.landings[0].floor + .1) == s);
 
-	/** The map's lights and the ones its secret rooms brought. **/
+	/** The map's lights and the ones its secret rooms brought. The drive has its own (`FrontDrive.lights`). **/
 	public function lights():Array<MapData.LightDef> {
 		var all = data.lights.copy();
 		for (r in secretRooms) all = all.concat(r.lights);
@@ -169,11 +175,12 @@ class Level {
 		return !Lambda.exists(HouseWindows.glazed(map), o -> HouseWindows.overlap(o, w));
 	}
 
-	/** Whether anyone can see the storm from inside: through a window or the picture of one, a glass wall or roof, or an open side. Without any there's no storm. **/
-	public function hasStorm():Bool return map.windows.length > 0 || map.paintedWindows.length > 0 || StormLight.openings(map).length > 0;
+	/** Whether anyone can see the storm: out on the drive, or from inside through a window or the picture of one, a glass wall or roof, or an open side. Without any there's no storm. **/
+	public function hasStorm():Bool return drive != null || map.windows.length > 0 || map.paintedWindows.length > 0 || StormLight.openings(map).length > 0;
 
-	/** The middle of the grounds in front of the house: the front doors, or the windows when there are none. **/
+	/** The middle of the grounds in front of the house: the drive, the front doors, or the windows when there are none. **/
 	public function frontX():Float {
+		if (drive != null) return drive.x;
 		for (f in frontDoors()) return f.x;
 		var south = [for (w in map.windows) if (w.axis == 1 && w.inward > 0) (w.a0 + w.a1) / 2];
 		return south.length == 0 ? map.width / 2 : Lambda.fold(south, (x, sum:Float) -> sum + x, 0.) / south.length;
@@ -254,6 +261,11 @@ class Level {
 		for (f in reachable("frontDoors", x, y, z)) if (!Fixtures.awayFromDoor(f.x, f.y, x, y)) return false;
 		return true;
 	}
+
+	/** At the way out of the game: the gates at the end of the drive or, without one, the front doors. **/
+	public function atWayOut(x:Float, y:Float, ?z:Float):Bool return drive != null ? drive.atGates(x, y) && (z == null || Math.abs(z) < SAME_FLOOR) : atDoor(x, y, z);
+
+	public function awayFromWayOut(x:Float, y:Float, ?z:Float):Bool return drive != null ? drive.awayFromGates(x, y) : awayFromDoors(x, y, z);
 
 	public function belowStairs(x:Float, y:Float, ?z:Float):Bool {
 		for (f in reachable("grandStairs", x, y, z)) if (Fixtures.belowStairs(f.x, f.y, x, y)) return true;

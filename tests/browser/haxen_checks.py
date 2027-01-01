@@ -10,6 +10,7 @@ Needs Python's playwright and Chrome.
 """
 import argparse
 import http.server
+import json
 import sys
 import tempfile
 import threading
@@ -174,7 +175,29 @@ def dialog():
         assert not p.locator("#undo").is_enabled(), "the keys stay off after the list is closed"
 
 
-CHECKS = [stroke, again, invalid_import, saving, standalone, dialog]
+def drive():
+    """A front drive goes to the front doors, wherever it's clicked."""
+    house = json.loads((ROOT / "res/maps/manor.json").read_text(encoding="utf-8"))
+    doors = next(f for f in house["fixtures"] if f["type"] == "frontDoors")
+    house["fixtures"] = [f for f in house["fixtures"] if f["type"] != "frontDrive"]
+    with editor() as p:
+        p.on("dialog", lambda dialog: dialog.accept())
+        p.keyboard.press("Escape")
+        p.set_input_files("#file", {"name": "house.json", "mimeType": "application/json", "buffer": json.dumps(house).encode()})
+        p.wait_for_timeout(500)
+        p.keyboard.press("x")
+        p.locator("#selection select").first.select_option("frontDrive")
+        at = p.locator("#canvas").bounding_box()
+        p.mouse.click(at["x"] + at["width"] / 2 + 37, at["y"] + at["height"] / 2)
+        p.wait_for_timeout(500)
+        assert p.locator("#undo").is_enabled(), "nothing placed"
+        where = [float(v) for v in p.eval_on_selector_all("#selection input[type=number]", "all => all.slice(0, 2).map(i => i.value)")]
+        assert where == [doors["x"], doors["y"]], f"it stands at {where}"
+        told = p.locator("#problems").inner_text()
+        assert "drive" not in told, told
+
+
+CHECKS = [stroke, again, invalid_import, saving, standalone, dialog, drive]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

@@ -198,7 +198,7 @@ class StormLight {
 
 	/** Whether lightning reaches any part of a room. Outdoors (null) it always does. **/
 	public static function reachesRoom(map:GridMap, room:Null<Sector>):Bool
-		return room == null || study(map).reached().indexOf(room) >= 0;
+		return room == null || map.grounds != null && room == map.grounds.room || study(map).reached().indexOf(room) >= 0;
 
 	/** Whether someone at a point indoors can see the sky in a direction (a unit vector), leaving bars out of it. **/
 	public static function reaches(map:GridMap, x:Float, y:Float, z:Float, dx:Float, dy:Float, dz:Float):Bool {

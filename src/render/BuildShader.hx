@@ -89,6 +89,9 @@ class BuildShader extends hxsl.Shader {
 		@param var lightPower:Array<Vec4, 8>;
 
 		@const var alphaTest:Bool;
+
+		/** Rain that falls all round the eye: what's right in front of it is left out, or a drop would fill the view. **/
+		@const var rainAround:Bool;
 		@const var waterSurface:Bool;
 		@const var waterStream:Bool;
 		@param var waterTime:Float;
@@ -210,6 +213,8 @@ class BuildShader extends hxsl.Shader {
 			var texel = indexMap.get(waterUV);
 			if (alphaTest && texel.a < 0.5)
 				discard;
+			if (rainAround && length(transformedPosition - camera.position) < 2.6)
+				discard;
 			var index = floor(texel.r * 255. + 0.5);
 			if(waterSurface && foam>.48) index=138.;
 			// Broken silver highlights travel with the flow, instead of reading as solid teal cords.
@@ -241,7 +246,7 @@ class BuildShader extends hxsl.Shader {
 		this.indexMap = indexMap;
 		this.shadeLut = shadeLut;
 		this.alphaTest = alphaTest;
-		stormGlass=false; waterSurface=false; waterStream=false; waterTime=0;
+		stormGlass=false; rainAround=false; waterSurface=false; waterStream=false; waterTime=0;
 		waterImpacts=[for(_ in 0...12) new h3d.Vector4(0,0,0,0)];
 		visibility = 0.6;
 		shadeOffset = 0;

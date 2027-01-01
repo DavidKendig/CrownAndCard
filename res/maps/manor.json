@@ -379,6 +379,7 @@
 	],
 	"fixtures": [
 		{"type": "frontDoors", "x": 53, "y": 1},
+		{"type": "frontDrive", "x": 53, "y": 1},
 		{"type": "frontDesk", "x": 53, "y": 6.7},
 		{"type": "fountain", "x": 53, "y": 12.6},
 		{"type": "curvedStairs", "x": 53, "y": 11},

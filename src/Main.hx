@@ -134,6 +134,9 @@ class Main extends hxd.App {
 	/** The floors to choose from in a dumbwaiter. **/
 	var dumbwaiterUI:ui.DumbwaiterUI;
 
+	/** The front drive, whose doors open for the player. Null on maps without one. **/
+	var drive:Null<world.FrontDriveArt>;
+
 	/** The purse, saved with each check-in (§10.1). **/
 	final wallet = new core.Wallet();
 	var visited:Array<String> = [];
@@ -215,7 +218,7 @@ class Main extends hxd.App {
 		shadeLut.wrap = Clamp;
 
 		map = level.map;
-		if (baked) lightField = new world.LightField(map, level.lights());
+		if (baked) lightField = new world.LightField(map, level.lights(), level.drive == null ? null : level.drive.lights);
 		loading.show(.06);
 		var textures = new WorldTextures(palette, lightField != null);
 		loading.show(.07);
@@ -235,6 +238,7 @@ class Main extends hxd.App {
 		var shaders = mesh.finish(s3d).concat(decals.finish(s3d)).concat(fixtureArt.shaders);
 		fountainWater = fixtureArt.water;
 		fountainAnimations = fixtureArt.animations;
+		drive = fixtureArt.drive;
 		for (l in level.lifts) {
 			var lift = new world.LiftArt(l, textures, shadeLut, s3d);
 			shaders = shaders.concat(lift.shaders);
@@ -322,7 +326,7 @@ class Main extends hxd.App {
 			shaders.push(s.shader);
 		loading.show(.78);
 		if(level.hasStorm()) {
-			storm=new world.FoyerStorm(map,level.frontX(),textures,shadeLut,s3d,settings,palette);
+			storm=new world.FoyerStorm(map,level.frontX(),textures,shadeLut,s3d,settings,palette,level.drive);
 			for(sh in storm.frames) shaders.push(sh);
 			storm.lightWorld(shaders);
 		}
@@ -339,7 +343,7 @@ class Main extends hxd.App {
 				setRoom(sh, p.room);
 				if (p.room != null) sh.shadeOffset = Math.max(-3, p.room.shade - 6 - lightField.reduce(p.x, p.y, p.z));
 			}
-			for (sh in fountainWater) setRoom(sh, level.startRoom());
+			for (sh in fountainWater) if (!Lambda.exists(fixtureArt.placed, p -> p.shaders.indexOf(sh) >= 0)) setRoom(sh, level.startRoom());
 			for (l in lifts) for (sh in l.shaders) {
 				setRoom(sh, map.roomAt(l.lift.x, l.lift.y, l.lift.bottom));
 				sh.shadeOffset = 2;
@@ -559,7 +563,7 @@ class Main extends hxd.App {
 	}
 
 	/** What the launcher is told when the game quits. **/
-	var quitReason = "Left through the manor's front doors";
+	var quitReason = "Left the manor";
 
 	/** hxd.Key's frame of the last left click in the game. **/
 	var clickFrame = -10;
@@ -625,7 +629,7 @@ class Main extends hxd.App {
 	function swapSecretRoom(room:world.SecretRooms.SecretRoom, type:world.SecretRooms.SecretRoomType):Void {
 		room.fill(type);
 		drawSecretRoom(Lambda.find(secrets, r -> r.room == room));
-		if (lightField != null) lightField = new world.LightField(map, level.lights());
+		if (lightField != null) lightField = new world.LightField(map, level.lights(), level.drive == null ? null : level.drive.lights);
 		FoyerArt.release();
 		core.GameLog.info("secret", '${room.def.name} is now: ${type.label}');
 	}
@@ -687,6 +691,12 @@ class Main extends hxd.App {
 			if (riding) player.feetZ = d.z + world.Dumbwaiter.THICKNESS;
 		}
 		for (d in dumbwaiters) d.update();
+	}
+
+	/** The front doors open for the player, and shut behind them. **/
+	function updateDoors(dt:Float):Void if (drive != null) {
+		level.drive.doors.update(dt, player.x, player.y, player.feetZ);
+		drive.update();
 	}
 
 	/** The room at the player's feet. **/
@@ -792,14 +802,17 @@ class Main extends hxd.App {
 		if (chess.open) chess.update(view.width, dt, player.pad);
 		rangeUI.updateMenu();
 		dumbwaiterUI.update(view.width, player.pad);
-		if (!entrance.open && !paused) updateLifts(dt);
+		if (!entrance.open && !paused) {
+			updateLifts(dt);
+			updateDoors(dt);
+		}
 		if (!wasBusy && !busy() && !openMenuIfAsked()) {
 			updateMouseLook();
 			player.update(dt);
 			var room=roomHere();
 			if(room!=null && visited.indexOf(room.name)<0) visited.push(room.name);
-			if (!level.atDoor(player.x,player.y,player.feetZ)) {
-				if(level.awayFromDoors(player.x,player.y,player.feetZ)) doorArmed=true;
+			if (!level.atWayOut(player.x,player.y,player.feetZ)) {
+				if(level.awayFromWayOut(player.x,player.y,player.feetZ)) doorArmed=true;
 			} else if(doorArmed) {
 				doorArmed=false; entrance.show();
 			}

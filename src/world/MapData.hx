@@ -583,6 +583,10 @@ class MapData {
 				else if (HouseWindows.inWall(level.map, f.x, f.y, HouseWindows.facing(f)) == null)
 					warn("A window won't show: it needs an outside wall with open ground behind it, and a room at least 6 m high whose walls aren't glass or open and whose floor isn't more than 1 m below the ground.", f.x, f.y);
 			}
+			else if (f.type == "frontDrive") {
+				var why = FrontDrive.problem(map, f);
+				if (why != null) warn('The front drive is left out: $why', f.x, f.y, storey);
+			}
 			else if (level.roomOf(f) == null) warn('${kind.label} sits in a wall.', f.x, f.y, storey);
 			else if (f.type == "dumbwaiter") for (w in shaftProblems(level, f)) warn(w, f.x, f.y, storey);
 			if (f.type == "gameTable" && GameTables.get(f.game) == null) error('A game table has no known game ("${f.game}").', f.x, f.y, storey);

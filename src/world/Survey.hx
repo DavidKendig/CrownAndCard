@@ -74,9 +74,9 @@ class Survey {
 		return i - ground;
 	}
 
-	/** Whether a curved flight or landing is on a floor, or leads to it. **/
+	/** Whether a curved flight or landing is on a floor, or leads to it. What's round out on the drive is on none. **/
 	public function touches(a:GridMap.Arc, storey:Int):Bool
-		return storey >= storeyOf(Math.min(a.z0, a.z1)) && storey <= storeyOf(Math.max(a.z0, a.z1));
+		return a.cy >= 0 && storey >= storeyOf(Math.min(a.z0, a.z1)) && storey <= storeyOf(Math.max(a.z0, a.z1));
 
 	/** What the map calls a floor: the name of the storey most of its cells are painted on. **/
 	public function storeyName(storey:Int):String {
@@ -231,13 +231,20 @@ class Survey {
 	/**
 		Walks out from the start in every direction and records how far each room
 		is on foot. Steps go from cell to cell with the player's own collision,
-		so locked-off rooms stay null.
+		so locked-off rooms stay null. From a start out on the drive, the way in
+		is by the front doors.
 	**/
 	public function measureWalks():Void {
 		far = [for (_ in 0...map.width * map.height * levels.length) Math.POSITIVE_INFINITY];
-		var sx = Math.floor(level.data.start.x) + .5, sy = Math.floor(level.data.start.y) + .5;
-		var queue = [{x: sx, y: sy, z: map.floorAt(sx, sy, level.startFeetZ()), d: 0.}], next = 0;
-		far[slot(sx, sy, queue[0].z)] = 0;
+		var start = level.data.start, sx = Math.floor(start.x) + .5, sy = Math.floor(start.y) + .5, z = level.startFeetZ(), before = 0.;
+		if (map.outside(Math.floor(start.x), Math.floor(start.y))) {
+			sx = Math.floor(level.drive.x) + .5;
+			sy = 1.5;
+			z = 0;
+			before = Math.sqrt((sx - start.x) * (sx - start.x) + (sy - start.y) * (sy - start.y));
+		}
+		var queue = [{x: sx, y: sy, z: map.floorAt(sx, sy, z), d: before}], next = 0;
+		far[slot(sx, sy, queue[0].z)] = before;
 		while (next < queue.length) {
 			var p = queue[next++];
 			if (p.d > far[slot(p.x, p.y, p.z)]) continue;

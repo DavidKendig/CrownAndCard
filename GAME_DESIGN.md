@@ -187,10 +187,11 @@ This doc only notes where it touches the systems described here. The separate do
 
 ### 4.1 Layout Overview
 
-The manor follows the owner's hand-drawn floor plan (2026-12 redesign, §17.2). It's 98 × 75 m over four storeys: the ground floor, a second and a third floor, and the wine cellar, drawn as one map (`res/maps/manor.json`, §13.6). North is up, and the front doors face south.
+The manor follows the owner's hand-drawn floor plan (2026-12 redesign, §17.2). It's 98 × 75 m over four storeys: the ground floor, a second and a third floor, and the wine cellar, drawn as one map (`res/maps/manor.json`, §13.6). North is up, and the front doors face south, onto a drive that lies outside the plan.
 
 ```mermaid
 flowchart TB
+  FR["FRONT DRIVE<br/>Gates · Circular drive round the cherub fountain · Cars and a walk-in van"]
   FD(["FRONT DOORS (game start)"])
   EH["THE ENTRANCE HALL<br/>Front desk · Fountain · Curved twin stairs"]
   BC["BALLROOM CASINO<br/>16 casino stations · Cashier · Bandstand"]
@@ -215,6 +216,7 @@ flowchart TB
   LG["LIBRARY GALLERY (upstairs)"]
   CB["CONSERVATORY BALCONY (upstairs)"]
 
+  FR === FD
   FD ==> EH
   EH --- BC
   EH --- CV
@@ -269,6 +271,10 @@ flowchart TB
 - **Third floor (9 m up):** the bedrooms, over the second floor. The Master Bedroom has a master bathroom, and the Ruby, Topaz, Garnet, Emerald, Sapphire and Onyx rooms for guests each have a small one.
 - **Ways up:** the curved stairs and the library's lift run between the ground and second floors. The **back stairs** at the north end of the house climb to the third floor toward the front, and an **elevator** in the hall, 2.6 m square like the library's, runs between the second and third floors. The kitchen's dumbwaiter reaches every floor (§4.2).
 - **Room to move:** casino stations stand at least 2.5 m apart, library tables 4.7 m and saloon tables 2 m. Walking takes 2.2 m/s, so most of the ground floor is within 30 seconds of the front desk, and the bedrooms on the third floor within a minute.
+- **The front drive** (`world.FrontDrive`): a court 60 × 60 m in front of the house, open to the storm. An avenue 7 m wide runs from the gates in the south to a circular drive, 29 m across, that passes the front doors. The doors stand under a porch with four columns and a pediment, swing in by themselves when the player comes up to them from either side, and shut again behind them. When a visit begins they stand open for a moment, as if the player has just come in.
+  - **The cherub fountain** stands in the middle of the circle: a basin 8.6 m across, a bowl on a stem, and on top a winged stone cherub with a cloth round his hips, who relieves himself into the basin after the Manneken Pis in Brussels. He faces the front doors.
+  - **Vehicles:** three stretch limousines, two town cars and a coupe stand along the drive. A **delivery van**, in the style of Ford's, is backed up to the front doors with both rear doors open: its bumper is a step up into a lit hold, 3.65 m long, that the player can walk into. All of them are solid. They're bare chassis for now, for skins painted later (§5.9).
+  - **The rest:** lawns with trees, clipped hedges and cones, ten lamp posts, and a tall hedge on both sides that nobody gets past. Rain stays out of the porch and the van, and drums on their roofs.
 - **Rooms from the first design** (the Rotunda, Card Room, Grand Salon, Smoking Room, Clockwork Gallery, Tavern Cellar, Observatory and Inner Sanctum) aren't on this plan. Their games moved as §4.3 shows. The suit keys, rank unlocks, music and Game Master's table that refer to them (§2.4, §3.3, §4.4, §12.1) still need new homes: open question Q16.
 - **Rooms 0.26.005 added to the first manor** (its bedrooms, the Old Basement and the Midnight Salon) aren't on it either. Their furniture, fixtures and surfaces can be used in custom maps (§13.6).
 
@@ -281,7 +287,7 @@ flowchart TB
 - **Under the landing**, double doors lead to the Main Corridor. **Grand double doors** west and east, 4.4 m high between fluted jambs, stand ajar into the Ballroom Casino and the Conservatory. The way between their leaves is about 2 m wide.
 - **On arrival** the player stands just inside the front doors, facing the hooded, robed Mr. Quill at the front desk. The fountain stands behind him.
 
-- **Departure:** approaching the grand front doors opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. The door prompt rearms only after the player steps away. It ignores keys and buttons on the frame it appears.
+- **Departure:** the front doors open onto the drive (§4.1). Walking up to the closed gates at its far end opens a translucent confirmation over the world. Stay cancels and returns control; Leave quits the game, without saving. The game menu can quit from anywhere. On maps without a drive, the question comes up at the front doors. It rearms only after the player steps away. It ignores keys and buttons on the frame it appears.
 - **Current check-in implementation:** interact with Quill using F / controller A to persist a local Guest Register checkpoint. Every visit starts at the welcome desk; the current render build records visit/check-in progress, with the full campaign payload added as those systems are implemented. Saving remains explicit, never automatic.
 - **Entrance art:** the first manor's own burgundy damask, mahogany, coffers and marble, resized for the new hall (`res/manor/`, §5.9). The fountain is solid revolved 3D mesh geometry, with marble bowls, brass rims, water surfaces and animated falling streams; it is not a camera-facing sprite.
 - **Card assets:** the standard deck has 52 individual 200 × 280 PNG faces (5:7 poker-card proportions) plus a matching back. Rank labels, suit shapes and pip counts are authored deterministically; generated masked court portraits and the ornamental back follow the manor palette. The blackjack table uses an authored layout.
@@ -318,7 +324,7 @@ flowchart TB
 
 **One table per game type in the whole house** (§3.3). Every table is free play, and its limits follow your rank (§10.1).
 
-**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **F** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world goes on, dimmed, behind the seated view (§5.7): only the game menu and the question at the front doors pause it. Leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
+**Sitting down:** step up to a table from the guests' side and face it, and a prompt names the game: the **F** key on a keyboard, or the **green A** button on a controller, whichever the player last used. Pressing it sits the player down at that game. The world goes on, dimmed, behind the seated view (§5.7): only the game menu and the question at the gates pause it. Leaving the game stands the player up again. A custom map's **card table** fixture opens a menu of every game instead.
 
 ### 4.4 Suit Keys (homage to Build's colored keycards) (DRAFT)
 
@@ -511,6 +517,7 @@ Muzzle speeds and rates of fire are the real ones. Automatic fire sweeps from si
 - **Every surface the player can see is painted art**, not a flat color or a drawn pattern: walls, floors, ceilings, furniture fronts and tops, table felts, machines, signs and portraits. New pieces match the existing art: 1990s Victorian-gothic HD pixel painting in burgundy, mahogany, navy, forest green, ivory and antique brass.
 - **From painting to game:** full-size masters and their exact prompts live in `art-source/manor/`. `tools/manor/import_art.py` crops each one to its real size in the house, at 64 texels/m or up to 160 for things seen up close, and snaps it to the master palette. It keeps metal off the brightest golds, which turn olive in shadow. `tools/manor/compose_felts.py` puts the later seated games' felts together from the earlier painted tables, and `compose_tables.py` lays out the card, round and mahjong tables on those felts, so a table in a room shows the same felt the player sits down to. `compose_seated.py` builds the pieces that can't be part of a felt, because a felt stretches with the window and cards and chips have to line up with them: the bet spots of Three Card Poker and the Video Poker machine with its hold lamps. The casino layouts come straight from the importer.
 - **Two sets of surfaces:** maps with more than 8 lights, like the manor, are lit when they load (§13.6) and use the painted surfaces in `res/manor/`. Small custom maps keep the first manor's pictures (`res/materials/`, or ones drawn in code) under the same names, so older maps look the way they did. The names only the first manor's later rooms used, for the bedroom carpet, the basement metal and the purple salon, have one picture each and work in both.
+- **Vehicle skins:** the cars, limousines and van in the drive are boxy chassis made of flat pieces, in plain gray until their art is painted. Each type wears one picture, `res/vehicles/<id>.png`, laid out like a blueprint: both sides, front, rear, top and a wheel, and for the van the inside of its hold. The game uses a skin as soon as it's there. `tools/manor/vehicle_sheets.py` draws the empty sheets to paint over (`art-source/vehicles/`).
 - Tables are room-specific props (blackjack arc, craps tub, roulette layout, round poker table, card table).
 
 ### 5.10 UI & Fonts
@@ -1251,8 +1258,8 @@ Card foley (riffle, bridge, deal snap, pitch, squeeze bend), chips (stack clack,
 
 **The storm** (`world.Lightning`, `world.StormAudio`):
 
-- **Rain** is three recordings mixed for where the player stands: falling in the open (the Garden Pavilion); drumming on glass, with a little of the rain outside behind it (the Conservatory, and any room with a glass roof); and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar. The mix follows the player from room to room within about half a second.
-- **Custom maps** get the storm if it can be seen from inside (§13.6): through a window (the fixture, a window picture on an outside wall, or the ones beside tall front doors), glass walls, a glass roof or an open side. Without any of those they stay quiet and dry.
+- **Rain** is three recordings mixed for where the player stands: falling in the open (the Garden Pavilion); drumming on glass, with a little of the rain outside behind it (the Conservatory, and any room with a glass roof); and through walls everywhere else, louder near windows and under the roof, almost gone in the cellar. The mix follows the player from room to room within about half a second. Out on the drive it falls in the open, and drums overhead under the porch and in the van.
+- **Custom maps** get the storm if they have a front drive, or if it can be seen from inside (§13.6): through a window (the fixture, a window picture on an outside wall, or the ones beside tall front doors), glass walls, a glass roof or an open side. Without any of those they stay quiet and dry.
 - **Strikes** come 10–28 seconds apart in four kinds: *near*, just past the grounds; *middle*; *crawlers*, which run along under the clouds; and distant *sheet* lightning with no bolt to see. A bolt feels its way down, lands, and most flicker once or twice more. Three in four fall where the player can see them.
 - **Thunder** follows at the speed of sound: under 1.3 seconds for a near strike, up to 10 for the farthest. Each distance has its own recordings, muffled by the room the player is in.
 
@@ -1409,7 +1416,8 @@ enum GameEvent {
   - **Walls:** `#` cells.
   - **Props:** boxes with base and top heights, a shape (a plain box, a column, a railing, a round table and more, listed in `MapData.KINDS`), textures, and solid / walk-on-top / invisible flags.
   - **Pictures:** portraits, signs, doors, rugs and the painted fronts of furniture, from `res/manor/`. They hang on walls and the sides of props, or lie flat on floors and tabletops. Pictures on a prop move, copy and delete with it.
-  - **Fixtures:** built set pieces placed by an anchor (`world.Fixtures`): the front doors, front desk, fountain, grand stairs, curved twin stairs, basement stairs, lift, dumbwaiter, game tables, card table, roulette table, private party table, four-poster bed, garden chess, archery targets, velvet rope, potted plants and windows. Each brings its geometry, art and interaction (leave, check in, sit down, play chess). A map can hold several garden chess boards, on any floor; each keeps its own game. Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation. All but the windows can stand on any floor.
+  - **Fixtures:** built set pieces placed by an anchor (`world.Fixtures`): the front doors, the front drive, front desk, fountain, grand stairs, curved twin stairs, basement stairs, lift, dumbwaiter, game tables, card table, roulette table, private party table, four-poster bed, garden chess, archery targets, velvet rope, potted plants and windows. Each brings its geometry, art and interaction (leave, check in, sit down, play chess). A map can hold several garden chess boards, on any floor; each keeps its own game. Game tables pick a game and turn in quarters. Windows go in an outside wall of a room at least 6 m high and face into it. The rest keep their manor orientation. All but the windows and the front drive can stand on any floor.
+  - **The front drive** goes with front doors in the map's southernmost wall, and lies outside the grid: a rectangle of open ground south of it that people can walk on (`GridMap.grounds`). Its cars and open doors stand at any angle, so they collide as turned boxes (`GridMap.Block`) instead of props. A map without the fixture plays as before, with painted doors.
   - **Floors:** a list of the house's floors, one plan each, sharing the room list (see below).
   - **Secret rooms:** a room can be marked as one in the map file. Its panel then sets what's in it and where its glass wall goes, and the map's panel makes those walls glass or solid (§4.5).
   - **Everything else:** guests (art, facing, and a walk route or rounds with stops and chairs), point lights, chandelier sprites and the player start.
@@ -1452,6 +1460,7 @@ enum GameEvent {
 - **Reaction debugger:** shows the query, the matched rules and why the winner won.
 - **Sim harness** (headless CLI): run N rounds per game with bot strategies, output realized edge, variance, chi-square and confidence intervals. Also AI-vs-AI poker tournaments for tuning, and the economy sim.
 - **RNG dump tool:** streams raw output to a file or stdout for PractRand.
+- **Film tool** (`tools/film/film.py`): films the running game along a script of shots, frame by frame and out of sight, with gliding cameras or the player walking on real key presses. For showing changes; not in the game that ships.
 
 ### 13.9 Performance Targets
 
@@ -1757,6 +1766,8 @@ flowchart LR
 | 2026-12-28 | Chuck-a-luck pays 1, 2 and 3 to 1, and the Big Six Wheel's Crown and Spade pay 45 to 1. Its stops are the ones painted on the ballroom's wheel, and a test reads them back off the picture (§6.4, §7.9). | Proposed |
 | 2026-12-28 | **Craps:** the Pass line after the come-out and Come bets with a number are contract bets, and Place and Hardway bets are off on the come-out. Before, leaving the table refunded losing bets, and Place bets had a large edge for the player (§6.4). | Proposed |
 | 2026-12-28 | In **War** the winner's own cards go under first, and in **Egyptian Rat Screw** the last player to play takes a pile nobody can slap. Without these, almost half of all War deals and 9% of the Rat Screw games never ended (§6.4). | Proposed |
+| 2026-12-31 | **A drive leads to the front of the manor** (§4.1): gates, an avenue and a circular drive to the front doors, round a large fountain with a peeing cherub. Limousines and cars stand along it, as boxy chassis whose skins are painted later, and a Ford-style delivery van is backed up to the front doors, open, to walk into. | David (request), details proposed |
+| 2026-12-31 | Because the front doors now open onto the drive, the **question about leaving the manor moves to the gates** at its far end (§4.2). Maps without a drive keep it at the front doors. | Proposed |
 
 ---
 

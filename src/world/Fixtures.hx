@@ -54,8 +54,13 @@ class Fixtures {
 		},
 		{
 			type: "frontDoors", label: "Front doors", round: false,
-			description: "The grand doors in a south wall. Walking up to them asks whether to leave the manor. Anchor: the middle of the wall line.",
+			description: "The grand doors in a south wall. Walking up to them asks whether to leave the manor, unless they open onto a front drive. Anchor: the middle of the wall line.",
 			x0: -2.6, y0: -0.2, x1: 2.6, y1: 1.2
+		},
+		{
+			type: "frontDrive", label: "Front drive", round: false,
+			description: "The way to the house: gates, an avenue and a circular drive round a cherub fountain, with cars and limousines and a delivery van people can walk into. The front doors then open onto it, and leaving the manor is asked at the gates. It lies outside the map, 60 m wide and 60 m deep. It needs front doors at the same spot, in the map's southernmost wall, and a hall at least 6.8 m high behind them. Anchor: the same as the front doors'.",
+			x0: -30, y0: -61, x1: 30, y1: -1
 		},
 		{
 			type: "window", label: "Window", round: false,

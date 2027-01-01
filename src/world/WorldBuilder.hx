@@ -142,6 +142,8 @@ class WorldBuilder {
 				ub += shift;
 			}
 		}
+		// The front doors' opening has no wall toward the drive.
+		if (beside.length == 0 && map.outside(cx + dx, cy + dy)) beside = [map.grounds.room];
 		for (n in beside) {
 			if (n.ceilZ <= s.floorZ || n.floorZ >= s.ceilZ) continue;
 			if (n.floorZ > from + EPS) solid(map, mesh, s, cx, cy, dx, dy, a, b, along, ua, ub, shade, from, n.floorZ, below, true, opening);
@@ -285,6 +287,7 @@ class WorldBuilder {
 		ground, including the strip a glazed or open room looks out over.
 	**/
 	public static function masonry(map:GridMap, cx:Int, cy:Int):Float {
+		if (map.outside(cx, cy)) return 0;
 		var stack = map.stackAt(cx, cy);
 		if (stack.length > 0 && GridMap.airy(stack[0])) return 0;
 		if (stack.length == 0) for (d in [[1, 0], [-1, 0], [0, 1], [0, -1]])
@@ -304,8 +307,8 @@ class WorldBuilder {
 		var views = HouseWindows.outlooks(map);
 		var open:Null<Sector> = null;
 		for (cy in 0...map.height) for (cx in 0...map.width) for (s in map.stackAt(cx, cy)) if (s.wallTex == "open") open = s;
-		if (open == null && HouseWindows.glazed(map).length == 0) return;
-		mesh.enterOutdoors(open);
+		if (open == null && map.grounds == null && HouseWindows.glazed(map).length == 0) return;
+		mesh.enterOutdoors(map.grounds != null ? map.grounds.room : open);
 		for (cy in 0...map.height) for (cx in 0...map.width) {
 			var z = masonry(map, cx, cy);
 			if (z == 0) continue;
@@ -316,6 +319,8 @@ class WorldBuilder {
 				// Rooms behind their own walls already draw what's inside.
 				if (n == 0 && map.stackAt(cx + dx, cy + dy).length > 0) return;
 				var low = n == 0 ? -.1 : n;
+				// Over the front doors' opening.
+				if (map.outside(cx + dx, cy + dy)) for (s in map.stackAt(cx, cy)) low = s.ceilZ;
 				var flip = mesh.baked && (dy > 0 || dx < 0) ? -1 : 1;
 				function front(z0:Float, z1:Float, from = 0., to = 1.)
 					plain(mesh, "facade", between(a, b, from), between(a, b, to), z0, z1, (along + from) * flip, (along + to) * flip, 3, 13 + Math.abs(dx));
@@ -335,6 +340,32 @@ class WorldBuilder {
 			face(-1, 0, new Point(cx, cy, 0), new Point(cx, cy + 1, 0), cy);
 		}
 		for (w in map.curtained) reveal(map, mesh, w);
+		if (map.grounds != null) addRoofs(map, mesh);
+	}
+
+	/** Flat roofs behind the parapets, for a look at the house from high up. **/
+	static function addRoofs(map:GridMap, mesh:WorldMesh):Void {
+		var b = mesh.get("slate"), span = mesh.span("slate"), up = new Point(0, 0, 1);
+		/** The roof over a cell, or 0 where there's none, or glass. **/
+		function roof(cx:Int, cy:Int):Float {
+			if (cx >= map.width) return 0;
+			for (s in map.stackAt(cx, cy)) if (s.ceilTex == "glass" || s.ceilTex == "open") return 0;
+			return masonry(map, cx, cy);
+		}
+		for (cy in 0...map.height) {
+			var from = 0, z = roof(0, cy);
+			for (cx in 1...map.width + 1) {
+				var next = roof(cx, cy);
+				if (next == z && cx < map.width) continue;
+				if (z > 0) {
+					inline function at(x:Int, y:Int) return new Point(x, y, z - PARAPET + .12);
+					inline function uv(x:Int, y:Int) return new h3d.prim.UV(x / span[0], -y / span[1]);
+					b.quad(at(from, cy), at(cx, cy), at(cx, cy + 1), at(from, cy + 1), uv(from, cy), uv(cx, cy), uv(cx, cy + 1), uv(from, cy + 1), up, 16);
+				}
+				from = cx;
+				z = next;
+			}
+		}
 	}
 
 	/** The stone inside the wall round a window that's a picture, out from the room, and a sill and a lintel where its outside is drawn. **/

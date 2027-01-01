@@ -185,7 +185,8 @@ class WalkthroughUI {
 			lines.push('${room.area} sq m of floor');
 			if (room.stations.length > 0)
 				lines.push('${room.stations.length} game table${room.stations.length == 1 ? "" : "s"}' + (room.gap == null ? "" : ', ${meters(room.gap)} apart or more'));
-		} else if (here != null && !level.isShaft(here) && !level.hides(here)) lines.push("a doorway");
+		} else if (map.grounds != null && here == map.grounds.room) lines.push('${map.grounds.x1 - map.grounds.x0} x ${map.grounds.y1 - map.grounds.y0} m, open air');
+		else if (here != null && !level.isShaft(here) && !level.hides(here)) lines.push("a doorway");
 		var secret = secretHere();
 		if (secret != null) lines.push('Secret room type: ${secret.type.label} (N: next)');
 		if (here != null) {
@@ -400,7 +401,8 @@ class WalkthroughUI {
 			g.lineStyle();
 		}
 		if (storey != storeyHere()) return;
-		var x = planX + player.x * scale, y = planY + (m.height - player.y) * scale, c = Math.cos(player.yaw), s = -Math.sin(player.yaw);
+		// Someone out on the drive is shown at the plan's edge.
+		var x = planX + player.x * scale, y = planY + (m.height - Math.max(-1, player.y)) * scale, c = Math.cos(player.yaw), s = -Math.sin(player.yaw);
 		g.beginFill(0xFFFFFF, 1);
 		g.lineStyle(1, 0x000000, 1);
 		g.moveTo(x + c * 7, y + s * 7);

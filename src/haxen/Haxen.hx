@@ -608,6 +608,7 @@ class Haxen {
 						f.x = Math.round(x);
 						f.y = Math.round(y);
 					}
+					if (fixtureType == "frontDrive") toFrontDoors(f);
 					if (fixtureType == "gameTable") f.game = fixtureGame;
 					Floors.stand(f, Plan.footing(map, storey, fixtureType, x, y));
 					map.fixtures.push(f);
@@ -971,6 +972,7 @@ class Haxen {
 				f.x = Math.round(f.x);
 				f.y = Math.round(f.y);
 			}
+			if (f.type == "frontDrive") toFrontDoors(f);
 			if (f.type != "window") Plan.restand(map, storey, f, x, y, f.type);
 		case SGuest(i): Plan.restand(map, storey, map.guests[i], x, y);
 		case SStart: Plan.restand(map, storey, map.start, x, y);
@@ -979,6 +981,20 @@ class Haxen {
 
 	/** Windows and dumbwaiters fit the walls round them, so they go on whole meters. **/
 	static inline function onMeters(type:String):Bool return type == "window" || type == "dumbwaiter";
+
+	/** The front drive only goes with front doors, so it jumps to the nearest ones on the ground floor. **/
+	function toFrontDoors(f:FixtureDef):Void {
+		var best:Null<FixtureDef> = null, nearest = Math.POSITIVE_INFINITY;
+		for (d in map.fixtures) if (d.type == "frontDoors" && (d.z == null || d.z == 0)) {
+			var far = (d.x - f.x) * (d.x - f.x) + (d.y - f.y) * (d.y - f.y);
+			if (far >= nearest) continue;
+			nearest = far;
+			best = d;
+		}
+		if (best == null) return;
+		f.x = best.x;
+		f.y = best.y;
+	}
 
 	function metersPicked(s:Sel):Bool return switch s {
 		case SFixture(i): onMeters(map.fixtures[i].type);

@@ -11,6 +11,9 @@ typedef BuiltFixtures = {
 	var water:Array<BuildShader>;
 	var animations:Array<Float->Void>;
 
+	/** The front drive, whose doors move. **/
+	var drive:Null<FrontDriveArt>;
+
 	/** The rooms that fixtures with meshes of their own stand in. **/
 	var placed:Array<{shaders:Array<BuildShader>, room:Null<GridMap.Sector>, x:Float, y:Float, z:Float}>;
 }
@@ -23,7 +26,7 @@ class FixtureArt {
 	**/
 	public static function build(level:Level, palette:Palette, lut:h3d.mat.Texture, parent:h3d.scene.Object, mesh:WorldMesh, decals:DecalArt,
 			visibility:Float):BuiltFixtures {
-		var built:BuiltFixtures = {shaders: [], water: [], animations: [], placed: []};
+		var built:BuiltFixtures = {shaders: [], water: [], animations: [], drive: null, placed: []};
 		var map = level.map;
 		KitchenArt.build(map, palette, mesh);
 		SalonArt.build(map, palette, mesh);
@@ -40,6 +43,16 @@ class FixtureArt {
 				at.z = floor;
 			}
 			switch f.type {
+				case "frontDoors" if (level.drive != null && floor == 0 && f.x == level.drive.x):
+					// They open onto the drive.
+					var drive = new FrontDriveArt(map, level.drive, palette, lut, at, mesh), grounds = level.drive.grounds.room;
+					own = drive.shaders;
+					built.drive = drive;
+					var fountain = new CherubFountain(mesh, grounds, palette, lut, at, f.x, FrontDrive.CENTER);
+					built.shaders = built.shaders.concat(fountain.shaders);
+					built.water = built.water.concat(fountain.water);
+					built.animations.push(fountain.animate);
+					built.placed.push({shaders: fountain.shaders, room: grounds, x: f.x, y: FrontDrive.CENTER, z: 1.2});
 				case "frontDoors" if (mesh.baked):
 					// At the picture's own proportions.
 					own.push(FoyerArt.panel("manor/front-doors.png", 290, 435, f.x - 2.265, f.x + 2.265, f.y + .025, 0, 6.8, true, palette, lut, at));

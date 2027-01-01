@@ -159,7 +159,7 @@ class GameConsole extends h2d.Object {
 
 	function teleport(x:Float, y:Float, z:Float, yaw:Null<Float>, pitch:Null<Float>):String {
 		var map = game.map, p = game.player;
-		if (x < 0 || x >= map.width || y < 0 || y >= map.height || map.roomAt(x, y, z) == null)
+		if (map.roomAt(x, y, z) == null)
 			return "No floor there. Specify Z for another storey.";
 		var floor = map.floorAt(x, y, z);
 		if (map.blocked(x, y, PlayerController.RADIUS, floor) || game.level.isShaft(map.roomAt(x, y, floor)))

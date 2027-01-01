@@ -211,7 +211,7 @@ class HouseWindows {
 		}
 	}
 
-	/** The outline of the rooms people can look back at the house from: its glazed and open ones. Null without an open one, when its outside isn't drawn. **/
+	/** The outline of the places people can look back at the house from: its glazed and open rooms, and the drive. Null without an open one, when its outside isn't drawn. **/
 	public static function outlooks(map:GridMap):Null<{x0:Int, y0:Int, x1:Int, y1:Int}> {
 		var r = {x0: map.width, y0: map.height, x1: 0, y1: 0}, open = false;
 		for (cy in 0...map.height) for (cx in 0...map.width) for (s in map.stackAt(cx, cy)) if (s.wallTex == "open" || s.wallTex == "glass") {
@@ -221,6 +221,8 @@ class HouseWindows {
 			if (cx >= r.x1) r.x1 = cx + 1;
 			if (cy >= r.y1) r.y1 = cy + 1;
 		}
+		var g = map.grounds;
+		if (g != null) return {x0: Std.int(Math.min(r.x0, g.x0)), y0: Std.int(Math.min(r.y0, g.y0)), x1: Std.int(Math.max(r.x1, g.x1)), y1: Std.int(Math.max(r.y1, g.y1))};
 		return open ? r : null;
 	}
 
