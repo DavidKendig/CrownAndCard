@@ -385,12 +385,19 @@ class GridMap {
 			}
 			return {x: x, y: y, z:z};
 		}
+		var x0 = x, y0 = y, z0 = z;
 		if (dx != 0 && canStep(x, y, x + dx, y, radius,feetZ==null?null:z))
 			x += dx;
 		z=floorAt(x,y,feetZ==null?null:z);
 		if (dy != 0 && canStep(x, y, x, y + dy, radius,feetZ==null?null:z))
 			y += dy;
 		z=floorAt(x,y,feetZ==null?null:z);
+		// Something that stands at an angle can shut both ways at once, and there's still a way along it.
+		if ((x - x0) * dx + (y - y0) * dy < .25 * (dx * dx + dy * dy)) for (k in [1, -1, 2, -2, 3, -3, 4, -4]) {
+			var c = Math.cos(k * Math.PI / 12), s = Math.sin(k * Math.PI / 12), tx = (dx * c - dy * s) * c, ty = (dx * s + dy * c) * c;
+			if (canStep(x0, y0, x0 + tx, y0 + ty, radius, feetZ == null ? null : z0))
+				return {x: x0 + tx, y: y0 + ty, z: floorAt(x0 + tx, y0 + ty, feetZ == null ? null : z0)};
+		}
 		return {x: x, y: y, z:z};
 	}
 
