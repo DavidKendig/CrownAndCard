@@ -315,25 +315,29 @@ class FrontDriveArt {
 	function vehicle(t:VehicleType, vx:Float, vy:Float, angle:Float):Void {
 		var body = mesh.picture("vehicle " + t.id, () -> texture(t, palette)), bare = mesh.picture("vehicle bare", () -> FoyerArt.material(Palette.STONE, 1).toIndexTexture(false, true));
 		var c = Math.cos(angle), s = Math.sin(angle), lamp:Null<Point> = null;
-		if (t.car == null) {
+		if (Vehicles.open(t)) {
 			// On the ceiling of the hold. It lights nothing outside.
-			var at = Vehicles.placed(vx, vy, angle, -.6, 0);
-			lamp = new Point(at.x, at.y, Vehicles.HOLD_TOP - .15);
+			var at = Vehicles.placed(vx, vy, angle, (Van.HOLD_REAR + Van.HOLD_FRONT) / 2, 0);
+			lamp = new Point(at.x, at.y, Van.HOLD_TOP - .15);
 		}
 		for (f in Vehicles.faces(t)) {
 			var p = [for (q in f.points) new Point(vx + q.x * c - q.y * s, vy + q.x * s + q.y * c, q.z)], n = normal(p);
-			// Which way a face looks: away from the middle of the vehicle or, in the hold, toward the middle of that.
-			var mx = (p[0].x + p[1].x + p[2].x + p[3].x) / 4, my = (p[0].y + p[1].y + p[2].y + p[3].y) / 4, mz = (p[0].z + p[1].z + p[2].z + p[3].z) / 4;
-			var from = f.inside ? (Vehicles.HOLD_REAR + Vehicles.HOLD_FRONT) / 2 : Math.max(-t.length / 2 + .8, Math.min(t.length / 2 - .8, (mx - vx) * c + (my - vy) * s));
-			var away = (mx - vx - from * c) * n.x + (my - vy - from * s) * n.y + (mz - t.height * .55) * n.z;
-			if (away < 0 != f.inside) n = new Point(-n.x, -n.y, -n.z);
+			if (f.out != null) {
+				if ((f.out.x * c - f.out.y * s) * n.x + (f.out.x * s + f.out.y * c) * n.y + f.out.z * n.z < 0) n = new Point(-n.x, -n.y, -n.z);
+			} else {
+				// Away from the middle of the vehicle or, in the hold, toward the middle of that.
+				var mx = (p[0].x + p[1].x + p[2].x + p[3].x) / 4, my = (p[0].y + p[1].y + p[2].y + p[3].y) / 4, mz = (p[0].z + p[1].z + p[2].z + p[3].z) / 4;
+				var from = f.inside ? (Van.HOLD_REAR + Van.HOLD_FRONT) / 2 : Math.max(-t.length / 2 + .8, Math.min(t.length / 2 - .8, (mx - vx) * c + (my - vy) * s));
+				var away = (mx - vx - from * c) * n.x + (my - vy - from * s) * n.y + (mz - (f.inside ? (Van.HOLD_FLOOR + Van.HOLD_TOP) / 2 : .5)) * n.z;
+				if (away < 0 != f.inside) n = new Point(-n.x, -n.y, -n.z);
+			}
 			var b = f.view == null ? bare : body;
 			// Lightning finds its way into the hold by the open doors only.
 			if (f.inside) b.sheltered = .7;
 			patches(b, p, f.uv, n, (f.inside ? 12 : 7) + lean(n), f.inside ? lamp : null);
 			if (f.inside) b.sheltered = 0;
 		}
-		if (lamp != null) mesh.get("lampGlass").lathe(lamp.x, lamp.y, [{r: .13, z: Vehicles.HOLD_TOP}, {r: .11, z: Vehicles.HOLD_TOP - .05}, {r: 0, z: Vehicles.HOLD_TOP - .07}], 8, -4, 1, 1);
+		if (lamp != null) mesh.get("lampGlass").lathe(lamp.x, lamp.y, [{r: .13, z: Van.HOLD_TOP}, {r: .11, z: Van.HOLD_TOP - .05}, {r: 0, z: Van.HOLD_TOP - .07}], 8, -4, 1, 1);
 	}
 
 	/** A flat piece in patches of half a meter at most, so that lamplight spreads evenly over it. `lamp` is one that only it can see. **/
@@ -374,20 +378,28 @@ class FrontDriveArt {
 		return bare(t).toIndexTexture(false, false);
 	}
 
-	/** Flat primer all over, with plain dark glass and tires. A texel for every 4 cm is plenty. **/
+	/** How light the parts of a bare vehicle are that aren't body. **/
+	static final TONES = ["glass" => 5, "trim" => 7, "seam" => 8, "grille" => 4, "lamp" => 14, "tail" => 6, "chrome" => 13];
+
+	/** Flat primer all over, with plain gray glass, lamps, plastic and tires. **/
 	static function bare(t:VehicleType):IndexCanvas {
-		var size = Vehicles.sheet(t), k = 24, out = new IndexCanvas(Math.ceil(size.w * k), Math.ceil(size.h * k));
+		var size = Vehicles.sheet(t), k = DENSITY, out = new IndexCanvas(Math.ceil(size.w * k), Math.ceil(size.h * k)), views = [for (v in Vehicles.views(t)) v.name => v];
+		// The sheet's edge rarely falls on a whole texel, and the pieces find their places by its size.
+		var kx = out.width / size.w, ky = out.height / size.h;
 		for (y in 0...out.height) for (x in 0...out.width) out.set(x, y, Palette.index(Palette.STONE, 11));
-		var glass = Vehicles.glass(t);
-		for (v in Vehicles.views(t)) {
-			var panes = glass.filter(g -> g.view == v.name), r = t.wheel;
-			for (y in Std.int(v.y * k)...Std.int((v.y + v.h) * k) + 1) for (x in Std.int(v.x * k)...Std.int((v.x + v.w) * k) + 1) {
-				var px = (x + .5) / k - v.x, py = (y + .5) / k - v.y;
-				if (v.name == "wheel") {
-					var d = Math.sqrt((px - r) * (px - r) + (py - r) * (py - r));
-					out.set(x, y, Palette.index(Palette.STONE, d > r * .66 ? 3 : 9));
-				} else for (g in panes) if (within(g.points, px, py)) out.set(x, y, Palette.index(Palette.STONE, 5));
+		/** Goes over the texels of a part of a view, in meters from its corner. **/
+		function each(view:String, x0:Float, y0:Float, x1:Float, y1:Float, tone:(Float, Float)->Null<Int>):Void {
+			var v = views.get(view);
+			for (y in Std.int((v.y + Math.max(0, y0)) * ky)...Std.int((v.y + Math.min(v.h, y1)) * ky) + 1) for (x in Std.int((v.x + Math.max(0, x0)) * kx)...Std.int((v.x + Math.min(v.w, x1)) * kx) + 1) {
+				var to = tone((x + .5) / kx - v.x, (y + .5) / ky - v.y);
+				if (to != null) out.set(x, y, Palette.index(Palette.STONE, to));
 			}
+		}
+		var r = t.wheel;
+		each("wheel", 0, 0, r * 2, r * 2, (x, y) -> Math.sqrt((x - r) * (x - r) + (y - r) * (y - r)) > r * .66 ? 3 : 9);
+		for (m in Vehicles.marks(t)) {
+			var xs = [for (p in m.points) p.x], ys = [for (p in m.points) p.y], tone = TONES.get(m.kind);
+			each(m.view, Lambda.fold(xs, Math.min, xs[0]), Lambda.fold(ys, Math.min, ys[0]), Lambda.fold(xs, Math.max, xs[0]), Lambda.fold(ys, Math.max, ys[0]), (x, y) -> within(m.points, x, y) ? tone : null);
 		}
 		return out;
 	}

@@ -444,7 +444,7 @@ class GameChecks extends Main {
 		var step = at(-4), deep = at(.3);
 		to(step.x, step.y);
 		to(deep.x, deep.y);
-		must(Math.abs(player.feetZ - world.Vehicles.HOLD_FLOOR) < .01, 'feet at ${player.feetZ} in the van');
+		must(Math.abs(player.feetZ - world.Van.HOLD_FLOOR) < .01, 'feet at ${player.feetZ} in the van');
 		must(doors.open == 0, "the front doors stay open");
 		press(K.F4);
 		frame(2);

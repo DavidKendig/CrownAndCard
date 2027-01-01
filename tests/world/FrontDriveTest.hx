@@ -97,15 +97,38 @@ class FrontDriveTest extends utest.Test {
 	function testTheVanCanBeWalkedInto() {
 		var v = van();
 		inline function at(forward:Float, left = 0.) return Vehicles.placed(v.x, v.y, v.angle, forward, left);
-		var deep = at(Vehicles.HOLD_FRONT - .5), got = walk(0, {x: 53., y: 5.}, {x: 53., y: -1.2}, at(-4), deep);
+		var deep = at(Van.HOLD_FRONT - .5), got = walk(0, {x: 53., y: 5.}, {x: 53., y: -1.2}, at(-4), deep);
 		near(deep, got, "in the van");
-		Assert.floatEquals(Vehicles.HOLD_FLOOR, got.z);
-		Assert.isTrue(Vehicles.HOLD_TOP - Vehicles.HOLD_FLOOR > GridMap.HEADROOM);
+		Assert.floatEquals(Van.HOLD_FLOOR, got.z);
+		Assert.isTrue(Van.HOLD_TOP - Van.HOLD_FLOOR > GridMap.HEADROOM);
 		Assert.isTrue(map.sheltered(got.x, got.y, got.z));
 		// Its walls and its front keep them in.
 		for (to in [at(-.5, 5), at(-.5, -5), at(6)]) {
 			var p = map.slide(got.x, got.y, to.x - got.x, to.y - got.y, R, got.z);
 			Assert.isTrue(GridMap.under(Vehicles.roof(Vehicles.get("van"), v.x, v.y, v.angle), p.x, p.y));
+		}
+		// Whoever walks out doesn't have to do it straight down the middle.
+		var caught = [];
+		for (left in [-.5, -.3, 0, .3, .5]) for (turn in [-45, -30, -20, -5, 0, 5, 20, 30, 45]) for (speed in [2.2, 4.2]) for (fps in [60, 144]) {
+			var p = at(-.4, left), a = v.angle + Math.PI + turn * Math.PI / 180, z = Van.HOLD_FLOOR, step = speed / fps;
+			for (_ in 0...Std.int(12 / step)) if (z > 0) {
+				p = map.slide(p.x, p.y, Math.cos(a) * step, Math.sin(a) * step, R, z);
+				z = map.floorAt(p.x, p.y, z);
+			}
+			if (z > 0) caught.push('$left, $turn degrees, $speed m/s, $fps fps');
+		}
+		Assert.same([], caught, 'caught in the van: $caught');
+		// Nobody puts their face into its mirrors, which are as high as their eyes.
+		for (s in [1, -1]) for (left in [1.3, 1.45, 1.55]) {
+			var p = at(2, s * left);
+			Assert.equals(left < 1.5, map.blocked(p.x, p.y, R, 0), '$left m out');
+		}
+		// Along its sides they're led round them.
+		for (s in [1, -1]) for (ahead in [true, false]) for (turn in (ahead ? [0, 8, 15, 30, 40] : [0, 8, 15])) for (fps in [60, 144]) {
+			var p = at(ahead ? -1 : 3.8, s * 1.3), a = v.angle + (ahead ? 0 : Math.PI) - (ahead ? s : -s) * turn * Math.PI / 180;
+			for (_ in 0...fps * 6) p = map.slide(p.x, p.y, Math.cos(a) * 2.2 / fps, Math.sin(a) * 2.2 / fps, R, 0);
+			var along = (p.x - v.x) * Math.cos(v.angle) + (p.y - v.y) * Math.sin(v.angle);
+			Assert.isTrue(ahead ? along > 3.5 : along < 1, 'beside the van, $turn degrees toward it, they end at $along');
 		}
 		var out = walk(got.z, got, at(-4), {x: 53., y: -1.2});
 		near({x: 53., y: -1.2}, out, "out again");
@@ -115,16 +138,101 @@ class FrontDriveTest extends utest.Test {
 		Assert.isTrue(Math.cos(toward) < -.999);
 	}
 
+	/** The van is as big as Ford's, and its inside stays within its body, which leans in and curves. **/
+	function testTheVansShape() {
+		var t = Vehicles.get("van"), inch = .0254, faces = Vehicles.faces(t), body = [for (f in faces) if (!f.inside && (f.view == "left" || f.view == "right" || f.view == "top")) f];
+		Assert.floatEquals(263.9 * inch, t.length, .01);
+		Assert.floatEquals(81.3 * inch, t.width, .01);
+		Assert.floatEquals(99.2 * inch, t.height, .01);
+		Assert.floatEquals(147.6 * inch, t.axles[0] - t.axles[1], .01);
+		Assert.floatEquals(40.3 * inch, t.length / 2 - t.axles[0], .01);
+		/** How far from `o` a triangle is along one axis, or null where it's missed. **/
+		function hit(o:Array<Float>, axis:Int, dir:Int, a:Vehicles.Spot, b:Vehicles.Spot, c:Vehicles.Spot):Null<Float> {
+			var i = (axis + 1) % 3, j = (axis + 2) % 3, q = [for (s in [a, b, c]) [s.x, s.y, s.z]];
+			inline function side(k:Int, l:Int) return (q[l][i] - q[k][i]) * (o[j] - q[k][j]) - (q[l][j] - q[k][j]) * (o[i] - q[k][i]);
+			var u = side(1, 2), v = side(2, 0), w = side(0, 1), sum = u + v + w;
+			if (Math.abs(sum) < 1e-9 || u / sum < -1e-6 || v / sum < -1e-6 || w / sum < -1e-6) return null;
+			return dir * ((u * q[0][axis] + v * q[1][axis] + w * q[2][axis]) / sum - o[axis]);
+		}
+		var bad = [];
+		for (f in faces) if (f.inside) for (p in f.points) if (p.x > Van.HOLD_REAR + .01) for (ray in [{axis: 1, dir: p.y > 0 ? 1 : -1}, {axis: 2, dir: 1}]) {
+			var nearest = Math.NEGATIVE_INFINITY;
+			for (b in body) for (c in [[0, 1, 2], [0, 2, 3]]) {
+				var d = hit([p.x, p.y, p.z], ray.axis, ray.dir, b.points[c[0]], b.points[c[1]], b.points[c[2]]);
+				if (d != null) nearest = Math.max(nearest, d);
+			}
+			// Over the rear wheels the inside is next to the arches; anywhere else some body is beyond it.
+			if (nearest < .02) bad.push('(${p.x}, ${p.y}, ${p.z}) ${ray.axis == 1 ? "sideways" : "upward"}: $nearest');
+		}
+		Assert.same([], bad, 'pokes out at $bad');
+	}
+
+	/** Pieces look where they should: the doors' insides at each other, and the wheel arches at the wheels. **/
+	function testWhichWayPiecesLook() {
+		for (f in Vehicles.faces(Vehicles.get("van"))) if (f.view == "doors") {
+			var y = (f.points[0].y + f.points[2].y) / 2;
+			Assert.isTrue(f.out != null && (Math.abs(y) < .01 || f.out.y * y < 0));
+		}
+		for (t in Vehicles.TYPES) {
+			var arches = 0;
+			for (f in Vehicles.faces(t)) if (f.view == "wheel") Assert.notNull(f.out) else if (f.view == null) {
+				inline function middle(of:Vehicles.Spot->Float) return (of(f.points[0]) + of(f.points[1]) + of(f.points[2]) + of(f.points[3])) / 4;
+				var x = middle(p -> p.x), y = Math.abs(middle(p -> p.y)), z = middle(p -> p.z);
+				if (!Lambda.exists(t.axles, a -> Math.abs(x - a) < t.wheel) || y < t.width / 2 - .3 || z < t.wheel || z > t.wheel * 2 + .1) continue;
+				arches++;
+				Assert.isTrue(f.out != null && f.out.z < 0, '${t.id}: an arch looks up at ($x, $y, $z)');
+			}
+			Assert.isTrue(arches >= 16, '${t.id}: $arches');
+		}
+	}
+
+	/** The classic car is as big as the real one, with fins that end higher than its body, and looks the same on both sides. **/
+	function testTheClassicsShape() {
+		var t = Vehicles.get("classic"), inch = .0254, faces = Vehicles.faces(t);
+		Assert.floatEquals(225 * inch, t.length, .01);
+		Assert.floatEquals(80.2 * inch, t.width, .01);
+		Assert.floatEquals(56.2 * inch, t.height, .01);
+		Assert.floatEquals(130 * inch, t.axles[0] - t.axles[1], .01);
+		function highest(x0:Float, x1:Float, out:Float) {
+			var z = 0.;
+			for (f in faces) if (f.view != null) for (p in f.points) if (p.x >= x0 && p.x <= x1 && p.y >= out) z = Math.max(z, p.z);
+			return z;
+		}
+		var half = t.length / 2;
+		Assert.isTrue(highest(-half, -half + .3, .9) > highest(0, half, .9) + .1);
+		Assert.isTrue(highest(-half, -half + .3, .9) > 1.05);
+		// It has a trunk, skirts over its rear wheels, and fins that look inward over the trunk.
+		function some(which:Vehicles.Face->Bool) return [for (f in faces) if (which(f)) f].length;
+		function all(f:Vehicles.Face, which:Vehicles.Spot->Bool) return !Lambda.exists(f.points, p -> !which(p));
+		Assert.isTrue(some(f -> f.view == "top" && all(f, p -> p.x < -1.5 && p.x > -2.7 && Math.abs(p.y) < .65 && p.z > .6)) >= 4);
+		Assert.equals(0, some(f -> (f.view == "left" || f.view == "right") && all(f, p -> Math.abs(p.x - t.axles[1]) < t.wheel && p.z > .55 && p.z < .8)));
+		Assert.equals(10, some(f -> f.out != null && f.out.z == 1 && all(f, p -> f.out.y * p.y < -.1)));
+		var sides = [for (s in [1, -1]) {
+			var all = [for (f in faces) for (p in f.points) if (p.y * s > .01) Std.string([for (q in [p.x, p.y * s, p.z]) Math.round(q * 1000)])];
+			all.sort(Reflect.compare);
+			all.join(" ");
+		}];
+		Assert.equals(sides[0], sides[1]);
+		for (f in faces) for (p in f.points) if (p.z < 1.1) Assert.isTrue(Math.abs(p.x) <= half + .001 && Math.abs(p.y) <= t.width / 2 + .09);
+	}
+
 	/** The corners and the middles of a block's sides. **/
 	static function outline(b:Block):Array<{x:Float, y:Float}>
 		return [for (i in -4...5) for (j in -2...3) if (Math.abs(i) == 4 || Math.abs(j) == 2) Vehicles.placed(b.x, b.y, b.angle, b.long * i / 4, b.wide * j / 2)];
 
 	function testVehiclesStandClear() {
-		Assert.isTrue([for (v in drive.vehicles) if (v.type == "limo") v].length >= 2);
-		Assert.isTrue(drive.vehicles.length >= 6);
+		inline function some(which:Parked->Bool) return [for (v in drive.vehicles) if (which(v)) v].length;
+		Assert.equals(3, some(v -> v.type == "limo"));
+		Assert.equals(1, some(v -> v.type == "van"));
+		Assert.equals(2, some(v -> v.type == "classic"));
+		Assert.equals(13, drive.vehicles.length);
+		// On both sides of the avenue, with a way between them and room before the gates.
+		for (s in [-1, 1]) Assert.isTrue(some(v -> v.y < FrontDrive.CENTER - FrontDrive.OUTER && (v.x - drive.x) * s > 0) >= 2);
+		near({x: 53., y: -36.}, walk(0, {x: 53., y: -58.}, {x: 53., y: -36.}), "up the avenue");
+		for (x in [50., 51.5, 54.5, 56.]) Assert.isFalse(map.blocked(x, -57.5, R, 0), 'a car at the gates, $x');
 		for (v in drive.vehicles) {
 			var t = Vehicles.get(v.type), own = {x: v.x, y: v.y, angle: v.angle, long: t.length / 2, wide: t.width / 2, base: 0., top: t.height};
-			if (t.car != null) Assert.isTrue(map.blocked(v.x, v.y, R, 0));
+			if (!Vehicles.open(t)) Assert.isTrue(map.blocked(v.x, v.y, R, 0));
 			for (p in outline(own)) {
 				// On the paving, off the curbs, and clear of everything else.
 				var d = Math.sqrt((p.x - drive.x) * (p.x - drive.x) + (p.y - FrontDrive.CENTER) * (p.y - FrontDrive.CENTER));
@@ -137,6 +245,16 @@ class FrontDriveTest extends utest.Test {
 					Assert.isFalse(GridMap.under({x: o.x, y: o.y, angle: o.angle, long: s.length / 2 + .5, wide: s.width / 2 + .3, base: 0, top: 2}, p.x, p.y), '${v.type} touches a ${o.type}');
 				}
 			}
+		}
+	}
+
+	/** Whoever walks into a parked car's side at a slant goes on along it, however it stands. **/
+	function testNobodySticksToACarsSide() {
+		for (v in drive.vehicles) if (v.type != "van") for (s in [1, -1]) for (ahead in [1, -1]) for (turn in [10, 30, 45]) {
+			var a = v.angle + (ahead > 0 ? 0 : Math.PI) - s * ahead * turn * Math.PI / 180, from = Vehicles.placed(v.x, v.y, v.angle, 0, s * (Vehicles.get(v.type).width / 2 + .3)), p = {x: from.x, y: from.y, z: 0.};
+			for (_ in 0...60) p = map.slide(p.x, p.y, Math.cos(a) * 2.2 / 60, Math.sin(a) * 2.2 / 60, R, 0);
+			var along = ahead * ((p.x - from.x) * Math.cos(v.angle) + (p.y - from.y) * Math.sin(v.angle));
+			Assert.isTrue(along > .8, '${v.type} at ${v.x}, ${v.y}, $turn degrees into it: $along m');
 		}
 	}
 
@@ -236,9 +354,9 @@ class FrontDriveTest extends utest.Test {
 			Assert.same([], [for (v in views) if (!used.exists(v.name)) v.name]);
 			Assert.floatEquals(t.height, top);
 			Assert.isTrue(length < t.length / 2 + 1.2);
-			for (g in Vehicles.glass(t)) {
+			for (g in Vehicles.marks(t)) {
 				var v = Lambda.find(views, v -> v.name == g.view);
-				for (p in g.points) Assert.isTrue(p.x >= 0 && p.y >= 0 && p.x <= v.w && p.y <= v.h, '${t.id}: a window in ${g.view}');
+				for (p in g.points) Assert.isTrue(p.x >= -1e-6 && p.y >= -1e-6 && p.x <= v.w + 1e-6 && p.y <= v.h + 1e-6, '${t.id}: a ${g.kind} in ${g.view}');
 			}
 		}
 	}

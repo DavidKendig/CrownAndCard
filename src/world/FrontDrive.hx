@@ -120,7 +120,7 @@ class FrontDrive {
 		for (v in vehicles) {
 			var type = Vehicles.get(v.type);
 			for (b in Vehicles.solids(type, v.x, v.y, v.angle)) map.blocks.push(b);
-			if (type.car == null) map.shelters.push(Vehicles.roof(type, v.x, v.y, v.angle));
+			if (Vehicles.open(type)) map.shelters.push(Vehicles.roof(type, v.x, v.y, v.angle));
 		}
 
 		function post(px:Float, py:Float, half:Float, top:Float, kind:String)
@@ -166,10 +166,17 @@ class FrontDrive {
 	/** Where the vehicles stand, from the doors, and which way they face (degrees). Traffic goes round counter-clockwise. **/
 	static final PARKED = [
 		// Along the outside of the loop, nose to tail.
-		round("limo", 131), round("sedan", 168), round("limo", 208), round("sedan", 336), round("coupe", 8),
-		// On its way up the avenue.
-		{type: "limo", x: 2.2, y: -49., facing: 90.},
+		round("limo", 131), round("classic", 168), round("limo", 208), round("coupe", 241), round("sedan", 305), round("sedan", 336), round("coupe", 8),
+		// Down both sides of the avenue: on the right on their way up, on the left headed for the gates.
+		up("limo", -42.9), up("classic", -50.8), down("sedan", -41.4), down("coupe", -47.5), down("sedan", -53.6),
 	];
+
+	static function up(type:String, y:Float) return {type: type, x: LANE, y: y, facing: 90.};
+
+	static function down(type:String, y:Float) return {type: type, x: -LANE, y: y, facing: -90.};
+
+	/** How far from the middle of the avenue cars stand on it: close to the curb, with room to walk between them. **/
+	static inline var LANE = 2.35;
 
 	/** Parked at the loop's outer edge, headed counter-clockwise. **/
 	static function round(type:String, at:Float):{type:String, x:Float, y:Float, facing:Float} {
